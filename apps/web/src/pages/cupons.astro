@@ -14,13 +14,13 @@ interface Coupon {
 let coupons: Coupon[] = [];
 const db = publicDb();
 if (db) {
-  const { data, error } = await db
+  const { data, error, status } = await db
     .from("coupons")
     .select("id, code, title, description, expires_at, stores(name, slug)")
     .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
     .order("created_at", { ascending: false })
     .limit(60);
-  if (error) console.error("[cupons]", error);
+  if (error) console.error("[cupons]", status, JSON.stringify(error));
   coupons = (data ?? []) as unknown as Coupon[];
 }
 

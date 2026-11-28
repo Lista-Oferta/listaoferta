@@ -123,6 +123,13 @@ Depois de criar o Supabase e o Meilisearch (seções 7 e 8):
 
 O `wrangler.jsonc` tem `keep_vars: true`, então os deploys não apagam o que está no painel.
 
+> **Atenção:**
+> - Use a seção **Variables and Secrets** do Worker, não as *Build variables* (essas só existem durante o build).
+> - Pela linha de comando, rode `npx wrangler secret put NOME --name listaoferta-web` e **cole** o valor quando ele for pedido.
+> - **Não** canalize o valor com `|` no PowerShell, porque isso adiciona bytes invisíveis (BOM) e a chave passa a ser recusada.
+>   O site remove o BOM ao ler as chaves, mas o worker de coleta e outros clientes não.
+> - Para conferir quais chaves estão no Worker: `npx wrangler secret list --name listaoferta-web`.
+
 ---
 
 ## 6. Worker de coleta (`listaoferta-ingest`)

@@ -33,7 +33,7 @@ interface Product {
 const db = publicDb();
 if (!db) return new Response("Banco não configurado", { status: 503 });
 
-const { data, error } = await db
+const { data, error, status } = await db
   .from("products")
   .select(
     `id, slug, title, description, gtin, image_url, min_price, max_price, offer_count,
@@ -44,7 +44,7 @@ const { data, error } = await db
   .eq("slug", Astro.params.slug!)
   .maybeSingle();
 
-if (error) console.error("[produto]", error);
+if (error) console.error("[produto]", status, JSON.stringify(error));
 if (!data) return new Response(null, { status: 404 });
 
 const product = data as unknown as Product;
