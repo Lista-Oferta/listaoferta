@@ -14,6 +14,10 @@
   // Variáveis e segredos ficam no painel da Cloudflare (ou wrangler secret put);
   // keep_vars impede que o deploy apague as variáveis configuradas no painel.
   "keep_vars": true,
+  // Valores públicos (não são segredo). Chaves vão como secret: wrangler secret put NOME
+  "vars": {
+    "SUPABASE_URL": "https://bcavddmyxkodslzhlnzl.supabase.co"
+  },
   // Domínios próprios (a Cloudflare cria o DNS e o certificado automaticamente).
   // O domínio sem www redireciona para o www em src/middleware.ts.
   // Sem *.workers.dev em produção (evita conteúdo duplicado); pré-visualização por branch continua ativa.
