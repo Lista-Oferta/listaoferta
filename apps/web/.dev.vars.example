@@ -1,0 +1,7 @@
+SUPABASE_URL=https://xxxx.supabase.co
+SUPABASE_ANON_KEY=
+# usada só no servidor, para gravar cliques em /go
+SUPABASE_SERVICE_ROLE_KEY=
+MEILI_HOST=https://xxxx.meilisearch.io
+# chave somente de busca
+MEILI_SEARCH_KEY=

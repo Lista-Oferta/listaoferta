@@ -1,0 +1,17 @@
+// @ts-check
+import { defineConfig } from "astro/config";
+import cloudflare from "@astrojs/cloudflare";
+import react from "@astrojs/react";
+import tailwindcss from "@tailwindcss/vite";
+
+// https://astro.build/config
+export default defineConfig({
+  // TODO: confirmar o domínio final (usado em canonical, sitemap e JSON-LD)
+  site: "https://www.listaoferta.com.br",
+  output: "server",
+  adapter: cloudflare(),
+  integrations: [react()],
+  vite: {
+    plugins: [tailwindcss()],
+  },
+});

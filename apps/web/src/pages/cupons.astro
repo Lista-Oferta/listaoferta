@@ -1,0 +1,68 @@
+---
+import Base from "../layouts/Base.astro";
+import { publicDb } from "../lib/db";
+
+interface Coupon {
+  id: string;
+  code: string | null;
+  title: string;
+  description: string | null;
+  expires_at: string | null;
+  stores: { name: string; slug: string } | null;
+}
+
+let coupons: Coupon[] = [];
+const db = publicDb();
+if (db) {
+  const { data, error } = await db
+    .from("coupons")
+    .select("id, code, title, description, expires_at, stores(name, slug)")
+    .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+    .order("created_at", { ascending: false })
+    .limit(60);
+  if (error) console.error("[cupons]", error);
+  coupons = (data ?? []) as unknown as Coupon[];
+}
+
+const fmtDate = (d: string) => new Date(d).toLocaleDateString("pt-BR");
+Astro.response.headers.set("Cache-Control", "public, max-age=120, s-maxage=600, stale-while-revalidate=3600");
+---
+
+<Base title="Cupons de desconto válidos | ListaOferta" description="Cupons de desconto atualizados das principais lojas.">
+  <div class="mx-auto max-w-5xl px-4 py-8">
+    <h1 class="mb-6 text-2xl font-semibold">Cupons de desconto</h1>
+    {
+      coupons.length === 0 ? (
+        <p class="text-sm text-slate-500">Nenhum cupom disponível no momento.</p>
+      ) : (
+        <ul class="grid gap-3 md:grid-cols-2">
+          {coupons.map((c) => (
+            <li class="flex flex-col rounded-xl border border-slate-200 bg-white p-4">
+              <div class="text-xs font-medium uppercase text-slate-500">{c.stores?.name}</div>
+              <h2 class="mt-1 font-semibold">{c.title}</h2>
+              {c.description && <p class="mt-1 text-sm text-slate-600 line-clamp-2">{c.description}</p>}
+              <div class="mt-3 flex items-center justify-between gap-3">
+                {c.code ? (
+                  <a href={`/go/c/${c.id}`} target="_blank" rel="sponsored nofollow" data-code={c.code} class="rounded border-2 border-dashed border-brand-500 px-3 py-1.5 font-mono text-sm font-bold text-brand-700">
+                    Copiar {c.code}
+                  </a>
+                ) : (
+                  <a href={`/go/c/${c.id}`} target="_blank" rel="sponsored nofollow" class="rounded-full bg-brand-600 px-4 py-1.5 text-sm font-semibold text-white">
+                    Ativar oferta
+                  </a>
+                )}
+                {c.expires_at && <span class="text-xs text-slate-500">até {fmtDate(c.expires_at)}</span>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </div>
+  <script>
+    // Copia o código ao clicar, e segue para a loja em nova aba
+    document.querySelectorAll<HTMLAnchorElement>("a[data-code]").forEach((a) =>
+      a.addEventListener("click", () => navigator.clipboard?.writeText(a.dataset.code ?? "")),
+    );
+  </script>
+</Base>

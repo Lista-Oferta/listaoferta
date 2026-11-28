@@ -1,0 +1,20 @@
+{
+  "name": "@listaoferta/ingest",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --test-scheduled",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "cf-typegen": "wrangler types"
+  },
+  "dependencies": {
+    "@listaoferta/affiliates": "workspace:*",
+    "@listaoferta/db": "workspace:*",
+    "@listaoferta/search": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "latest",
+    "wrangler": "latest"
+  }
+}

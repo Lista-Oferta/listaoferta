@@ -1,0 +1,17 @@
+{
+  "name": "listaoferta",
+  "private": true,
+  "packageManager": "pnpm@12.23.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "deploy": "turbo run deploy",
+    "db:types": "pnpm --filter @listaoferta/db run types"
+  },
+  "devDependencies": {
+    "turbo": "latest",
+    "typescript": "latest"
+  }
+}

@@ -1,0 +1,175 @@
+---
+import Base from "../layouts/Base.astro";
+import ProductCard from "../components/ProductCard.astro";
+import {
+  FACETS,
+  FACET_PARAM,
+  SORTS,
+  parseSearchParams,
+  searchProducts,
+  type FacetKey,
+} from "../lib/search";
+
+const params = parseSearchParams(Astro.url);
+let result: Awaited<ReturnType<typeof searchProducts>> = null;
+let error = false;
+try {
+  result = await searchProducts(params);
+} catch (e) {
+  console.error("[busca]", e);
+  error = true;
+}
+
+const hasFilters =
+  Object.values(params.facets).some((v) => v.length) ||
+  params.minPrice !== undefined ||
+  params.maxPrice !== undefined ||
+  params.sort !== "relevancia" ||
+  params.page > 1;
+
+// Monta URL preservando o estado atual, com alterações
+function urlWith(changes: Record<string, string | string[] | null>) {
+  const u = new URL(Astro.url);
+  for (const [k, v] of Object.entries(changes)) {
+    u.searchParams.delete(k);
+    if (v === null) continue;
+    for (const val of Array.isArray(v) ? v : [v]) u.searchParams.append(k, val);
+  }
+  if (!("pagina" in changes)) u.searchParams.delete("pagina");
+  return u.pathname + u.search;
+}
+
+const facetKeys = Object.keys(FACETS) as FacetKey[];
+const title = params.q ? `${params.q} — compare preços | ListaOferta` : "Buscar produtos | ListaOferta";
+
+Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=600");
+---
+
+<Base title={title} noindex={hasFilters || !params.q} canonical={params.q ? new URL(`/busca?q=${encodeURIComponent(params.q)}`, Astro.site).href : undefined}>
+  <div class="mx-auto max-w-7xl px-4 py-6">
+    <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+      <h1 class="text-xl font-semibold">
+        {params.q ? <>Resultados para <span class="text-brand-700">"{params.q}"</span></> : "Todos os produtos"}
+        {result && <span class="ml-2 text-sm font-normal text-slate-500">{result.totalHits.toLocaleString("pt-BR")} produtos</span>}
+      </h1>
+    </div>
+
+    {
+      !result && !error && (
+        <div class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          A busca ainda não está configurada. Defina <code>MEILI_HOST</code> e <code>MEILI_SEARCH_KEY</code> em <code>apps/web/.dev.vars</code>.
+        </div>
+      )
+    }
+    {
+      error && (
+        <div class="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-900">
+          Não foi possível buscar agora. Tente novamente em instantes.
+        </div>
+      )
+    }
+
+    {
+      result && (
+        <form id="filters" method="get" action="/busca" class="grid grid-cols-1 gap-6 md:grid-cols-[240px_1fr]">
+          <input type="hidden" name="q" value={params.q} />
+
+          <aside class="space-y-5">
+            {facetKeys.map((key) => {
+              const dist = result!.facetDistribution[key] ?? {};
+              const entries = Object.entries(dist).sort((a, b) => b[1] - a[1]);
+              const selected = new Set(params.facets[key]);
+              // Garante que valores selecionados apareçam mesmo com contagem 0
+              for (const s of selected) if (!(s in dist)) entries.push([s, 0]);
+              if (!entries.length) return null;
+              return (
+                <fieldset>
+                  <legend class="mb-2 text-sm font-semibold">{FACETS[key]}</legend>
+                  <ul class="max-h-64 space-y-1 overflow-y-auto pr-1 text-sm">
+                    {entries.slice(0, 30).map(([value, count]) => (
+                      <li>
+                        <label class="flex cursor-pointer items-center gap-2 hover:text-brand-700">
+                          <input
+                            type="checkbox"
+                            name={FACET_PARAM[key]}
+                            value={value}
+                            checked={selected.has(value)}
+                            class="accent-brand-600"
+                            data-autosubmit
+                          />
+                          <span class="flex-1 line-clamp-1">{value}</span>
+                          <span class="text-xs text-slate-400">{count}</span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                </fieldset>
+              );
+            })}
+
+            <fieldset>
+              <legend class="mb-2 text-sm font-semibold">Preço</legend>
+              <div class="flex items-center gap-2 text-sm">
+                <input type="number" name="preco_min" min="0" step="1" placeholder="Mín" value={params.minPrice ?? ""} class="w-full rounded border border-slate-300 px-2 py-1" />
+                <span>–</span>
+                <input type="number" name="preco_max" min="0" step="1" placeholder="Máx" value={params.maxPrice ?? ""} class="w-full rounded border border-slate-300 px-2 py-1" />
+              </div>
+              <button type="submit" class="mt-2 w-full rounded bg-slate-800 py-1.5 text-sm text-white hover:bg-slate-700">Aplicar</button>
+            </fieldset>
+
+            {hasFilters && (
+              <a href={params.q ? `/busca?q=${encodeURIComponent(params.q)}` : "/busca"} class="block text-sm text-brand-700 hover:underline">
+                Limpar filtros
+              </a>
+            )}
+          </aside>
+
+          <section>
+            <div class="mb-4 flex items-center justify-end gap-2 text-sm">
+              <label for="ordem" class="text-slate-500">Ordenar por</label>
+              <select id="ordem" name="ordem" data-autosubmit class="rounded border border-slate-300 bg-white px-2 py-1">
+                {Object.entries(SORTS).map(([k, s]) => (
+                  <option value={k} selected={k === params.sort}>{s.label}</option>
+                ))}
+              </select>
+            </div>
+
+            {result.hits.length === 0 ? (
+              <p class="py-16 text-center text-slate-500">Nenhum produto encontrado. Tente outros termos ou remova filtros.</p>
+            ) : (
+              <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {result.hits.map((p) => <ProductCard product={p} />)}
+              </div>
+            )}
+
+            {result.totalPages > 1 && (
+              <nav class="mt-8 flex items-center justify-center gap-1 text-sm" aria-label="Paginação">
+                {params.page > 1 && (
+                  <a href={urlWith({ pagina: String(params.page - 1) })} class="rounded border border-slate-300 bg-white px-3 py-1.5 hover:border-brand-500" rel="prev">‹ Anterior</a>
+                )}
+                <span class="px-3 text-slate-500">Página {params.page} de {result.totalPages}</span>
+                {params.page < result.totalPages && (
+                  <a href={urlWith({ pagina: String(params.page + 1) })} class="rounded border border-slate-300 bg-white px-3 py-1.5 hover:border-brand-500" rel="next">Próxima ›</a>
+                )}
+              </nav>
+            )}
+          </section>
+        </form>
+      )
+    }
+  </div>
+
+  <script>
+    // Aplica filtros ao marcar/desmarcar, sem precisar clicar em "Aplicar"
+    document.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-autosubmit]").forEach((el) =>
+      el.addEventListener("change", () => el.form?.requestSubmit()),
+    );
+    // Remove campos vazios da URL ao enviar
+    document.getElementById("filters")?.addEventListener("submit", (e) => {
+      const form = e.currentTarget as HTMLFormElement;
+      form.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input, select").forEach((el) => {
+        if (!el.value || (el.name === "ordem" && el.value === "relevancia")) el.disabled = true;
+      });
+    });
+  </script>
+</Base>

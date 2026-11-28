@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "listaoferta-web",
+  "main": "@astrojs/cloudflare/entrypoints/server",
+  "compatibility_date": "2026-11-23",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    "enabled": true
+  },
+  // Valores públicos (não são segredo)
+  "vars": {
+    "SUPABASE_URL": "",
+    "MEILI_HOST": ""
+  }
+  // Segredos: wrangler secret put SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY / MEILI_SEARCH_KEY
+  // Em dev: copie .dev.vars.example para .dev.vars
+}

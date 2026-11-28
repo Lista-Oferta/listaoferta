@@ -1,0 +1,18 @@
+{
+  "name": "@listaoferta/db",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "types": "supabase gen types typescript --linked > src/database.types.ts",
+    "migrate": "supabase db push",
+    "migration:new": "supabase migration new",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "latest"
+  },
+  "devDependencies": {
+    "supabase": "latest"
+  }
+}
