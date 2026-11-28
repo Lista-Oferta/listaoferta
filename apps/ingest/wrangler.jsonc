@@ -16,10 +16,10 @@
     "LOMADEE_CHANNEL": "lista-oferta"
   },
   "triggers": {
-    // 1º: sync completo a cada 6h (cabe nas 10 mil operações/dia de fila do plano grátis)
+    // 1º: sync completo 2x/dia, 06h e 18h BRT (cabe nas 10 mil operações/dia de fila do plano grátis)
     // 2º: manutenção diária (03:30 BRT)
     // Se mudar o 2º, atualize DAILY_CRON em src/index.ts
-    "crons": ["0 */6 * * *", "30 6 * * *"]
+    "crons": ["0 9,21 * * *", "30 6 * * *"]
   },
   "queues": {
     "producers": [{ "binding": "INGEST_QUEUE", "queue": "listaoferta-ingest" }],
