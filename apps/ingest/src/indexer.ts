@@ -4,9 +4,13 @@ import type { Env } from "./env";
 
 const CHUNK = 500;
 
-/** Reindexa no Meilisearch os produtos informados (remove os que ficaram sem oferta). */
+/**
+ * Reindexa no Meilisearch os produtos informados (remove os que ficaram sem oferta).
+ * Sem MEILI_HOST/MEILI_ADMIN_KEY não faz nada: a busca usa o Postgres, que já fica
+ * atualizado pelos triggers (refresh_product_stats / products_search_vector).
+ */
 export async function reindexProducts(env: Env, db: SupabaseClient, productIds: string[]) {
-  if (!productIds.length) return { indexed: 0, removed: 0 };
+  if (!productIds.length || !env.MEILI_HOST || !env.MEILI_ADMIN_KEY) return { indexed: 0, removed: 0 };
   const meili = createSearchClient(env.MEILI_HOST, env.MEILI_ADMIN_KEY);
   const index = meili.index<ProductDoc>(PRODUCTS_INDEX);
   let indexed = 0;
@@ -32,6 +36,7 @@ export async function reindexProducts(env: Env, db: SupabaseClient, productIds: 
 
 /** Reindexação completa (ex.: depois de mudar o formato do documento). */
 export async function reindexAll(env: Env, db: SupabaseClient) {
+  if (!env.MEILI_HOST || !env.MEILI_ADMIN_KEY) return { indexed: 0 };
   let after: string | null = null;
   let total = 0;
   for (;;) {
@@ -47,6 +52,7 @@ export async function reindexAll(env: Env, db: SupabaseClient) {
 }
 
 export async function setupIndex(env: Env) {
+  if (!env.MEILI_HOST || !env.MEILI_ADMIN_KEY) throw new Error("Meilisearch não configurado (a busca usa o Postgres)");
   const meili = createSearchClient(env.MEILI_HOST, env.MEILI_ADMIN_KEY);
   await meili.createIndex(PRODUCTS_INDEX, { primaryKey: "id" }).catch(() => undefined); // já existe → ok
   await applyProductIndexSettings(meili);

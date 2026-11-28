@@ -109,7 +109,7 @@ Domínio → **SSL/TLS**:
 
 ## 5. Variáveis e segredos do site
 
-Depois de criar o Supabase e o Meilisearch (seções 7 e 8):
+Depois de criar o Supabase (seção 7):
 
 **listaoferta-web → Settings → Variables and Secrets → Add**
 
@@ -118,8 +118,6 @@ Depois de criar o Supabase e o Meilisearch (seções 7 e 8):
 | `SUPABASE_URL` | Text | `https://<ref>.supabase.co` |
 | `SUPABASE_ANON_KEY` | Secret | chave `anon` / publishable do Supabase |
 | `SUPABASE_SERVICE_ROLE_KEY` | Secret | chave `service_role` (só grava cliques no `/go`) |
-| `MEILI_HOST` | Text | URL do projeto Meilisearch |
-| `MEILI_SEARCH_KEY` | Secret | chave **somente de busca** |
 
 O `wrangler.jsonc` tem `keep_vars: true`, então os deploys não apagam o que está no painel.
 
@@ -186,12 +184,16 @@ pnpm types          # gera os tipos TypeScript a partir do banco
 
 ---
 
-## 8. Meilisearch
+## 8. Busca
 
-1. https://cloud.meilisearch.com → **New project** (região mais próxima do Brasil disponível).
-2. Copie a **URL** e crie/copie duas chaves em **API Keys**:
-   - **Search key** (pública, só busca) → `MEILI_SEARCH_KEY` no site
-   - **Admin key** → `MEILI_ADMIN_KEY` só no ingest
+A busca roda no **Postgres do Supabase** (migration `20261128020000_postgres_search.sql`):
+funções `search_products` e `suggest_products`, sinônimos editáveis na tabela `search_synonyms`.
+Não há serviço extra nem custo.
+
+**Meilisearch (futuro, opcional):** quando o tráfego justificar, suba o Meilisearch (de preferência numa VPS
+no Brasil), reimplemente `apps/web/src/lib/search.ts` com os mesmos tipos de retorno e configure
+`MEILI_HOST`/`MEILI_ADMIN_KEY` no ingest. A reindexação para o Meilisearch já existe em `apps/ingest/src/indexer.ts`
+e só é executada quando essas variáveis estão definidas.
 
 ---
 
