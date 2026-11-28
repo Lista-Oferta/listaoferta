@@ -83,21 +83,20 @@ Para acompanhar: **listaoferta-web → Deployments** (logs de cada build).
    - **Registro.br:** entre no domínio → **DNS** → **Alterar servidores DNS** → cole os 2 nomes → Salvar.
 5. Aguarde a ativação (minutos até ~24h). A Cloudflare envia um e-mail e o domínio fica **Active**.
 
-### 4.2 Apontar o domínio para o site
+### 4.2 Apontar o domínio para o site (já está no código)
 
-1. **Workers & Pages → listaoferta-web → Settings → Domains & Routes → Add → Custom domain**.
-2. Adicione `www.listaoferta.com.br`. Repita para `listaoferta.com.br`.
-   A Cloudflare cria o DNS e o certificado HTTPS automaticamente.
+Os dois domínios estão declarados em `apps/web/wrangler.jsonc`, em `routes` com `custom_domain: true`.
+No deploy, a Cloudflare cria o DNS e o certificado HTTPS automaticamente.
+O domínio precisa estar **Active** (passo 4.1); com ele pendente, o deploy falha.
+
+Se o deploy reclamar de registro DNS existente: domínio → **DNS → Records** → apague os registros
+`A`, `AAAA` ou `CNAME` de `listaoferta.com.br` e `www` (os de e-mail, como `MX` e `TXT`, ficam) e faça o deploy de novo.
 
 ### 4.3 Uma única versão do endereço (SEO)
 
-O site usa `https://www.listaoferta.com.br` como endereço oficial (`site` em `apps/web/astro.config.mjs`).
-Redirecione a versão sem `www`:
-
-1. Domínio → **Rules → Redirect Rules → Create rule → Templates → "Redirect from root to WWW"**.
-2. Confira que o destino é `https://www.listaoferta.com.br` e que **Preserve query string** está ligado.
-
-Se preferir sem `www`, inverta: regra "WWW to root" e mude `site` no `astro.config.mjs`.
+Endereço oficial: `https://www.listaoferta.com.br` (`site` em `apps/web/astro.config.mjs`).
+O domínio sem `www` redireciona com 301 para o `www`, mantendo caminho e query, em `apps/web/src/middleware.ts`.
+Não é preciso criar uma Redirect Rule no painel.
 
 ### 4.4 SSL e segurança
 
