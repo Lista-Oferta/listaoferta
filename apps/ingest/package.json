@@ -11,7 +11,8 @@
   "dependencies": {
     "@listaoferta/affiliates": "workspace:*",
     "@listaoferta/db": "workspace:*",
-    "@listaoferta/search": "workspace:*"
+    "@listaoferta/search": "workspace:*",
+    "@supabase/supabase-js": "^2.119.2"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "latest",

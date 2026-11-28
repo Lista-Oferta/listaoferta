@@ -18,6 +18,7 @@ export interface NormalizedOffer {
   networkStoreId: string;
   externalId: string;
   title: string;
+  description?: string;
   gtin?: string;
   brand?: string;
   categoryHint?: string;
@@ -48,9 +49,10 @@ export interface NormalizedCoupon {
 }
 
 export interface FetchOffersParams {
-  /** Termo de busca ou id de categoria, conforme a rede suportar. */
+  /** Limita a uma loja (id da loja na rede). */
+  networkStoreId?: string;
+  /** Termo de busca, se a rede suportar. */
   keyword?: string;
-  categoryId?: string;
   page?: number;
 }
 
@@ -61,4 +63,5 @@ export interface AffiliateAdapter {
   fetchCoupons(): Promise<NormalizedCoupon[]>;
 }
 
-export { createLomadeeAdapter } from "./lomadee";
+export { createLomadeeAdapter, type LomadeeConfig } from "./lomadee";
+export { normalizeGtin, slugify } from "./util";

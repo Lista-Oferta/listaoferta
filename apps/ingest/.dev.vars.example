@@ -2,5 +2,9 @@ SUPABASE_URL=https://xxxx.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=
 MEILI_HOST=https://xxxx.meilisearch.io
 MEILI_ADMIN_KEY=
-LOMADEE_APP_TOKEN=
-LOMADEE_SOURCE_ID=
+# Chave do tipo "affiliate" (escopos brands:read, campaigns:read, products:read)
+LOMADEE_API_KEY=
+# Endereço (slug) ou UUID do seu canal aprovado na Lomadee, usado no deep link
+LOMADEE_CHANNEL=
+# Qualquer string longa e aleatória; protege POST /run
+ADMIN_TOKEN=

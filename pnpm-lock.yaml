@@ -203,6 +203,9 @@ importers:
       '@listaoferta/search':
         specifier: workspace:*
         version: link:../../packages/search
+      '@supabase/supabase-js':
+        specifier: ^2.119.2
+        version: 2.119.2
     devDependencies:
       '@cloudflare/workers-types':
         specifier: latest

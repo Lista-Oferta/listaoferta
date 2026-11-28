@@ -44,6 +44,35 @@ pnpm build && npx wrangler deploy
 Ou conecte o repositório no painel da Cloudflare (Workers → Create → Import a repository) com
 root `apps/web`, build `pnpm build` e deploy `npx wrangler deploy`.
 
+## Ingestão (apps/ingest)
+
+Fluxo: **Cron a cada 2h** → sincroniza lojas e cupons → enfileira 1 job por loja na Queue →
+o consumidor busca produtos (5 páginas de 100 por job, com continuação), grava ofertas,
+casa ofertas com produtos pelo **GTIN/EAN** (sem GTIN → cria produto novo) e reindexa o Meilisearch.
+**Cron diário** marca como indisponíveis as ofertas não vistas há 48h.
+
+A fila roda com concorrência 1 para respeitar o limite da Lomadee (60 req/min).
+Queues exigem o plano Workers Paid (US$ 5/mês).
+
+```bash
+cd apps/ingest
+npx wrangler queues create listaoferta-ingest
+npx wrangler queues create listaoferta-ingest-dlq
+npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY   # e MEILI_ADMIN_KEY, LOMADEE_API_KEY, ADMIN_TOKEN
+npx wrangler deploy
+```
+
+Tarefas manuais (`POST`, header `Authorization: Bearer $ADMIN_TOKEN`):
+
+| `?task=` | O que faz |
+|---|---|
+| `setup-index` | Cria o índice `products` e aplica facetas/sinônimos (rodar 1x) |
+| `full` | Sync completo agora (lojas + cupons + enfileira lojas) |
+| `store&store=<id>` | Enfileira só uma loja |
+| `coupons` | Só cupons |
+| `expire` | Expira ofertas antigas |
+| `reindex` | Reindexa todos os produtos |
+
 ## Rotas
 
 | Rota | O que faz |

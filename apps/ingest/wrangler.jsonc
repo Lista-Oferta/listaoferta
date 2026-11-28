@@ -6,9 +6,28 @@
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
   "triggers": {
-    // a cada 2 horas; ajuste por rede quando houver volume
-    "crons": ["0 */2 * * *"]
+    // 1º: sync completo a cada 2h | 2º: manutenção diária (03:30 BRT)
+    // Se mudar o 2º, atualize DAILY_CRON em src/index.ts
+    "crons": ["0 */2 * * *", "30 6 * * *"]
+  },
+  "limits": { "cpu_ms": 300000 },
+  "queues": {
+    "producers": [{ "binding": "INGEST_QUEUE", "queue": "listaoferta-ingest" }],
+    "consumers": [
+      {
+        "queue": "listaoferta-ingest",
+        "max_batch_size": 1,
+        "max_concurrency": 1, // respeita o rate limit das redes
+        "max_retries": 5,
+        "dead_letter_queue": "listaoferta-ingest-dlq"
+      }
+    ]
+  },
+  "vars": {
+    "SUPABASE_URL": "",
+    "MEILI_HOST": "",
+    "LOMADEE_CHANNEL": ""
   }
-  // Secrets (não versionar): wrangler secret put SUPABASE_SERVICE_ROLE_KEY, MEILI_ADMIN_KEY, LOMADEE_APP_TOKEN...
+  // Secrets: wrangler secret put SUPABASE_SERVICE_ROLE_KEY | MEILI_ADMIN_KEY | LOMADEE_API_KEY | ADMIN_TOKEN
   // Em dev: copie .dev.vars.example para .dev.vars
 }

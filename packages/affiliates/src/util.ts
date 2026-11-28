@@ -1,0 +1,26 @@
+export function slugify(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+}
+
+/**
+ * Normaliza EAN/GTIN: só dígitos, tamanhos válidos (8, 12, 13, 14),
+ * dígito verificador correto, e completa com zeros à esquerda até 14 (GTIN-14),
+ * para que o mesmo produto case entre lojas mesmo com formatos diferentes.
+ */
+export function normalizeGtin(value: string | null | undefined): string | undefined {
+  if (!value) return undefined;
+  const digits = value.replace(/\D/g, "");
+  if (![8, 12, 13, 14].includes(digits.length)) return undefined;
+  if (/^0+$/.test(digits)) return undefined;
+  const gtin = digits.padStart(14, "0");
+  let sum = 0;
+  for (let i = 0; i < 13; i++) sum += Number(gtin[i]) * (i % 2 === 0 ? 3 : 1);
+  const check = (10 - (sum % 10)) % 10;
+  return check === Number(gtin[13]) ? gtin : undefined;
+}
