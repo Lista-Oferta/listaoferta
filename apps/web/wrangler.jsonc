@@ -13,7 +13,16 @@
   },
   // Variáveis e segredos ficam no painel da Cloudflare (ou wrangler secret put);
   // keep_vars impede que o deploy apague as variáveis configuradas no painel.
-  "keep_vars": true
+  "keep_vars": true,
+  // Domínios próprios (a Cloudflare cria o DNS e o certificado automaticamente).
+  // O domínio sem www redireciona para o www em src/middleware.ts.
+  // Sem *.workers.dev em produção (evita conteúdo duplicado); pré-visualização por branch continua ativa.
+  "workers_dev": false,
+  "preview_urls": true,
+  "routes": [
+    { "pattern": "www.listaoferta.com.br", "custom_domain": true },
+    { "pattern": "listaoferta.com.br", "custom_domain": true }
+  ]
   // Segredos: wrangler secret put SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY / MEILI_SEARCH_KEY
   // Em dev: copie .dev.vars.example para .dev.vars
 }
