@@ -4,7 +4,7 @@
  * - Auth: header `x-api-key` com chave do tipo *affiliate*
  *   (escopos: brands:read, campaigns:read, products:read).
  * - Lojas      → GET /affiliate/brands
- * - Produtos   → GET /affiliate/products   (preços em centavos, EAN por variação)
+ * - Produtos   → GET /affiliate/products   (preços em REAIS apesar da doc dizer centavos; EAN por variação)
  * - Cupons     → GET /affiliate/campaigns?types=GenericCoupon,PersonalCoupon
  * - Link de afiliado → deep link montado localmente: https://lmdee.link/deep/{canal}?url=...
  * - Limite: 60 req / 60 s por chave+IP → o client espaça as chamadas e respeita Retry-After.
@@ -37,6 +37,7 @@ interface LmdBrand {
   slug?: string;
   logo?: string;
   site?: string;
+  segment?: string;
 }
 
 interface LmdProductOption {
@@ -45,7 +46,7 @@ interface LmdProductOption {
   name?: string;
   available?: boolean;
   images?: { url: string }[];
-  pricing?: { listPrice?: number | null; price: number }[];
+  pricing?: { listPrice?: number | string | null; price: number | string }[];
 }
 
 interface LmdProduct {
@@ -102,7 +103,19 @@ class LomadeeClient {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const cents = (v: number | null | undefined) => (typeof v === "number" ? Math.round(v) / 100 : undefined);
+
+/**
+ * Preço em REAIS. A documentação diz "centavos", mas a API real (nov/2026) devolve reais
+ * com decimais (ex.: 2734.74 para um ar-condicionado). Aceita número ou string.
+ */
+const reais = (v: number | string | null | undefined) => {
+  const n = typeof v === "string" ? Number(v.replace(",", ".")) : v;
+  return typeof n === "number" && Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : undefined;
+};
+
+/** A API às vezes devolve o site sem protocolo ("www.loja.com"). */
+const withProtocol = (site?: string) =>
+  !site ? undefined : /^https?:\/\//i.test(site) ? site : `https://${site.replace(/^\/+/, "")}`;
 
 // ---------- Adaptador ----------
 
@@ -137,7 +150,8 @@ export function createLomadeeAdapter(config: LomadeeConfig): AffiliateAdapter {
             name: b.name,
             slug: b.slug || slugify(b.name),
             logoUrl: b.logo,
-            websiteUrl: b.site,
+            websiteUrl: withProtocol(b.site),
+            segment: b.segment?.trim() || undefined,
           });
         }
         if (!res.pagination || page >= res.pagination.totalPages) break;
@@ -147,8 +161,9 @@ export function createLomadeeAdapter(config: LomadeeConfig): AffiliateAdapter {
 
     async fetchOffers(params: FetchOffersParams) {
       const page = params.page ?? 1;
-      const limit = 100;
-      const res = await client.get<{ data: LmdProduct[]; count: number }>("/affiliate/products", {
+      const limit = Math.min(Math.max(params.pageSize ?? 100, 1), 100);
+      // Sem total na resposta: página "cheia" (== limit) indica que pode haver mais.
+      const res = await client.get<{ data: LmdProduct[] }>("/affiliate/products", {
         page,
         limit,
         search: params.keyword,
@@ -160,9 +175,9 @@ export function createLomadeeAdapter(config: LomadeeConfig): AffiliateAdapter {
         const options = p.options?.length ? p.options : [undefined];
         for (const opt of options) {
           const pricing = opt?.pricing?.[0];
-          const price = cents(pricing?.price);
-          if (price === undefined || price <= 0) continue;
-          const listPrice = cents(pricing?.listPrice ?? undefined);
+          const price = reais(pricing?.price);
+          if (price === undefined) continue;
+          const listPrice = reais(pricing?.listPrice ?? undefined);
           const multiple = (p.options?.length ?? 0) > 1;
           offers.push({
             network: "lomadee",
@@ -177,11 +192,11 @@ export function createLomadeeAdapter(config: LomadeeConfig): AffiliateAdapter {
             price,
             listPrice: listPrice && listPrice > price ? listPrice : undefined,
             inStock: p.available && (opt?.available ?? true),
-            raw: { product: { ...p, options: undefined, description: undefined }, option: opt },
+            raw: null, // não guardamos o payload bruto (economiza CPU e espaço no banco)
           });
         }
       }
-      return { offers, hasMore: page * limit < (res.count ?? 0) };
+      return { offers, hasMore: (res.data?.length ?? 0) >= limit };
     },
 
     async fetchCoupons() {

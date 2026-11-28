@@ -39,6 +39,7 @@ export async function syncStores(db: SupabaseClient, adapter: AffiliateAdapter) 
       slug,
       logo_url: s.logoUrl ?? null,
       website_url: s.websiteUrl ?? null,
+      segment: s.segment ?? null,
     };
   });
 
@@ -80,7 +81,7 @@ export async function upsertOffers(env: Env, db: SupabaseClient, network: string
       installments: o.installments ?? null,
       shipping_price: o.shippingPrice ?? null,
       in_stock: o.inStock,
-      raw: o.raw as object,
+      raw: (o.raw ?? null) as object | null,
       last_seen_at: now,
     }));
 

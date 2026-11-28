@@ -11,6 +11,8 @@ export interface NormalizedStore {
   slug: string;
   logoUrl?: string;
   websiteUrl?: string;
+  /** Segmento/ramo informado pela rede (texto livre), usado como reserva na categorização. */
+  segment?: string;
 }
 
 export interface NormalizedOffer {
@@ -54,6 +56,8 @@ export interface FetchOffersParams {
   /** Termo de busca, se a rede suportar. */
   keyword?: string;
   page?: number;
+  /** Itens por página (padrão da rede). */
+  pageSize?: number;
 }
 
 export interface AffiliateAdapter {

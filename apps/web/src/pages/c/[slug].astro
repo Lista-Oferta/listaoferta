@@ -1,0 +1,62 @@
+---
+import Base from "../../layouts/Base.astro";
+import SearchListing from "../../components/SearchListing.astro";
+import { parseSearchParams, searchProducts } from "../../lib/search";
+import { getCategory } from "../../lib/catalog";
+
+const category = await getCategory(Astro.params.slug!);
+if (!category) return new Response(null, { status: 404 });
+
+const params = parseSearchParams(Astro.url);
+params.facets.category = [category.name]; // categoria fixa
+let result: Awaited<ReturnType<typeof searchProducts>> = null;
+let error = false;
+try {
+  result = await searchProducts(params);
+} catch (e) {
+  console.error("[categoria]", e);
+  error = true;
+}
+
+// Página base indexável; variações com filtro/ordem/página ficam fora do índice
+const filtered =
+  !!params.q || params.facets.brand.length > 0 || params.facets.stores.length > 0 ||
+  params.minPrice !== undefined || params.maxPrice !== undefined ||
+  params.sort !== "relevancia" || params.page > 1;
+
+const canonical = new URL(`/c/${category.slug}`, Astro.site).href;
+const title = `${category.name}: ofertas e menores preços | ListaOferta`;
+const description = `${category.description ?? ""} Compare ${category.products.toLocaleString("pt-BR")} produtos em ${category.name.toLowerCase()} e encontre o menor preço.`.trim();
+
+const breadcrumb = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "Início", item: new URL("/", Astro.site).href },
+    { "@type": "ListItem", position: 2, name: category.name, item: canonical },
+  ],
+};
+
+Astro.response.headers.set("Cache-Control", "public, max-age=120, s-maxage=600, stale-while-revalidate=3600");
+---
+
+<Base title={title} description={description} noindex={filtered} canonical={canonical}>
+  <script type="application/ld+json" slot="head" set:html={JSON.stringify(breadcrumb)} />
+
+  <section class="relative overflow-hidden bg-brand-900">
+    {category.image_url && (
+      <img src={category.image_url} alt="" width="600" height="400" class="absolute inset-0 h-full w-full object-cover opacity-25" />
+    )}
+    <div class="relative mx-auto max-w-7xl px-4 py-8 text-white">
+      <nav class="mb-2 text-xs text-brand-100" aria-label="Breadcrumb">
+        <a href="/" class="hover:underline">Início</a> › <span>{category.name}</span>
+      </nav>
+      <h1 class="text-2xl font-extrabold md:text-3xl">{category.name}</h1>
+      {category.description && <p class="mt-1 max-w-2xl text-sm text-brand-50">{category.description}</p>}
+    </div>
+  </section>
+
+  <div class="mx-auto max-w-7xl px-4 py-6">
+    <SearchListing params={params} result={result} error={error} action={`/c/${category.slug}`} hiddenFacet="category" />
+  </div>
+</Base>
