@@ -8,6 +8,10 @@
   // Variáveis e segredos ficam no painel da Cloudflare (ou wrangler secret put);
   // keep_vars impede que o deploy apague as variáveis configuradas no painel.
   "keep_vars": true,
+  "vars": {
+    "SUPABASE_URL": "https://bcavddmyxkodslzhlnzl.supabase.co",
+    "MEILI_HOST": "https://ms-4d7b86ab3e0f-56865.sao.meilisearch.io"
+  },
   "triggers": {
     // 1º: sync completo a cada 2h | 2º: manutenção diária (03:30 BRT)
     // Se mudar o 2º, atualize DAILY_CRON em src/index.ts
