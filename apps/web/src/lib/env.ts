@@ -14,7 +14,9 @@ export interface AppEnv {
  */
 function clean(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
-  const v = value.replace(/^﻿/, "").trim().replace(/^["']|["']$/g, "");
+  // URLs e chaves de API só usam ASCII visível: descarta BOM, espaços, quebras de linha,
+  // caracteres de largura zero e qualquer outro caractere invisível colado junto.
+  const v = value.replace(/[^\x21-\x7E]/g, "").replace(/^["']|["']$/g, "");
   return v || undefined;
 }
 
