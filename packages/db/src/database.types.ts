@@ -316,6 +316,7 @@ export type Database = {
           category_id: number | null
           created_at: string
           description: string | null
+          discount_pct: number | null
           gtin: string | null
           id: string
           image_url: string | null
@@ -323,7 +324,9 @@ export type Database = {
           min_price: number | null
           model: string | null
           offer_count: number
+          search_vector: unknown
           slug: string
+          store_names: string[]
           title: string
           updated_at: string
         }
@@ -333,6 +336,7 @@ export type Database = {
           category_id?: number | null
           created_at?: string
           description?: string | null
+          discount_pct?: number | null
           gtin?: string | null
           id?: string
           image_url?: string | null
@@ -340,7 +344,9 @@ export type Database = {
           min_price?: number | null
           model?: string | null
           offer_count?: number
+          search_vector?: unknown
           slug: string
+          store_names?: string[]
           title: string
           updated_at?: string
         }
@@ -350,6 +356,7 @@ export type Database = {
           category_id?: number | null
           created_at?: string
           description?: string | null
+          discount_pct?: number | null
           gtin?: string | null
           id?: string
           image_url?: string | null
@@ -357,7 +364,9 @@ export type Database = {
           min_price?: number | null
           model?: string | null
           offer_count?: number
+          search_vector?: unknown
           slug?: string
+          store_names?: string[]
           title?: string
           updated_at?: string
         }
@@ -377,6 +386,21 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      search_synonyms: {
+        Row: {
+          synonyms: string[]
+          term: string
+        }
+        Insert: {
+          synonyms: string[]
+          term: string
+        }
+        Update: {
+          synonyms?: string[]
+          term?: string
+        }
+        Relationships: []
       }
       stores: {
         Row: {
@@ -419,17 +443,38 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      build_search_query: { Args: { p_q: string }; Returns: unknown }
       expire_stale_offers: { Args: { p_hours?: number }; Returns: string[] }
+      f_unaccent: { Args: { "": string }; Returns: string }
       match_offers: { Args: { p_offer_ids: string[] }; Returns: string[] }
+      norm: { Args: { t: string }; Returns: string }
       product_docs: { Args: { p_ids: string[] }; Returns: Json[] }
       product_ids_after: {
         Args: { p_after: string; p_limit?: number }
         Returns: string[]
       }
       refresh_product_stats: { Args: { p_id: string }; Returns: undefined }
+      search_products: {
+        Args: {
+          p_brands?: string[]
+          p_categories?: string[]
+          p_max_price?: number
+          p_min_price?: number
+          p_page?: number
+          p_page_size?: number
+          p_q?: string
+          p_sort?: string
+          p_stores?: string[]
+        }
+        Returns: Json
+      }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
       slugify: { Args: { t: string }; Returns: string }
+      suggest_products: {
+        Args: { p_limit?: number; p_q: string }
+        Returns: Json
+      }
       unaccent: { Args: { "": string }; Returns: string }
     }
     Enums: {

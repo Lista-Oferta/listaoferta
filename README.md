@@ -5,9 +5,10 @@ Comparador de preços e cupons de desconto, alimentado por redes de afiliado (Lo
 ## Stack
 
 - **apps/web**: Astro 7 (SSR) + ilhas React + Tailwind 4, rodando em Cloudflare Workers
-- **apps/ingest**: Worker com Cron que coleta feeds de afiliado → Supabase → Meilisearch
+- **apps/ingest**: Worker com Cron que coleta feeds de afiliado → Supabase
 - **packages/db**: schema/migrations do Supabase (Postgres) e client tipado
-- **packages/search**: client e configuração do índice Meilisearch (facetas, sinônimos PT-BR)
+- **Busca**: Postgres do Supabase (full-text + trigram + sinônimos), via RPC `search_products`/`suggest_products`
+- **packages/search**: tipos do documento de busca + client Meilisearch (opcional, para o futuro)
 - **packages/affiliates**: contrato comum + um adaptador por rede
 
 ## Como rodar
