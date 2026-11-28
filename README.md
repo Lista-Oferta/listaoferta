@@ -49,7 +49,7 @@ root `apps/web`, build `pnpm build` e deploy `npx wrangler deploy`.
 
 Fluxo: **Cron a cada 2h** → sincroniza lojas e cupons → enfileira 1 job por loja na Queue →
 o consumidor busca produtos (5 páginas de 100 por job, com continuação), grava ofertas,
-casa ofertas com produtos pelo **GTIN/EAN** (sem GTIN → cria produto novo) e reindexa o Meilisearch.
+casa ofertas com produtos pelo **GTIN/EAN** (sem GTIN → cria produto novo); os triggers do banco já atualizam a busca.
 **Cron diário** marca como indisponíveis as ofertas não vistas há 48h.
 
 A fila roda com concorrência 1 para respeitar o limite da Lomadee (60 req/min).
