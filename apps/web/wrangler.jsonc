@@ -11,11 +11,9 @@
   "observability": {
     "enabled": true
   },
-  // Valores públicos (não são segredo)
-  "vars": {
-    "SUPABASE_URL": "",
-    "MEILI_HOST": ""
-  }
+  // Variáveis e segredos ficam no painel da Cloudflare (ou wrangler secret put);
+  // keep_vars impede que o deploy apague as variáveis configuradas no painel.
+  "keep_vars": true
   // Segredos: wrangler secret put SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY / MEILI_SEARCH_KEY
   // Em dev: copie .dev.vars.example para .dev.vars
 }
