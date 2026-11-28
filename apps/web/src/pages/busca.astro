@@ -50,7 +50,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=300, s
     <div class="mb-4 flex flex-wrap items-baseline justify-between gap-2">
       <h1 class="text-xl font-semibold">
         {params.q ? <>Resultados para <span class="text-brand-700">"{params.q}"</span></> : "Todos os produtos"}
-        {result && <span class="ml-2 text-sm font-normal text-slate-500">{result.totalHits.toLocaleString("pt-BR")} produtos</span>}
+        {result && <span class="ml-2 text-sm font-normal text-muted">{result.totalHits.toLocaleString("pt-BR")} produtos</span>}
       </h1>
     </div>
 
@@ -74,7 +74,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=300, s
         <form id="filters" method="get" action="/busca" class="grid grid-cols-1 gap-6 md:grid-cols-[240px_1fr]">
           <input type="hidden" name="q" value={params.q} />
 
-          <aside class="space-y-5">
+          <aside class="space-y-5 self-start rounded-xl bg-brand-50 p-4">
             {facetKeys.map((key) => {
               const dist = result!.facetDistribution[key] ?? {};
               const entries = Object.entries(dist).sort((a, b) => b[1] - a[1]);
@@ -98,7 +98,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=300, s
                             data-autosubmit
                           />
                           <span class="flex-1 line-clamp-1">{value}</span>
-                          <span class="text-xs text-slate-400">{count}</span>
+                          <span class="text-xs text-muted">{count}</span>
                         </label>
                       </li>
                     ))}
@@ -110,11 +110,11 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=300, s
             <fieldset>
               <legend class="mb-2 text-sm font-semibold">Preço</legend>
               <div class="flex items-center gap-2 text-sm">
-                <input type="number" name="preco_min" min="0" step="1" placeholder="Mín" value={params.minPrice ?? ""} class="w-full rounded border border-slate-300 px-2 py-1" />
+                <input type="number" name="preco_min" min="0" step="1" placeholder="Mín" value={params.minPrice ?? ""} class="w-full rounded border border-brand-100 px-2 py-1" />
                 <span>–</span>
-                <input type="number" name="preco_max" min="0" step="1" placeholder="Máx" value={params.maxPrice ?? ""} class="w-full rounded border border-slate-300 px-2 py-1" />
+                <input type="number" name="preco_max" min="0" step="1" placeholder="Máx" value={params.maxPrice ?? ""} class="w-full rounded border border-brand-100 px-2 py-1" />
               </div>
-              <button type="submit" class="mt-2 w-full rounded bg-slate-800 py-1.5 text-sm text-white hover:bg-slate-700">Aplicar</button>
+              <button type="submit" class="mt-2 w-full rounded bg-brand-900 py-1.5 text-sm text-white hover:bg-brand-600">Aplicar</button>
             </fieldset>
 
             {hasFilters && (
@@ -126,8 +126,8 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=300, s
 
           <section>
             <div class="mb-4 flex items-center justify-end gap-2 text-sm">
-              <label for="ordem" class="text-slate-500">Ordenar por</label>
-              <select id="ordem" name="ordem" data-autosubmit class="rounded border border-slate-300 bg-white px-2 py-1">
+              <label for="ordem" class="text-muted">Ordenar por</label>
+              <select id="ordem" name="ordem" data-autosubmit class="rounded border border-brand-100 bg-white px-2 py-1">
                 {Object.entries(SORTS).map(([k, s]) => (
                   <option value={k} selected={k === params.sort}>{s.label}</option>
                 ))}
@@ -135,7 +135,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=300, s
             </div>
 
             {result.hits.length === 0 ? (
-              <p class="py-16 text-center text-slate-500">Nenhum produto encontrado. Tente outros termos ou remova filtros.</p>
+              <p class="py-16 text-center text-muted">Nenhum produto encontrado. Tente outros termos ou remova filtros.</p>
             ) : (
               <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {result.hits.map((p) => <ProductCard product={p} />)}
@@ -145,11 +145,11 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=300, s
             {result.totalPages > 1 && (
               <nav class="mt-8 flex items-center justify-center gap-1 text-sm" aria-label="Paginação">
                 {params.page > 1 && (
-                  <a href={urlWith({ pagina: String(params.page - 1) })} class="rounded border border-slate-300 bg-white px-3 py-1.5 hover:border-brand-500" rel="prev">‹ Anterior</a>
+                  <a href={urlWith({ pagina: String(params.page - 1) })} class="rounded border border-brand-100 bg-white px-3 py-1.5 hover:border-brand-500" rel="prev">‹ Anterior</a>
                 )}
-                <span class="px-3 text-slate-500">Página {params.page} de {result.totalPages}</span>
+                <span class="px-3 text-muted">Página {params.page} de {result.totalPages}</span>
                 {params.page < result.totalPages && (
-                  <a href={urlWith({ pagina: String(params.page + 1) })} class="rounded border border-slate-300 bg-white px-3 py-1.5 hover:border-brand-500" rel="next">Próxima ›</a>
+                  <a href={urlWith({ pagina: String(params.page + 1) })} class="rounded border border-brand-100 bg-white px-3 py-1.5 hover:border-brand-500" rel="next">Próxima ›</a>
                 )}
               </nav>
             )}

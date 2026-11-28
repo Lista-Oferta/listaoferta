@@ -19,7 +19,11 @@ const q = Astro.url.searchParams.get("q") ?? "";
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32 48x48" />
+    <link rel="icon" type="image/png" href="/favicon-32.png" sizes="32x32" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="theme-color" content="#03183A" />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
@@ -28,26 +32,39 @@ const q = Astro.url.searchParams.get("q") ?? "";
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
+    <meta property="og:site_name" content="ListaOferta" />
+    <meta property="og:image" content={new URL("/brand/logo-1200.png", Astro.site).href} />
     <slot name="head" />
   </head>
   <body class="min-h-screen flex flex-col">
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
-      <div class="mx-auto max-w-7xl px-4 py-3 flex items-center gap-4">
-        <a href="/" class="font-bold text-xl text-brand-700 shrink-0">Lista<span class="text-accent-500">Oferta</span></a>
+    <header class="bg-white sticky top-0 z-20 border-b border-brand-100 shadow-sm">
+      <div class="mx-auto max-w-7xl px-4 py-3 flex items-center gap-4 md:gap-8">
+        <a href="/" class="shrink-0" aria-label="ListaOferta — página inicial">
+          <picture>
+            <source srcset="/brand/logo.webp" type="image/webp" />
+            <img src="/brand/logo.png" alt="ListaOferta" width="144" height="48" class="h-8 w-auto md:h-10" />
+          </picture>
+        </a>
         <div class="flex-1 max-w-2xl">
           <SearchBox client:load initialQuery={q} />
         </div>
-        <nav class="hidden md:flex gap-4 text-sm text-slate-600">
-          <a href="/cupons" class="hover:text-brand-700">Cupons</a>
+        <nav class="hidden md:flex gap-5 text-sm font-semibold text-brand-900">
+          <a href="/cupons" class="hover:text-brand-600">Cupons</a>
         </nav>
       </div>
     </header>
     <main class="flex-1">
       <slot />
     </main>
-    <footer class="border-t border-slate-200 bg-white text-xs text-slate-500">
-      <div class="mx-auto max-w-7xl px-4 py-6">
-        Preços e disponibilidade podem mudar nas lojas. Podemos receber comissão por compras feitas pelos links do site.
+    <footer class="bg-brand-900 text-sm text-brand-100">
+      <div class="mx-auto max-w-7xl px-4 py-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <picture>
+          <source srcset="/brand/logo-dark.webp" type="image/webp" />
+          <img src="/brand/logo-dark.png" alt="ListaOferta" width="120" height="40" loading="lazy" class="h-8 w-auto" />
+        </picture>
+        <p class="max-w-xl text-xs leading-relaxed text-brand-100/80">
+          Preços e disponibilidade podem mudar nas lojas. Podemos receber comissão por compras feitas pelos links do site.
+        </p>
       </div>
     </footer>
   </body>

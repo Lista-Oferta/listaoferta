@@ -79,12 +79,12 @@ export default function SearchBox({ initialQuery = "" }: { initialQuery?: string
         aria-controls={listId}
         aria-autocomplete="list"
         aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
-        className="w-full rounded-full border border-slate-300 bg-slate-50 px-5 py-2.5 pr-12 text-sm outline-none focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-100"
+        className="w-full rounded-full border border-brand-100 bg-brand-50 px-5 py-2.5 pr-12 text-sm text-brand-900 placeholder:text-muted outline-none focus:border-brand-600 focus:bg-white focus:ring-2 focus:ring-brand-100"
       />
       <button
         type="submit"
         aria-label="Buscar"
-        className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full bg-brand-600 p-2 text-white hover:bg-brand-700"
+        className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full bg-accent-500 p-2 text-brand-900 hover:bg-accent-600"
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
           <circle cx="11" cy="11" r="7" />
@@ -96,18 +96,18 @@ export default function SearchBox({ initialQuery = "" }: { initialQuery?: string
         <ul
           id={listId}
           role="listbox"
-          className="absolute left-0 right-0 mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg"
+          className="absolute left-0 right-0 mt-2 overflow-hidden rounded-xl border border-brand-100 bg-white shadow-lg"
         >
           {items.map((it, i) => (
             <li key={it.slug} id={`${listId}-${i}`} role="option" aria-selected={i === active}>
               <a
                 href={`/produto/${it.slug}`}
-                className={`flex items-center gap-3 px-4 py-2 text-sm ${i === active ? "bg-brand-50" : "hover:bg-slate-50"}`}
+                className={`flex items-center gap-3 px-4 py-2 text-sm ${i === active ? "bg-brand-50" : "hover:bg-brand-50"}`}
               >
                 {it.imageUrl ? (
                   <img src={it.imageUrl} alt="" width={36} height={36} className="h-9 w-9 object-contain" loading="lazy" />
                 ) : (
-                  <span className="h-9 w-9 rounded bg-slate-100" />
+                  <span className="h-9 w-9 rounded bg-brand-50" />
                 )}
                 <span className="flex-1 line-clamp-1">{it.title}</span>
                 {it.minPrice != null && (
@@ -117,7 +117,7 @@ export default function SearchBox({ initialQuery = "" }: { initialQuery?: string
             </li>
           ))}
           <li>
-            <button type="submit" className="w-full px-4 py-2 text-left text-sm text-brand-700 hover:bg-slate-50">
+            <button type="submit" className="w-full px-4 py-2 text-left text-sm text-brand-700 hover:bg-brand-50">
               Ver todos os resultados para "{q.trim()}"
             </button>
           </li>
