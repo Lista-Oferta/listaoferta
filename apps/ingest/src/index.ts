@@ -1,13 +1,16 @@
 /**
- * Worker de ingestão.
+ * Worker de ingestão — desenhado para caber no plano GRATUITO da Cloudflare
+ * (10 ms de CPU por execução, 10 mil operações de fila por dia).
  *
- *   Cron (a cada 2h) → sincroniza lojas e cupons, e enfileira 1 job por loja
- *   Queue consumer   → busca até PAGES_PER_JOB páginas de produtos da loja,
- *                      grava ofertas, casa com produtos (GTIN) e reindexa a busca;
- *                      se houver mais páginas, enfileira a continuação.
- *   Cron diário      → marca como indisponíveis ofertas não vistas há 48h.
+ *   Cron (a cada 6h) → enfileira 1 tarefa "stores" e 1 "coupons" por rede
+ *   "stores"         → sincroniza as lojas e enfileira 1 "store-offers" (página 1) por loja
+ *   "store-offers"   → busca UMA página de produtos da loja, grava ofertas, casa produtos (GTIN)
+ *                      e, se houver mais páginas, enfileira a próxima
+ *   "coupons"        → sincroniza os cupons
+ *   Cron diário      → marca como indisponíveis ofertas não vistas há 48h
  *
  * A fila roda com concorrência 1 para respeitar o limite da Lomadee (60 req/min).
+ * No plano pago dá para aumentar PAGE_SIZE e processar várias páginas por tarefa.
  */
 import { createServiceClient } from "@listaoferta/db";
 import { createLomadeeAdapter, type AffiliateAdapter } from "@listaoferta/affiliates";
@@ -15,50 +18,68 @@ import type { Env, IngestJob } from "./env";
 import { expireStale, syncCoupons, syncStores, upsertOffers } from "./sync";
 import { reindexAll, setupIndex } from "./indexer";
 
-const PAGES_PER_JOB = 5;
+const PAGE_SIZE = 50;
 const DAILY_CRON = "30 6 * * *";
+
+/** Remove BOM, espaços e caracteres invisíveis colados junto com chaves. */
+const clean = (v: string | undefined) => (v ?? "").replace(/[^\x21-\x7E]/g, "");
 
 function adapters(env: Env): Record<string, AffiliateAdapter> {
   return {
-    lomadee: createLomadeeAdapter({ apiKey: env.LOMADEE_API_KEY, channel: env.LOMADEE_CHANNEL, subId: "listaoferta" }),
+    lomadee: createLomadeeAdapter({
+      apiKey: clean(env.LOMADEE_API_KEY),
+      channel: clean(env.LOMADEE_CHANNEL),
+      subId: "listaoferta",
+    }),
   };
 }
 
-const db = (env: Env) => createServiceClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
+const db = (env: Env) => createServiceClient(clean(env.SUPABASE_URL), clean(env.SUPABASE_SERVICE_ROLE_KEY));
 
-async function runFullSync(env: Env) {
-  const client = db(env);
-  const summary: Record<string, unknown> = {};
-  for (const [network, adapter] of Object.entries(adapters(env))) {
-    const storeIds = await syncStores(client, adapter);
-    const coupons = await syncCoupons(client, adapter);
-    await env.INGEST_QUEUE.sendBatch(
-      storeIds.map((networkStoreId) => ({
-        body: { type: "store-offers", network, networkStoreId, page: 1 } satisfies IngestJob,
-      })),
-    );
-    summary[network] = { stores: storeIds.length, coupons, jobs: storeIds.length };
-  }
-  console.log("[ingest] full sync", JSON.stringify(summary));
-  return summary;
+/** Enfileira a sincronização completa (rápido: só manda mensagens). */
+async function startFullSync(env: Env) {
+  const networks = Object.keys(adapters(env));
+  await env.INGEST_QUEUE.sendBatch(
+    networks.flatMap((network) => [
+      { body: { type: "stores", network } satisfies IngestJob },
+      { body: { type: "coupons", network } satisfies IngestJob },
+    ]),
+  );
+  return { queued: networks };
 }
 
-async function runStoreJob(env: Env, job: IngestJob) {
+async function runJob(env: Env, job: IngestJob) {
   const adapter = adapters(env)[job.network];
   if (!adapter) throw new Error(`rede desconhecida: ${job.network}`);
   const client = db(env);
 
-  let page = job.page;
-  let hasMore = true;
-  let totalOffers = 0;
-  for (let i = 0; i < PAGES_PER_JOB && hasMore; i++, page++) {
-    const res = await adapter.fetchOffers({ networkStoreId: job.networkStoreId, page });
-    const r = await upsertOffers(env, client, job.network, res.offers);
-    totalOffers += r.offers;
-    hasMore = res.hasMore;
+  switch (job.type) {
+    case "stores": {
+      const storeIds = await syncStores(client, adapter);
+      // sendBatch aceita até 100 mensagens por chamada
+      for (let i = 0; i < storeIds.length; i += 100) {
+        await env.INGEST_QUEUE.sendBatch(
+          storeIds.slice(i, i + 100).map((networkStoreId) => ({
+            body: { type: "store-offers", network: job.network, networkStoreId, page: 1 } satisfies IngestJob,
+          })),
+        );
+      }
+      console.log(`[ingest] ${job.network}: ${storeIds.length} lojas sincronizadas e enfileiradas`);
+      return;
+    }
+    case "coupons": {
+      const r = await syncCoupons(client, adapter);
+      console.log(`[ingest] ${job.network}: cupons ${JSON.stringify(r)}`);
+      return;
+    }
+    case "store-offers": {
+      const res = await adapter.fetchOffers({ networkStoreId: job.networkStoreId, page: job.page, pageSize: PAGE_SIZE });
+      const r = await upsertOffers(env, client, job.network, res.offers);
+      if (res.hasMore) await env.INGEST_QUEUE.send({ ...job, page: job.page + 1 });
+      console.log(`[ingest] ${job.network}/${job.networkStoreId} p${job.page}: ${r.offers} ofertas${res.hasMore ? " (continua)" : ""}`);
+      return;
+    }
   }
-  if (hasMore) await env.INGEST_QUEUE.send({ ...job, page });
-  console.log(`[ingest] ${job.network}/${job.networkStoreId} páginas ${job.page}-${page - 1}: ${totalOffers} ofertas${hasMore ? " (continua)" : ""}`);
 }
 
 export default {
@@ -66,17 +87,17 @@ export default {
     if (controller.cron === DAILY_CRON) {
       ctx.waitUntil(expireStale(env, db(env)).then((r) => console.log("[ingest] expire", JSON.stringify(r))));
     } else {
-      ctx.waitUntil(runFullSync(env));
+      ctx.waitUntil(startFullSync(env));
     }
   },
 
   async queue(batch, env) {
     for (const msg of batch.messages) {
       try {
-        await runStoreJob(env, msg.body);
+        await runJob(env, msg.body);
         msg.ack();
       } catch (e) {
-        console.error("[ingest] job falhou", JSON.stringify(msg.body), e);
+        console.error("[ingest] tarefa falhou", JSON.stringify(msg.body), e);
         msg.retry({ delaySeconds: 60 * Math.min(10, msg.attempts) });
       }
     }
@@ -84,37 +105,40 @@ export default {
 
   /**
    * Disparo manual (protegido):
-   *   POST /run?task=setup-index | full | coupons | expire | reindex | store&network=lomadee&store=<id>
+   *   POST /run?task=full | stores | coupons | expire | reindex | setup-index | store&store=<id>
    */
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname !== "/run") return new Response("listaoferta-ingest", { status: 200 });
-    if (!env.ADMIN_TOKEN || req.headers.get("authorization") !== `Bearer ${env.ADMIN_TOKEN}`) {
+    const token = clean(env.ADMIN_TOKEN);
+    if (!token || req.headers.get("authorization") !== `Bearer ${token}`) {
       return new Response("unauthorized", { status: 401 });
     }
     if (req.method !== "POST") return new Response("use POST", { status: 405 });
 
     const task = url.searchParams.get("task");
+    const network = url.searchParams.get("network") ?? "lomadee";
     try {
       switch (task) {
-        case "setup-index":
-          await setupIndex(env);
-          return Response.json({ ok: true });
         case "full":
-          return Response.json(await runFullSync(env));
+          return Response.json(await startFullSync(env));
+        case "stores":
         case "coupons":
-          return Response.json(await syncCoupons(db(env), adapters(env).lomadee!));
-        case "expire":
-          return Response.json(await expireStale(env, db(env)));
-        case "reindex":
-          return Response.json(await reindexAll(env, db(env)));
+          await env.INGEST_QUEUE.send({ type: task, network });
+          return Response.json({ ok: true, queued: task });
         case "store": {
-          const network = url.searchParams.get("network") ?? "lomadee";
           const store = url.searchParams.get("store");
           if (!store) return new Response("informe ?store=", { status: 400 });
           await env.INGEST_QUEUE.send({ type: "store-offers", network, networkStoreId: store, page: 1 });
           return Response.json({ ok: true, queued: store });
         }
+        case "expire":
+          return Response.json(await expireStale(env, db(env)));
+        case "reindex":
+          return Response.json(await reindexAll(env, db(env)));
+        case "setup-index":
+          await setupIndex(env);
+          return Response.json({ ok: true });
         default:
           return new Response("task inválida", { status: 400 });
       }

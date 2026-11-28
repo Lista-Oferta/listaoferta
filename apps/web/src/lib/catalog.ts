@@ -1,0 +1,113 @@
+import { publicDb } from "./db";
+
+export interface Category {
+  id: number;
+  slug: string;
+  name: string;
+  image_url: string | null;
+  description: string | null;
+  sort_order: number;
+  products: number;
+}
+
+export interface Coupon {
+  id: string;
+  code: string | null;
+  title: string;
+  description: string | null;
+  discount_type: "percent" | "fixed" | "free_shipping" | "other";
+  discount_value: number | null;
+  expires_at: string | null;
+  stores: { name: string; slug: string; logo_url: string | null; website_url: string | null } | null;
+}
+
+// Cache curto por isolate: o menu de categorias aparece em toda página.
+let catCache: { at: number; data: Category[] } | null = null;
+
+/** Categorias com contagem de produtos disponíveis (ordenadas para o menu). */
+export async function getCategories(): Promise<Category[]> {
+  if (catCache && Date.now() - catCache.at < 5 * 60_000) return catCache.data;
+  const db = publicDb();
+  if (!db) return [];
+  const { data, error } = await db.rpc("category_counts" as never);
+  if (error) {
+    console.error("[categories]", error.message || error.code);
+    return catCache?.data ?? [];
+  }
+  const list = (data ?? []) as unknown as Category[];
+  catCache = { at: Date.now(), data: list };
+  return list;
+}
+
+export async function getCategory(slug: string) {
+  return (await getCategories()).find((c) => c.slug === slug) ?? null;
+}
+
+/**
+ * Cupons válidos. Ordena por maior desconto percentual/fixo primeiro, depois pelos que vencem antes.
+ */
+export async function getCoupons(opts: { limit?: number; storeSlug?: string } = {}): Promise<Coupon[]> {
+  const db = publicDb();
+  if (!db) return [];
+  let q = db
+    .from("coupons")
+    .select("id, code, title, description, discount_type, discount_value, expires_at, stores!inner(name, slug, logo_url, website_url)")
+    .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+    .order("discount_value", { ascending: false, nullsFirst: false })
+    .order("expires_at", { ascending: true, nullsFirst: false })
+    .limit(opts.limit ?? 60);
+  if (opts.storeSlug) q = q.eq("stores.slug", opts.storeSlug);
+  const { data, error } = await q;
+  if (error) {
+    console.error("[coupons]", error.message || error.code);
+    return [];
+  }
+  const list = (data ?? []) as unknown as Coupon[];
+  // Percentuais na frente (são os mais atraentes), depois fixos, frete e outros
+  const rank = { percent: 0, fixed: 1, free_shipping: 2, other: 3 } as const;
+  return list.sort((a, b) => rank[a.discount_type] - rank[b.discount_type] || (b.discount_value ?? 0) - (a.discount_value ?? 0));
+}
+
+export function couponBadge(c: Pick<Coupon, "discount_type" | "discount_value">): string {
+  const v = c.discount_value;
+  switch (c.discount_type) {
+    case "percent":
+      return v ? `${Math.round(v)}% OFF` : "Desconto";
+    case "fixed":
+      return v ? `R$ ${Math.round(v)} OFF` : "Desconto";
+    case "free_shipping":
+      return "Frete grátis";
+    default:
+      return "Cupom";
+  }
+}
+
+/** Contagens para a home (lojas, cupons, produtos). */
+export async function getStats() {
+  const db = publicDb();
+  if (!db) return null;
+  const count = async (table: string, filter?: (q: any) => any) => {
+    let q = db.from(table as never).select("id", { count: "estimated", head: true });
+    if (filter) q = filter(q);
+    const { count: n } = await q;
+    return n ?? 0;
+  };
+  const [stores, coupons, products] = await Promise.all([
+    count("stores"),
+    count("coupons", (q) => q.or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)),
+    count("products", (q) => q.gt("offer_count", 0)),
+  ]);
+  return { stores, coupons, products };
+}
+
+export async function getFeaturedStores(limit = 12) {
+  const db = publicDb();
+  if (!db) return [];
+  const { data } = await db
+    .from("stores")
+    .select("name, slug, logo_url")
+    .not("logo_url", "is", null)
+    .order("name")
+    .limit(limit);
+  return (data ?? []) as { name: string; slug: string; logo_url: string }[];
+}

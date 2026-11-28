@@ -1,9 +1,8 @@
-export interface IngestJob {
-  type: "store-offers";
-  network: string;
-  networkStoreId: string;
-  page: number;
-}
+/** Tarefas da fila. Cada uma é pequena para caber no limite de CPU do plano gratuito (10 ms). */
+export type IngestJob =
+  | { type: "stores"; network: string }
+  | { type: "coupons"; network: string }
+  | { type: "store-offers"; network: string; networkStoreId: string; page: number };
 
 export interface Env {
   SUPABASE_URL: string;

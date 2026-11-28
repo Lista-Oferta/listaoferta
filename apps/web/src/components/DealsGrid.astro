@@ -1,0 +1,19 @@
+---
+import ProductCard from "./ProductCard.astro";
+import type { ProductDoc } from "@listaoferta/search";
+
+interface Props {
+  products: ProductDoc[];
+}
+const { products } = Astro.props;
+---
+
+{
+  products.length ? (
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+      {products.map((p) => <ProductCard product={p} />)}
+    </div>
+  ) : (
+    <p class="rounded-xl bg-brand-50 py-12 text-center text-sm text-muted">Nenhuma oferta nesta categoria agora.</p>
+  )
+}

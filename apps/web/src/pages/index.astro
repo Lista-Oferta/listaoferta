@@ -1,38 +1,236 @@
 ---
 import Base from "../layouts/Base.astro";
-import ProductCard from "../components/ProductCard.astro";
-import { parseSearchParams, searchProducts } from "../lib/search";
+import DealsGrid from "../components/DealsGrid.astro";
+import CouponCard from "../components/CouponCard.astro";
+import CouponModal from "../components/CouponModal.astro";
+import { getCategories, getCoupons, getFeaturedStores, getStats } from "../lib/catalog";
+import { getDeals } from "../lib/deals";
 
-// Destaques: maiores descontos no índice
-let deals: Awaited<ReturnType<typeof searchProducts>> = null;
-try {
-  const p = parseSearchParams(new URL("/busca?ordem=desconto", Astro.url));
-  deals = await searchProducts(p);
-} catch (e) {
-  console.error("[home]", e);
-}
+const selected = Astro.url.searchParams.get("categoria");
+
+const [categories, deals, coupons, stats, stores] = await Promise.all([
+  getCategories(),
+  getDeals(selected),
+  getCoupons({ limit: 6 }),
+  getStats(),
+  getFeaturedStores(18),
+]);
+
+const withProducts = categories.filter((c) => c.products > 0);
+const chips = [...withProducts].sort((a, b) => b.products - a.products).slice(0, 7);
+const fmt = (n: number) => n.toLocaleString("pt-BR");
+const site = Astro.site!;
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "ListaOferta",
+    url: site.href,
+    inLanguage: "pt-BR",
+    potentialAction: {
+      "@type": "SearchAction",
+      target: { "@type": "EntryPoint", urlTemplate: `${new URL("/busca", site).href}?q={search_term_string}` },
+      "query-input": "required name=search_term_string",
+    },
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: "ListaOferta",
+    url: site.href,
+    logo: new URL("/brand/logo-1200.png", site).href,
+  },
+];
 
 Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=600, stale-while-revalidate=3600");
 ---
 
-<Base title="ListaOferta — compare preços e encontre cupons de desconto">
-  <section class="bg-gradient-to-b from-cream to-white">
-    <div class="mx-auto max-w-7xl px-4 py-14 text-center">
-      <h1 class="text-3xl font-bold md:text-4xl">Compare preços antes de comprar</h1>
-      <p class="mt-3 text-muted">Ofertas e cupons das principais lojas do Brasil, em um só lugar.</p>
+<Base
+  title="ListaOferta: compare preços e encontre cupons de desconto"
+  description={`Compare preços de ${stats ? fmt(stats.products) : "milhares de"} produtos em ${stats ? fmt(stats.stores) : "dezenas de"} lojas e use ${stats ? fmt(stats.coupons) : ""} cupons de desconto válidos. Economize em eletrônicos, moda, casa e muito mais.`}
+  canonical={new URL("/", site).href}
+  noindex={!!selected}
+  ogImage="/images/hero-1600.webp"
+>
+  <Fragment slot="head">
+    <link rel="preload" as="image" href="/images/hero-1600.webp" imagesrcset="/images/hero-800.webp 800w, /images/hero-1600.webp 1600w" imagesizes="100vw" fetchpriority="high" />
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+  </Fragment>
+
+  <!-- Hero -->
+  <section class="relative isolate overflow-hidden bg-brand-900">
+    <img
+      src="/images/hero-1600.webp"
+      srcset="/images/hero-800.webp 800w, /images/hero-1600.webp 1600w"
+      sizes="100vw"
+      alt=""
+      width="1600"
+      height="700"
+      fetchpriority="high"
+      class="absolute inset-0 -z-10 h-full w-full object-cover"
+    />
+    <div class="absolute inset-0 -z-10 bg-gradient-to-r from-brand-900 via-brand-900/90 to-brand-900/40"></div>
+    <div class="mx-auto max-w-7xl px-4 py-14 md:py-20">
+      <div class="max-w-2xl">
+        <p class="mb-3 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-accent-200">
+          <span class="h-2 w-2 rounded-full bg-accent-500"></span> Preços atualizados várias vezes ao dia
+        </p>
+        <h1 class="text-3xl font-extrabold leading-tight text-white md:text-5xl">
+          Compare preços e <span class="text-accent-500">economize</span> com cupons de desconto
+        </h1>
+        <p class="mt-4 text-base text-brand-50 md:text-lg">
+          Encontre o menor preço entre as principais lojas do Brasil e aproveite cupons válidos antes de comprar.
+        </p>
+        <form action="/busca" method="get" role="search" class="mt-6 flex max-w-xl overflow-hidden rounded-full bg-white p-1.5 shadow-xl">
+          <label for="hero-q" class="sr-only">O que você procura?</label>
+          <input id="hero-q" name="q" type="search" placeholder="O que você procura hoje?" class="min-w-0 flex-1 px-4 text-brand-900 outline-none" autocomplete="off" />
+          <button type="submit" class="btn-cta px-6 py-3">Buscar</button>
+        </form>
+        {stats && (
+          <dl class="mt-8 flex flex-wrap gap-x-8 gap-y-3 text-white">
+            <div><dt class="text-xs text-brand-100">Produtos</dt><dd class="text-2xl font-extrabold">{fmt(stats.products)}</dd></div>
+            <div><dt class="text-xs text-brand-100">Lojas</dt><dd class="text-2xl font-extrabold">{fmt(stats.stores)}</dd></div>
+            <div><dt class="text-xs text-brand-100">Cupons ativos</dt><dd class="text-2xl font-extrabold text-accent-500">{fmt(stats.coupons)}</dd></div>
+          </dl>
+        )}
+      </div>
     </div>
   </section>
 
-  <section class="mx-auto max-w-7xl px-4 py-8">
-    <h2 class="mb-4 text-lg font-semibold">Maiores descontos agora</h2>
-    {
-      deals && deals.hits.length ? (
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {deals.hits.slice(0, 12).map((p) => <ProductCard product={p} />)}
+  <!-- Categorias -->
+  {withProducts.length > 0 && (
+    <section class="mx-auto max-w-7xl px-4 pt-10" aria-labelledby="h-cats">
+      <div class="mb-4 flex items-end justify-between">
+        <h2 id="h-cats" class="text-xl font-extrabold text-brand-900 md:text-2xl">Navegue por categoria</h2>
+      </div>
+      <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+        {withProducts.map((c) => (
+          <li>
+            <a href={`/c/${c.slug}`} class="group relative block aspect-[3/2] overflow-hidden rounded-xl bg-brand-900">
+              {c.image_url && (
+                <img src={c.image_url} alt={c.name} width="600" height="400" loading="lazy" decoding="async" class="h-full w-full object-cover opacity-80 transition duration-300 group-hover:scale-105 group-hover:opacity-60" />
+              )}
+              <span class="absolute inset-0 bg-gradient-to-t from-brand-900/90 via-brand-900/20 to-transparent"></span>
+              <span class="absolute inset-x-0 bottom-0 p-3">
+                <span class="block text-sm font-bold leading-tight text-white">{c.name}</span>
+                <span class="text-[11px] text-accent-200">{fmt(c.products)} produtos</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  <!-- Destaques + Cupons -->
+  <section class="mx-auto grid max-w-7xl gap-8 px-4 py-10 lg:grid-cols-[1fr_360px]">
+    <div id="destaques" aria-labelledby="h-deals">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="h-deals" class="text-xl font-extrabold text-brand-900 md:text-2xl">Ofertas em destaque</h2>
+        <a href={deals.category ? `/c/${deals.category.slug}?ordem=desconto` : "/busca?ordem=desconto"} class="text-sm font-semibold text-brand-600 hover:underline" id="deals-more">Ver todas ›</a>
+      </div>
+      <nav class="mb-4 flex gap-2 overflow-x-auto pb-1 text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Filtrar destaques por categoria" id="deal-chips">
+        <a href="/#destaques" data-cat="" class={`shrink-0 rounded-full border px-3 py-1.5 font-medium ${!selected ? "border-brand-900 bg-brand-900 text-white" : "border-brand-100 bg-white text-brand-900 hover:border-brand-600"}`}>Todas</a>
+        {chips.map((c) => (
+          <a href={`/?categoria=${c.slug}#destaques`} data-cat={c.slug} class={`shrink-0 rounded-full border px-3 py-1.5 font-medium ${selected === c.slug ? "border-brand-900 bg-brand-900 text-white" : "border-brand-100 bg-white text-brand-900 hover:border-brand-600"}`}>{c.name}</a>
+        ))}
+      </nav>
+      <div id="deals-grid" class="transition-opacity" aria-live="polite">
+        <DealsGrid products={deals.products} />
+      </div>
+    </div>
+
+    <aside aria-labelledby="h-coupons">
+      <div class="rounded-2xl bg-cream p-4 lg:sticky lg:top-32">
+        <div class="mb-4 flex items-center justify-between">
+          <h2 id="h-coupons" class="flex items-center gap-2 text-xl font-extrabold text-brand-900">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F7A401" stroke-width="2.2" aria-hidden="true"><path d="M3 9a3 3 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a3 3 0 0 1 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1z" /><path d="m9 15 6-6" /></svg>
+            Cupons em destaque
+          </h2>
         </div>
-      ) : (
-        <p class="text-sm text-muted">Os destaques aparecem aqui assim que o catálogo for importado.</p>
-      )
-    }
+        {coupons.length ? (
+          <div class="space-y-3">
+            {coupons.map((c) => <CouponCard coupon={c} compact />)}
+          </div>
+        ) : (
+          <p class="text-sm text-muted">Nenhum cupom disponível agora.</p>
+        )}
+        <a href="/cupons" class="mt-4 block rounded-lg border-2 border-brand-900 py-2.5 text-center text-sm font-bold text-brand-900 hover:bg-brand-900 hover:text-white">
+          Ver todos os cupons
+        </a>
+      </div>
+    </aside>
   </section>
+
+  <!-- Lojas -->
+  {stores.length > 0 && (
+    <section class="border-y border-brand-100 bg-brand-50" aria-labelledby="h-stores">
+      <div class="mx-auto max-w-7xl px-4 py-10">
+        <h2 id="h-stores" class="mb-5 text-center text-lg font-extrabold text-brand-900">Lojas parceiras</h2>
+        <ul class="grid grid-cols-3 gap-3 sm:grid-cols-6">
+          {stores.map((s) => (
+            <li>
+              <a href={`/cupons?loja=${s.slug}`} class="flex h-16 items-center justify-center rounded-xl bg-white p-3 grayscale transition hover:grayscale-0 hover:shadow-md" title={`Cupons ${s.name}`}>
+                <img src={s.logo_url} alt={s.name} width="120" height="48" loading="lazy" decoding="async" class="max-h-full max-w-full object-contain text-[0px]" onerror="this.closest('li').remove()" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )}
+
+  <!-- Como funciona (conteúdo para SEO) -->
+  <section class="mx-auto max-w-7xl px-4 py-12" aria-labelledby="h-how">
+    <h2 id="h-how" class="text-center text-xl font-extrabold text-brand-900 md:text-2xl">Como o ListaOferta ajuda você a economizar</h2>
+    <ol class="mt-8 grid gap-6 md:grid-cols-3">
+      <li class="rounded-2xl border border-brand-100 p-6">
+        <span class="flex h-10 w-10 items-center justify-center rounded-full bg-accent-500 font-extrabold text-brand-900">1</span>
+        <h3 class="mt-4 font-bold text-brand-900">Busque o produto</h3>
+        <p class="mt-1 text-sm text-muted">Pesquise pelo nome, marca ou modelo. Reunimos ofertas de dezenas de lojas em um só lugar.</p>
+      </li>
+      <li class="rounded-2xl border border-brand-100 p-6">
+        <span class="flex h-10 w-10 items-center justify-center rounded-full bg-accent-500 font-extrabold text-brand-900">2</span>
+        <h3 class="mt-4 font-bold text-brand-900">Compare os preços</h3>
+        <p class="mt-1 text-sm text-muted">Veja lado a lado o preço em cada loja, o desconto sobre o preço cheio e as condições de pagamento.</p>
+      </li>
+      <li class="rounded-2xl border border-brand-100 p-6">
+        <span class="flex h-10 w-10 items-center justify-center rounded-full bg-accent-500 font-extrabold text-brand-900">3</span>
+        <h3 class="mt-4 font-bold text-brand-900">Use um cupom</h3>
+        <p class="mt-1 text-sm text-muted">Antes de finalizar, confira os cupons da loja e aplique o código para pagar ainda menos.</p>
+      </li>
+    </ol>
+  </section>
+
+  <CouponModal />
+
+  <script>
+    // Filtro de categorias dos destaques: troca a grade sem recarregar a página
+    const chips = document.getElementById("deal-chips");
+    const grid = document.getElementById("deals-grid");
+    const more = document.getElementById("deals-more") as HTMLAnchorElement | null;
+    chips?.addEventListener("click", async (e) => {
+      const a = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[data-cat]");
+      if (!a || !grid) return;
+      e.preventDefault();
+      const cat = a.dataset.cat ?? "";
+      chips.querySelectorAll("a").forEach((x) => {
+        const on = x === a;
+        x.classList.toggle("bg-brand-900", on); x.classList.toggle("text-white", on); x.classList.toggle("border-brand-900", on);
+        x.classList.toggle("bg-white", !on); x.classList.toggle("text-brand-900", !on); x.classList.toggle("border-brand-100", !on);
+      });
+      grid.style.opacity = "0.4";
+      try {
+        const res = await fetch(`/partials/destaques${cat ? `?categoria=${encodeURIComponent(cat)}` : ""}`);
+        grid.innerHTML = await res.text();
+        if (more) more.href = cat ? `/c/${cat}?ordem=desconto` : "/busca?ordem=desconto";
+        history.replaceState(null, "", cat ? `/?categoria=${cat}#destaques` : "/#destaques");
+      } catch {
+        location.href = a.href;
+      } finally {
+        grid.style.opacity = "1";
+      }
+    });
+  </script>
 </Base>

@@ -8,15 +8,19 @@
   // Variáveis e segredos ficam no painel da Cloudflare (ou wrangler secret put);
   // keep_vars impede que o deploy apague as variáveis configuradas no painel.
   "keep_vars": true,
+  // URL *.workers.dev ligada para o POST /run (protegido por ADMIN_TOKEN)
+  "workers_dev": true,
+  "preview_urls": false,
   "vars": {
-    "SUPABASE_URL": "https://bcavddmyxkodslzhlnzl.supabase.co"
+    "SUPABASE_URL": "https://bcavddmyxkodslzhlnzl.supabase.co",
+    "LOMADEE_CHANNEL": "lista-oferta"
   },
   "triggers": {
-    // 1º: sync completo a cada 2h | 2º: manutenção diária (03:30 BRT)
+    // 1º: sync completo a cada 6h (cabe nas 10 mil operações/dia de fila do plano grátis)
+    // 2º: manutenção diária (03:30 BRT)
     // Se mudar o 2º, atualize DAILY_CRON em src/index.ts
-    "crons": ["0 */2 * * *", "30 6 * * *"]
+    "crons": ["0 */6 * * *", "30 6 * * *"]
   },
-  "limits": { "cpu_ms": 300000 },
   "queues": {
     "producers": [{ "binding": "INGEST_QUEUE", "queue": "listaoferta-ingest" }],
     "consumers": [

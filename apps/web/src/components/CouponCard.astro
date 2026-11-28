@@ -1,0 +1,64 @@
+---
+import { couponBadge, type Coupon } from "../lib/catalog";
+
+interface Props {
+  coupon: Coupon;
+  /** Versão compacta (coluna lateral da home). */
+  compact?: boolean;
+}
+const { coupon: c, compact = false } = Astro.props;
+const badge = couponBadge(c);
+const expires = c.expires_at ? new Date(c.expires_at) : null;
+const daysLeft = expires ? Math.ceil((expires.getTime() - Date.now()) / 86_400_000) : null;
+const expiresLabel =
+  daysLeft === null ? "Sem data de validade" : daysLeft <= 1 ? "Termina hoje" : daysLeft <= 7 ? `Termina em ${daysLeft} dias` : `Válido até ${expires!.toLocaleDateString("pt-BR")}`;
+const urgent = daysLeft !== null && daysLeft <= 3;
+// Mostra só o fim do código, o resto fica "raspado"
+const teaser = c.code ? c.code.slice(-2).padStart(Math.min(c.code.length, 8), "•") : "";
+---
+
+<article class={`group relative flex rounded-xl border border-brand-100 bg-white transition hover:border-accent-500 hover:shadow-md ${compact ? "gap-3 p-3" : "flex-col gap-3 p-4"}`}>
+  <div class={`flex items-center gap-3 ${compact ? "" : "justify-between"}`}>
+    <div class={`flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-brand-50 bg-white ${compact ? "h-12 w-12" : "h-12 w-20"}`}>
+      {c.stores?.logo_url ? (
+        <img src={c.stores.logo_url} alt={c.stores.name} width="80" height="48" loading="lazy" decoding="async" class="max-h-full max-w-full object-contain p-1 text-[0px]" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'text-xs font-bold text-brand-900',textContent:this.alt.slice(0,2).toUpperCase()}))" />
+      ) : (
+        <span class="text-xs font-bold text-brand-900">{c.stores?.name.slice(0, 2).toUpperCase()}</span>
+      )}
+    </div>
+    {!compact && <span class="rounded-full bg-accent-200 px-3 py-1 text-sm font-extrabold text-brand-900">{badge}</span>}
+  </div>
+
+  <div class="min-w-0 flex-1">
+    <div class="flex items-center gap-2">
+      <span class="text-xs font-semibold uppercase tracking-wide text-muted">{c.stores?.name}</span>
+      {compact && <span class="rounded bg-accent-200 px-1.5 py-0.5 text-[11px] font-extrabold text-brand-900">{badge}</span>}
+    </div>
+    <h3 class={`mt-0.5 font-semibold text-brand-900 ${compact ? "text-sm line-clamp-2" : "line-clamp-2"}`}>{c.title}</h3>
+    {!compact && c.description && <p class="mt-1 text-sm text-muted line-clamp-2">{c.description}</p>}
+    <p class={`mt-1 text-xs ${urgent ? "font-semibold text-red-600" : "text-muted"}`}>{expiresLabel}</p>
+
+    <button
+      type="button"
+      class={`relative mt-2 flex w-full items-stretch overflow-hidden rounded-lg text-sm font-bold ${compact ? "h-9" : "h-11"}`}
+      data-coupon
+      data-id={c.id}
+      data-code={c.code ?? ""}
+      data-title={c.title}
+      data-store={c.stores?.name ?? ""}
+      data-logo={c.stores?.logo_url ?? ""}
+      data-badge={badge}
+      data-expires={expiresLabel}
+      aria-haspopup="dialog"
+    >
+      {c.code ? (
+        <>
+          <span class="flex flex-1 items-center justify-end border-2 border-dashed border-brand-600 bg-brand-50 pr-3 font-mono tracking-widest text-brand-900">{teaser}</span>
+          <span class="absolute inset-y-0 left-0 flex w-[72%] items-center justify-center rounded-l-lg bg-accent-500 text-brand-900 transition-all group-hover:w-[66%]">Revelar código</span>
+        </>
+      ) : (
+        <span class="flex flex-1 items-center justify-center rounded-lg bg-accent-500 text-brand-900">Ativar oferta</span>
+      )}
+    </button>
+  </div>
+</article>

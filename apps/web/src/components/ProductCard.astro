@@ -15,9 +15,9 @@ const { product: p } = Astro.props;
   <div class="relative aspect-square mb-3 flex items-center justify-center bg-white">
     {
       p.imageUrl ? (
-        <img src={p.imageUrl} alt={p.title} loading="lazy" decoding="async" class="max-h-full max-w-full object-contain" />
+        <img src={p.imageUrl} alt={p.title} width="240" height="240" loading="lazy" decoding="async" class="max-h-full max-w-full object-contain text-[0px]" onerror="this.onerror=null;this.src='/images/placeholder.svg'" />
       ) : (
-        <div class="h-full w-full rounded bg-brand-50" />
+        <img src="/images/placeholder.svg" alt="" width="240" height="240" class="h-full w-full rounded" />
       )
     }
     {
