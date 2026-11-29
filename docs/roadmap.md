@@ -268,7 +268,24 @@ Referências: **Farfetch** e **Decathlon**. O dropdown mostra grupos: sugestões
 - [ ] **Registro das buscas** (`search_log`: termo, resultados, clique), anônimo. Alimenta "em alta", sinônimos e buscas sem resultado.
 - [ ] Página `/loja/[slug]` com as ofertas e cupons da loja, que é o destino das sugestões de loja.
 
-## Fase 5 — Redesign profundo, moderno e high tech (P3)
+## Fase 5 — Redesign profundo, moderno e high tech (P3) — em andamento (29/11/2026)
+
+**Feito na etapa 1 (sistema + home):**
+- **Skills:** taste skill (`leonxlnx/taste-skill@design-taste-frontend`) como principal e `frontend-design` como apoio.
+  - Regras da taste skill que conflitam com pedidos do usuário (carrossel, efeitos fora de site de tecnologia) seguem o pedido do usuário.
+- **Tipografia:** Sora (títulos, preços, números) e Manrope (texto), hospedadas no site.
+- **Tokens:** `electric` `#3d8bff` (só brilhos), `paper` `#f5f7fb`.
+- **Microinterações (uma família):** `.lift` sobe 2px, `.zoom-img` amplia 1.03, `.press` no clique; entrada do hero uma vez (`data-enter`).
+- **Hero tech:**
+  - grade com brilho que segue o ponteiro;
+  - números que sobem (`data-count`);
+  - "Ofertas do momento" com produtos reais.
+- **Categorias (inspiradas no Chroma Grid, recriadas):** foto fria que ganha cor e brilho na cor da categoria sob o ponteiro.
+- **Lojas (inspiradas no Expanding Grid, recriadas):** no computador o bloco cresce e mostra o melhor cupom; no celular, carrossel.
+- **Card de produto novo:** fundo `paper`, preço em Sora tabular, "N lojas comparadas".
+- **React Bits:** só inspiração; nenhum código do Pro.
+
+**Próximas etapas:** página de categoria/busca, página de produto (comparação + histórico de preço em gráfico), cupons, rodapé.
 
 - **Skills de design: usar todas, uma a uma, em cada entrega.**
   - **A principal é a taste skill.** Instalar antes de começar, procurando com a skill `find-skills`.
