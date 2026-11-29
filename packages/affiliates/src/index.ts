@@ -80,5 +80,6 @@ export {
   type AwinFeed,
   type Gunzip,
 } from "./awin";
+export { createRakutenAdapter, rakutenStoreName, type RakutenConfig } from "./rakuten";
 export { parseCsv, csvObjects } from "./csv";
 export { decodeEntities, normalizeGtin, parseDiscount, slugify } from "./util";
