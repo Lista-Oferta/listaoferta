@@ -19,6 +19,9 @@ export interface Env {
   RAKUTEN_CLIENT_ID?: string;
   RAKUTEN_CLIENT_SECRET?: string;
   RAKUTEN_ACCOUNT_ID?: string;
+  /** Alertas de preço por e-mail (Resend) */
+  RESEND_API_KEY?: string;
+  ALERT_FROM?: string;
   /** Token para disparar tarefas manualmente via HTTP (header Authorization: Bearer ...). */
   ADMIN_TOKEN: string;
   INGEST_QUEUE: Queue<IngestJob>;

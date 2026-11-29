@@ -6,6 +6,10 @@ export interface AppEnv {
   SUPABASE_SERVICE_ROLE_KEY?: string;
   MEILI_HOST?: string;
   MEILI_SEARCH_KEY?: string;
+  /** Alertas de preço por e-mail (Resend) */
+  RESEND_API_KEY?: string;
+  /** Remetente, ex.: ListaOferta <alertas@listaoferta.com.br> (só aparas de espaço) */
+  ALERT_FROM?: string;
 }
 
 /**
@@ -31,6 +35,8 @@ export function getEnv(): AppEnv {
     SUPABASE_SERVICE_ROLE_KEY: clean(raw.SUPABASE_SERVICE_ROLE_KEY),
     MEILI_HOST: clean(raw.MEILI_HOST),
     MEILI_SEARCH_KEY: clean(raw.MEILI_SEARCH_KEY),
+    RESEND_API_KEY: clean(raw.RESEND_API_KEY),
+    ALERT_FROM: typeof raw.ALERT_FROM === "string" ? raw.ALERT_FROM.replace(/^﻿/, "").trim() || undefined : undefined,
   };
   return cached;
 }

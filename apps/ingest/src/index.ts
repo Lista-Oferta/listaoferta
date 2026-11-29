@@ -17,6 +17,7 @@ import { createAwinAdapter, createLomadeeAdapter, createRakutenAdapter, type Aff
 import type { Env, IngestJob } from "./env";
 import { expireStale, syncCoupons, syncStores, upsertOffers } from "./sync";
 import { reindexAll, setupIndex } from "./indexer";
+import { sendPriceAlerts } from "./alerts";
 
 const PAGE_SIZE = 50;
 const DAILY_CRON = "30 6 * * *";
@@ -106,6 +107,12 @@ export default {
     } else {
       ctx.waitUntil(startFullSync(env));
     }
+    // Alertas de preço (em todo cron: 3x por dia)
+    ctx.waitUntil(
+      sendPriceAlerts(db(env), clean(env.RESEND_API_KEY), env.ALERT_FROM?.trim())
+        .then((r) => console.log("[ingest] alertas", JSON.stringify(r)))
+        .catch((e) => console.error("[ingest] alertas", e)),
+    );
   },
 
   async queue(batch, env) {
@@ -151,6 +158,8 @@ export default {
         }
         case "expire":
           return Response.json(await expireStale(env, db(env)));
+        case "alerts":
+          return Response.json(await sendPriceAlerts(db(env), clean(env.RESEND_API_KEY), env.ALERT_FROM?.trim()));
         case "reindex":
           return Response.json(await reindexAll(env, db(env)));
         case "setup-index":
