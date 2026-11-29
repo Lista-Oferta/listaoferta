@@ -1,6 +1,7 @@
 ---
 import type { ProductDoc } from "@listaoferta/search";
 import { formatPrice } from "../lib/format";
+import ProductImage from "./ProductImage.astro";
 
 interface Props {
   product: ProductDoc;
@@ -15,13 +16,7 @@ const stores = p.offerCount ?? 1;
   class="lift group flex flex-col overflow-hidden rounded-2xl border border-brand-100/70 bg-white hover:border-brand-100"
 >
   <div class="zoom-frame relative flex aspect-square items-center justify-center overflow-hidden bg-paper p-4">
-    {
-      p.imageUrl ? (
-        <img src={p.imageUrl} alt={p.title} width="240" height="240" loading="lazy" decoding="async" class="zoom-img max-h-full max-w-full object-contain mix-blend-multiply text-[0px]" onerror="this.onerror=null;this.src='/images/placeholder.svg'" />
-      ) : (
-        <img src="/images/placeholder.svg" alt="" width="240" height="240" class="h-full w-full rounded" />
-      )
-    }
+    <ProductImage src={p.imageUrl} alt={p.title} category={p.category} class="zoom-img" />
     {discount > 0 && (
       <span class="tnum absolute left-2.5 top-2.5 rounded-lg bg-accent-500 px-2 py-0.5 font-display text-xs font-bold text-brand-900">-{discount}%</span>
     )}

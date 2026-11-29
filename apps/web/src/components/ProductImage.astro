@@ -1,0 +1,39 @@
+---
+/**
+ * Foto do produto com ilustração de reserva por tipo (notebook, TV, tênis…) e o aviso
+ * "Imagem meramente ilustrativa" quando a loja não manda foto ou a foto não carrega.
+ */
+import { illustrationFor } from "../lib/illustration";
+
+interface Props {
+  src?: string | null;
+  alt: string;
+  category?: string | null;
+  size?: number;
+  class?: string;
+  /** Tamanho do desenho de reserva (px). */
+  iconSize?: number;
+  eager?: boolean;
+}
+const { src, alt, category, size = 240, class: cls = "", iconSize = 64, eager = false } = Astro.props;
+const svg = (await illustrationFor(category)).replace(/width="24"/, `width="${iconSize}"`).replace(/height="24"/, `height="${iconSize}"`).replace(/stroke-width="2"/, 'stroke-width="1.25"');
+---
+
+<span class="relative flex h-full w-full items-center justify-center">
+  <span class="absolute inset-0 flex flex-col items-center justify-center gap-2 text-brand-100" aria-hidden={src ? "true" : undefined}>
+    <span class="text-brand-600/40" set:html={svg} />
+    <span class="text-[10px] font-medium text-muted">Imagem meramente ilustrativa</span>
+  </span>
+  {src && (
+    <img
+      src={src}
+      alt={alt}
+      width={size}
+      height={size}
+      loading={eager ? "eager" : "lazy"}
+      decoding="async"
+      class={`absolute inset-0 h-full w-full bg-paper object-contain text-[0px] ${cls}`}
+      onerror="this.remove()"
+    />
+  )}
+</span>

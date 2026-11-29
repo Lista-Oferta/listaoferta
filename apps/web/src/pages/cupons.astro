@@ -39,10 +39,10 @@ Astro.response.headers.set("Cache-Control", "public, max-age=120, s-maxage=600, 
 ---
 
 <Base title={title} description={description} canonical={new URL(storeSlug ? `/cupons?loja=${storeSlug}` : "/cupons", Astro.site).href} noindex={!!type}>
-  <section class="bg-brand-900">
-    <div class="mx-auto max-w-7xl px-4 py-7 text-white md:py-8">
-      <h1 class="text-2xl font-extrabold md:text-3xl">{current ? `Cupons ${current.name}` : "Cupons de desconto"}</h1>
-      <p class="mt-1 text-sm text-brand-100">{description}</p>
+  <section class="hero-grid text-white">
+    <div class="mx-auto max-w-7xl px-4 py-8 md:py-12">
+      <h1 class="text-[1.75rem] font-bold leading-tight md:text-[2.6rem]">{current ? `Cupons ${current.name}` : "Cupons de desconto"}</h1>
+      <p class="mt-2 max-w-xl text-sm text-brand-100">{description}</p>
     </div>
   </section>
 

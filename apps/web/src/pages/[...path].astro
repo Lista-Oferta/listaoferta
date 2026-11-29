@@ -61,11 +61,14 @@ if (error) Astro.response.headers.set("Cache-Control", "no-store");
 <Base title={title} description={description} noindex={filtered} canonical={canonical}>
   <script type="application/ld+json" slot="head" set:html={JSON.stringify(breadcrumb)} />
 
-  <section class="relative overflow-hidden bg-brand-900">
+  <section class="hero-grid relative overflow-hidden text-white">
     {cat.image_url && (
-      <img src={cat.image_url} alt="" width="600" height="400" class="absolute inset-0 h-full w-full object-cover opacity-25" />
+      <div class="pointer-events-none absolute inset-y-0 right-0 hidden w-[42%] md:block" aria-hidden="true">
+        <img src={cat.image_url} alt="" width="600" height="400" class="h-full w-full object-cover opacity-60" />
+        <span class="absolute inset-0 bg-gradient-to-r from-brand-900 via-brand-900/60 to-transparent"></span>
+      </div>
     )}
-    <div class="relative mx-auto max-w-7xl px-4 py-7 text-white md:py-8">
+    <div class="relative mx-auto max-w-7xl px-4 py-8 md:py-12">
       <nav class="mb-2 text-xs text-brand-100" aria-label="Breadcrumb">
         {crumbs.map((c, i) => (
           <>
@@ -74,9 +77,10 @@ if (error) Astro.response.headers.set("Cache-Control", "no-store");
           </>
         ))}
       </nav>
-      <h1 class="text-2xl font-extrabold md:text-3xl">{cat.name}</h1>
+      <h1 class="text-[1.75rem] font-bold leading-tight md:text-[2.6rem]">{cat.name}</h1>
+      <p class="mt-2 text-sm text-brand-100"><span class="tnum font-display font-semibold text-white">{cat.products.toLocaleString("pt-BR")}</span> produtos com preços comparados</p>
       {(cat.description ?? (!parent ? root.description : null)) && (
-        <p class="mt-1 max-w-2xl text-sm text-brand-50">{cat.description ?? root.description}</p>
+        <p class="mt-1 max-w-xl text-sm text-brand-50/80">{cat.description ?? root.description}</p>
       )}
     </div>
   </section>

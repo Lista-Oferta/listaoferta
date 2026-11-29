@@ -69,7 +69,17 @@ function Hl({ text, q }: { text: string; q: string }) {
   return <>{out}</>;
 }
 
-export default function SearchBox({ initialQuery = "", popular = [] }: { initialQuery?: string; popular?: Popular[] }) {
+export default function SearchBox({
+  initialQuery = "",
+  popular = [],
+  variant = "header",
+}: {
+  initialQuery?: string;
+  popular?: Popular[];
+  /** header: compacta (topo); hero: grande, no banner da home */
+  variant?: "header" | "hero";
+}) {
+  const hero = variant === "hero";
   const [q, setQ] = useState(initialQuery);
   const [data, setData] = useState<Suggest>({});
   const [loading, setLoading] = useState(false);
@@ -205,22 +215,33 @@ export default function SearchBox({ initialQuery = "", popular = [] }: { initial
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          placeholder="Busque produtos, marcas ou lojas"
+          placeholder={hero ? "Air fryer, tênis, notebook…" : "Busque produtos, marcas ou lojas"}
           autoComplete="off"
           role="combobox"
           aria-expanded={showPanel}
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={active >= 0 && items[active] ? optId(items[active]!.id) : undefined}
-          className="w-full rounded-full border border-brand-100 bg-brand-50 px-5 py-2.5 pr-12 text-sm text-brand-900 placeholder:text-muted outline-none focus:border-brand-600 focus:bg-white focus:ring-2 focus:ring-brand-100"
+          className={
+            hero
+              ? "w-full rounded-2xl border border-white/10 bg-white py-4 pl-12 pr-44 text-base text-brand-900 shadow-2xl shadow-black/30 outline-none placeholder:text-muted focus:ring-4 focus:ring-electric/40"
+              : "w-full rounded-full border border-brand-100 bg-brand-50 px-5 py-2.5 pr-12 text-sm text-brand-900 placeholder:text-muted outline-none focus:border-brand-600 focus:bg-white focus:ring-2 focus:ring-brand-100"
+          }
         />
-        <button
-          type="submit"
-          aria-label="Buscar"
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full bg-accent-500 p-2 text-brand-900 hover:bg-accent-600"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-        </button>
+        {hero && (
+          <svg className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        )}
+        {hero ? (
+          <button type="submit" className="btn-cta press absolute right-1.5 top-1/2 -translate-y-1/2 rounded-xl px-5 py-3">Comparar preços</button>
+        ) : (
+          <button
+            type="submit"
+            aria-label="Buscar"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full bg-accent-500 p-2 text-brand-900 hover:bg-accent-600"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          </button>
+        )}
       </form>
 
       {showPanel && (
@@ -228,7 +249,7 @@ export default function SearchBox({ initialQuery = "", popular = [] }: { initial
           id={listId}
           role="listbox"
           aria-label="Sugestões"
-          className="absolute left-0 right-0 z-50 mt-2 max-h-[75vh] overflow-y-auto rounded-2xl border border-brand-100 bg-white shadow-2xl md:-left-4 md:-right-4 lg:-left-24 lg:-right-24"
+          className={`absolute left-0 right-0 z-50 mt-2 max-h-[75vh] overflow-y-auto rounded-2xl border border-brand-100 bg-white text-left shadow-2xl ${hero ? "lg:right-[-40%]" : "md:-left-4 md:-right-4 lg:-left-24 lg:-right-24"}`}
         >
           {!typing ? (
             <div className="grid gap-2 p-2 md:grid-cols-2">

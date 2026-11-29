@@ -285,7 +285,17 @@ Referências: **Farfetch** e **Decathlon**. O dropdown mostra grupos: sugestões
 - **Card de produto novo:** fundo `paper`, preço em Sora tabular, "N lojas comparadas".
 - **React Bits:** só inspiração; nenhum código do Pro.
 
-**Próximas etapas:** página de categoria/busca, página de produto (comparação + histórico de preço em gráfico), cupons, rodapé.
+**Etapa 2 (29/11/2026):**
+- **Imagem padrão por tipo de produto** (ícones Lucide, "Imagem meramente ilustrativa") quando falta a foto ou ela quebra: `ProductImage.astro` + `lib/illustration.ts`.
+- **Busca do banner:** o mesmo `SearchBox` do topo (`variant="hero"`), com o mesmo dropdown.
+- **Hero:** "O menor preço de N lojas, com cupom, em uma busca".
+- **Lojas parceiras:** duas faixas de logos em movimento contínuo, com pausa (`LogoLoop.astro`).
+- **Página de produto nova:**
+  - foto, ficha técnica (atributos), quadro do menor preço;
+  - comparação com selo de "menor preço";
+  - gráfico do histórico (`price_history`), cupons das lojas e produtos parecidos.
+- **Visual novo no resto:** cabeçalhos tech em categoria, busca e cupons; rodapé novo.
+
 
 - **Skills de design: usar todas, uma a uma, em cada entrega.**
   - **A principal é a taste skill.** Instalar antes de começar, procurando com a skill `find-skills`.
