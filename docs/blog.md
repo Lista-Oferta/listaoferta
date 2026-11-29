@@ -2,6 +2,10 @@
 
 **Status:** no ar desde 29/11/2026 em https://www.listaoferta.com.br/blog, com 3 posts de exemplo.
 
+## Regra fixa de conteúdo
+
+**Todo post que fala de produtos sugere a versão MAIS BARATA e a MAIS CARA/COMPLETA** (componente `<BaratoECompleto>`), além das ofertas gerais. Use `de`/`ate` para tirar acessórios da busca automática, ou fixe os produtos com `barato="slug"` e `completo="slug"` quando a busca trouxer algo fora do tema.
+
 ## Como publicar um post
 
 1. Crie `apps/web/src/content/blog/{slug}.mdx`. O nome do arquivo vira a URL: `/blog/{slug}`. Use os posts existentes como modelo.
@@ -24,6 +28,7 @@
    - `<Ofertas busca="air fryer" categoria="cozinha-eletro" de={100} ate={500} ordem="desconto" limite={6} titulo="..." />`
    - `<Produtos slugs={["slug-do-produto"]} />`
    - `<CuponsDaLoja loja="malwee" limite={4} />`
+   - `<BaratoECompleto busca="air fryer" categoria="cozinha-eletro" de={100} />` ou `<BaratoECompleto barato="slug" completo="slug" />`: **obrigatório em post de produtos**
    - `<Dica titulo="..." tipo="dica|atencao">texto</Dica>`
 5. Faça o deploy (`npx wrangler deploy` em `apps/web`). Sitemap, RSS (`/blog/rss.xml`) e schema (BlogPosting e BreadcrumbList) são gerados sozinhos.
 

@@ -20,6 +20,9 @@ Valores em R$ (1.234,56), datas dd/mm/aaaa, lang="pt-BR".
 ## URLs
 Categorias ficam na raiz: /{principal}/{sub}. Nomes reservados (páginas do sistema) em packages/db/taxonomy/reserved.json; ao criar uma página nova, adicione o nome lá.
 
+## Blog
+Posts em `apps/web/src/content/blog/*.mdx` (como publicar: [docs/blog.md](docs/blog.md)). **Regra:** todo conteúdo de produtos sugere a versão mais barata e a mais cara/completa (`<BaratoECompleto>`). Confira se a busca automática não pegou acessório ou item fora do tema.
+
 ## Planejamento
 - **Roadmap e prioridades:** [docs/roadmap.md](docs/roadmap.md). Seguir a ordem das fases e marcar o status nos checkboxes.
 - Matching e deduplicação: [docs/plano-matching.md](docs/plano-matching.md)
