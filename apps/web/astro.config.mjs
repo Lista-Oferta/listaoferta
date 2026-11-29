@@ -13,5 +13,7 @@ export default defineConfig({
   integrations: [react()],
   vite: {
     plugins: [tailwindcss()],
+    // Versão do build: entra na chave do cache de borda, então cada deploy invalida o HTML antigo
+    define: { __BUILD_ID__: JSON.stringify(Date.now().toString(36)) },
   },
 });

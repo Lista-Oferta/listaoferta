@@ -33,6 +33,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     if (/^(utm_|gclid$|fbclid$|mc_)/.test(k)) keyUrl.searchParams.delete(k);
   }
   keyUrl.hash = "";
+  keyUrl.searchParams.set("__v", __BUILD_ID__);
   const key = new Request(keyUrl.toString(), { method: "GET" });
 
   const hit = await cache.match(key);
