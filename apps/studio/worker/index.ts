@@ -1,0 +1,233 @@
+/**
+ * API do Studio (criador de posts). O painel (SPA em src/) é servido pelos assets do worker.
+ * Todas as rotas /api/* exigem Authorization: Bearer STUDIO_TOKEN.
+ *
+ *   GET    /api/marca                     marca + configurações
+ *   PUT    /api/marca                     salva cores, estilo, automático, IA
+ *   GET    /api/posts?status=…            lista
+ *   POST   /api/posts {link|auto, format} cria (busca o produto + gera os textos)
+ *   GET    /api/posts/:id
+ *   PATCH  /api/posts/:id                 edita textos/estilo/cores/formato/status
+ *   POST   /api/posts/:id/textos          gera os textos de novo
+ *   POST   /api/posts/:id/fundo           gera fundo com IA (opção 2)
+ *   PUT    /api/posts/:id/imagens/:n      envia o PNG renderizado no painel (corpo = image/png)
+ *   GET    /api/img?u=URL                 proxy de imagem (o render no navegador precisa sem CORS)
+ *   cron   modo automático
+ */
+import { generateBackground } from "./ai/background";
+import { generateCopy } from "./ai/copy";
+import { db } from "./db";
+import { clean, type Env } from "./env";
+import { sourceFor } from "./sources";
+import { clampCopy, ruleCopy } from "../shared/copy-rules";
+import { FORMATS, STYLES, type Brand, type Format, type Post, type PostCopy, type StyleKey } from "../shared/types";
+
+const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+const bad = (msg: string, status = 400) => json({ error: msg }, status);
+const isFormat = (f: unknown): f is Format => typeof f === "string" && f in FORMATS;
+const isStyle = (s: unknown): s is StyleKey => typeof s === "string" && s in STYLES;
+const isColor = (c: unknown) => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c);
+
+async function getBrand(env: Env): Promise<Brand> {
+  const rows = await db(env).select<Brand>("studio_brands", "select=*&order=created_at&limit=1");
+  if (!rows[0]) throw new Error("marca não encontrada (rode db/schema.sql)");
+  return rows[0];
+}
+
+async function usedRefs(env: Env, brandId: string) {
+  const since = new Date(Date.now() - 45 * 86400_000).toISOString();
+  const rows = await db(env).select<{ product_ref: string }>("studio_posts", `select=product_ref&brand_id=eq.${brandId}&created_at=gt.${since}&status=neq.descartado&limit=1000`);
+  return rows.map((r) => r.product_ref);
+}
+
+async function createPost(env: Env, brand: Brand, opts: { link?: string; auto?: boolean; format: Format; origin: "manual" | "auto"; style?: StyleKey }) {
+  const src = sourceFor(brand);
+  let product = null;
+  if (opts.link) product = await src.fromLink(opts.link);
+  else {
+    const exclude = await usedRefs(env, brand.id);
+    product = (await src.suggest({ minDiscount: brand.auto.minDiscount ?? 25, minPrice: brand.auto.minPrice ?? 30, exclude, limit: 1 }))[0] ?? null;
+  }
+  if (!product) throw Object.assign(new Error(opts.link ? "Produto não encontrado ou sem oferta. Cole o link de um produto do ListaOferta." : "Nenhuma oferta nova encontrada com esses critérios."), { status: 404 });
+  const { copy, by, error } = await generateCopy(env, brand, product, opts.format);
+  const post = await db(env).insert<Post>("studio_posts", {
+    brand_id: brand.id,
+    origin: opts.origin,
+    product_ref: product.slug,
+    product,
+    format: opts.format,
+    style: opts.style ?? brand.style,
+    colors: { primary: brand.primary_color, accent: brand.accent_color },
+    copy,
+    status: opts.origin === "auto" ? "aguardando" : "rascunho",
+    error: error ? `Textos por regras (IA falhou: ${error})` : null,
+  });
+  return { post, copyBy: by };
+}
+
+async function api(req: Request, env: Env, url: URL): Promise<Response> {
+  const token = clean(env.STUDIO_TOKEN);
+  if (!token || req.headers.get("authorization") !== `Bearer ${token}`) return bad("Não autorizado", 401);
+  const d = db(env);
+  const parts = url.pathname.replace(/^\/api\/?/, "").split("/").filter(Boolean);
+  const body = async <T>() => ((await req.json().catch(() => ({}))) ?? {}) as T;
+
+  // ---- marca
+  if (parts[0] === "marca") {
+    const brand = await getBrand(env);
+    if (req.method === "GET") return json({ brand, ai: { copy: !!clean(env.OPENAI_API_KEY), background: !!clean(env.OPENAI_API_KEY) } });
+    if (req.method === "PUT") {
+      const b = await body<Partial<Brand>>();
+      const changes: Partial<Brand> = {};
+      if (typeof b.name === "string") changes.name = b.name.slice(0, 80);
+      if (typeof b.handle === "string") changes.handle = b.handle.slice(0, 40);
+      if (typeof b.logo_url === "string" && (b.logo_url === "" || b.logo_url.startsWith("https://"))) changes.logo_url = b.logo_url || null;
+      if (typeof b.logo_dark_url === "string" && (b.logo_dark_url === "" || b.logo_dark_url.startsWith("https://"))) changes.logo_dark_url = b.logo_dark_url || null;
+      if (isColor(b.primary_color)) changes.primary_color = b.primary_color;
+      if (isColor(b.accent_color)) changes.accent_color = b.accent_color;
+      if (isStyle(b.style)) changes.style = b.style;
+      if (b.auto && typeof b.auto === "object") {
+        const a = b.auto;
+        changes.auto = {
+          enabled: !!a.enabled,
+          perDay: Math.min(10, Math.max(1, Number(a.perDay) || 2)),
+          publish: !!a.publish,
+          minDiscount: Math.min(90, Math.max(0, Number(a.minDiscount) || 25)),
+          minPrice: Math.max(0, Number(a.minPrice) || 30),
+          formats: (Array.isArray(a.formats) ? a.formats.filter(isFormat) : ["feed"]) as Format[],
+          hour: Math.min(23, Math.max(0, Number(a.hour) || 11)),
+        };
+        if (!changes.auto.formats.length) changes.auto.formats = ["feed"];
+      }
+      if (b.ai && typeof b.ai === "object") changes.ai = { copy: b.ai.copy === "regras" ? "regras" : "auto", background: b.ai.background === "ia" ? "ia" : "modelo" };
+      const [saved] = await d.update<Brand>("studio_brands", `id=eq.${brand.id}`, changes);
+      return json({ brand: saved });
+    }
+  }
+
+  // ---- proxy de imagem
+  if (parts[0] === "img" && req.method === "GET") {
+    const u = url.searchParams.get("u") ?? "";
+    if (!/^https:\/\//.test(u)) return bad("URL inválida");
+    const res = await fetch(u, { headers: { "User-Agent": "Mozilla/5.0 (listaoferta-studio)" }, cf: { cacheTtl: 86400, cacheEverything: true } } as RequestInit);
+    const type = res.headers.get("content-type") ?? "";
+    if (!res.ok || !/^image\//.test(type)) return bad("Imagem indisponível", 502);
+    const len = Number(res.headers.get("content-length") ?? 0);
+    if (len > 10_000_000) return bad("Imagem grande demais", 413);
+    return new Response(res.body, { headers: { "Content-Type": type, "Cache-Control": "private, max-age=86400" } });
+  }
+
+  // ---- posts
+  if (parts[0] === "posts") {
+    const brand = await getBrand(env);
+    const id = parts[1];
+    if (id && !/^[0-9a-f-]{36}$/i.test(id)) return bad("id inválido");
+
+    if (!id && req.method === "GET") {
+      const status = url.searchParams.get("status");
+      const filter = status && /^[a-z,]+$/.test(status) ? `&status=in.(${status})` : "&status=neq.descartado";
+      return json({ posts: await d.select<Post>("studio_posts", `select=*&brand_id=eq.${brand.id}${filter}&order=created_at.desc&limit=60`) });
+    }
+    if (!id && req.method === "POST") {
+      const b = await body<{ link?: string; auto?: boolean; format?: Format; style?: StyleKey }>();
+      if (!b.link && !b.auto) return bad("Informe um link de produto ou peça uma oferta automática.");
+      try {
+        return json(await createPost(env, brand, { link: b.link, format: isFormat(b.format) ? b.format : "feed", origin: "manual", style: isStyle(b.style) ? b.style : undefined }), 201);
+      } catch (e) {
+        return bad((e as Error).message, (e as { status?: number }).status ?? 500);
+      }
+    }
+
+    const [post] = id ? await d.select<Post>("studio_posts", `select=*&id=eq.${id}&brand_id=eq.${brand.id}`) : [];
+    if (!post) return bad("Post não encontrado", 404);
+
+    if (parts.length === 2 && req.method === "GET") return json({ post });
+    if (parts.length === 2 && req.method === "PATCH") {
+      const b = await body<Partial<Post>>();
+      const changes: Partial<Post> = {};
+      if (b.copy) {
+        // edição manual: respeita o texto do usuário (inclusive preço), só aplica limites de segurança
+        const merged = { ...post.copy, ...b.copy } as PostCopy;
+        changes.copy = { ...clampCopy(merged, { ...ruleCopy(post.product), ...merged }), price: String(merged.price).slice(0, 20), oldPrice: String(merged.oldPrice ?? "").slice(0, 20), coupon: String(merged.coupon ?? "").slice(0, 40) };
+      }
+      if (isStyle(b.style)) changes.style = b.style;
+      if (isFormat(b.format)) changes.format = b.format;
+      if (b.colors && isColor(b.colors.primary) && isColor(b.colors.accent)) changes.colors = b.colors;
+      if (b.status && ["rascunho", "aguardando", "aprovado", "descartado"].includes(b.status)) changes.status = b.status;
+      if (b.scheduled_at === null || (typeof b.scheduled_at === "string" && !Number.isNaN(Date.parse(b.scheduled_at)))) changes.scheduled_at = b.scheduled_at;
+      if (b.background === null) changes.background = null;
+      const [saved] = await d.update<Post>("studio_posts", `id=eq.${post.id}`, changes);
+      return json({ post: saved });
+    }
+    if (parts[2] === "textos" && req.method === "POST") {
+      const { copy, by, error } = await generateCopy(env, brand, post.product, post.format);
+      const [saved] = await d.update<Post>("studio_posts", `id=eq.${post.id}`, { copy, error: error ? `Textos por regras (IA falhou: ${error})` : null });
+      return json({ post: saved, copyBy: by });
+    }
+    if (parts[2] === "fundo" && req.method === "POST") {
+      if (brand.ai?.background !== "ia") return bad("Fundo com IA está desligado nas configurações.", 409);
+      try {
+        const img = await generateBackground(env, post.product, post.style, post.format === "story");
+        if (!img) return bad("IA de imagem não configurada (OPENAI_API_KEY).", 409);
+        const urlBg = await d.upload(`${brand.id}/${post.id}/fundo-${Date.now()}.png`, img, "image/png");
+        const [saved] = await d.update<Post>("studio_posts", `id=eq.${post.id}`, { background: urlBg });
+        return json({ post: saved });
+      } catch (e) {
+        return bad((e as Error).message, 502);
+      }
+    }
+    if (parts[2] === "imagens" && parts[3] && req.method === "PUT") {
+      const n = Number(parts[3]);
+      if (!Number.isInteger(n) || n < 0 || n > 9) return bad("índice inválido");
+      const buf = await req.arrayBuffer();
+      if (buf.byteLength > 8_000_000) return bad("Imagem grande demais", 413);
+      const publicUrl = await d.upload(`${brand.id}/${post.id}/${n + 1}.png`, buf, "image/png");
+      const images = [...post.images];
+      images[n] = `${publicUrl}?v=${Date.now()}`;
+      const [saved] = await d.update<Post>("studio_posts", `id=eq.${post.id}`, { images: images.filter(Boolean) });
+      return json({ post: saved });
+    }
+  }
+  return bad("Rota não encontrada", 404);
+}
+
+/** Modo automático: na hora configurada (BRT), cria os posts do dia e deixa aguardando aprovação. */
+async function autoRun(env: Env) {
+  const brand = await getBrand(env);
+  if (!brand.auto?.enabled) return { skipped: "automático desligado" };
+  const hourBrt = (new Date().getUTCHours() + 21) % 24;
+  if (hourBrt !== brand.auto.hour) return { skipped: `fora do horário (${hourBrt}h)` };
+  const today = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+  const done = await db(env).select<{ id: string }>("studio_posts", `select=id&brand_id=eq.${brand.id}&origin=eq.auto&created_at=gte.${today}T03:00:00Z`);
+  const created: string[] = [];
+  for (let i = done.length; i < brand.auto.perDay; i++) {
+    const format = brand.auto.formats[i % brand.auto.formats.length] ?? "feed";
+    try {
+      const { post } = await createPost(env, brand, { auto: true, format, origin: "auto" });
+      created.push(post.id);
+    } catch (e) {
+      console.error("[studio] auto", e);
+      break;
+    }
+  }
+  // "postar sozinho" (brand.auto.publish) entra junto com a conexão do Instagram (fase 2).
+  return { created };
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    if (url.pathname.startsWith("/api/")) {
+      try {
+        return await api(req, env, url);
+      } catch (e) {
+        console.error("[studio]", e);
+        return bad("Erro interno: " + (e as Error).message, 500);
+      }
+    }
+    return env.ASSETS.fetch(req);
+  },
+  async scheduled(_c, env, ctx) {
+    ctx.waitUntil(autoRun(env).then((r) => console.log("[studio] auto", JSON.stringify(r))));
+  },
+} satisfies ExportedHandler<Env>;
