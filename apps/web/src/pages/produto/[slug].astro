@@ -38,7 +38,7 @@ const { data, error, status } = await db
   .from("products")
   .select(
     `id, slug, title, description, gtin, image_url, min_price, max_price, offer_count,
-     brands(name, slug), categories(name, path),
+     brands(name, slug), categories!category_id(name, path),
      offers(id, title, price, list_price, installments, shipping_price, in_stock, last_seen_at,
             stores(name, slug, logo_url))`,
   )
