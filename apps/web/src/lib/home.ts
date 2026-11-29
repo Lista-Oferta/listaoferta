@@ -42,6 +42,16 @@ export async function getHomeCuration() {
   };
 }
 
+let trendingCache: { at: number; data: string[] } | null = null;
+/** Buscas em alta (7 dias), cache de 10 min por isolate. */
+export async function getTrending(): Promise<string[]> {
+  if (trendingCache && Date.now() - trendingCache.at < 10 * 60_000) return trendingCache.data;
+  const m = await readCache(["search:trending"]);
+  const data = ((m.get("search:trending") as string[]) ?? []).slice(0, 8);
+  trendingCache = { at: Date.now(), data };
+  return data;
+}
+
 export async function getSection(key: string | null | undefined): Promise<ProductDoc[]> {
   if (!key) return [];
   const m = await readCache([`section:${key}`]);

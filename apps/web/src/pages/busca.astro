@@ -1,7 +1,9 @@
 ---
 import Base from "../layouts/Base.astro";
 import SearchListing from "../components/SearchListing.astro";
+import { waitUntil } from "cloudflare:workers";
 import { hasActiveFilters, parseSearchParams, searchProducts } from "../lib/search";
+import { serviceDb } from "../lib/db";
 
 const params = parseSearchParams(Astro.url);
 let result: Awaited<ReturnType<typeof searchProducts>> = null;
@@ -15,6 +17,12 @@ try {
 
 const filtered =
   hasActiveFilters(params) || params.sort !== "relevancia" || params.page > 1;
+
+// Registro da busca (só o termo e o total; alimenta "buscas em alta" e "buscas sem resultado")
+if (result && params.q && !filtered) {
+  const db = serviceDb();
+  if (db) waitUntil(Promise.resolve(db.from("search_log").insert({ q: params.q.slice(0, 80), results: result.totalHits })).then(() => undefined, () => undefined));
+}
 
 const title = params.q ? `${params.q}: compare preços | ListaOferta` : "Buscar produtos | ListaOferta";
 const description = params.q

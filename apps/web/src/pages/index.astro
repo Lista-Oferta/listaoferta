@@ -9,7 +9,7 @@ import LogoLoop from "../components/LogoLoop.astro";
 import ProductImage from "../components/ProductImage.astro";
 import SearchBox from "../components/SearchBox";
 import { categoryUrl, getMenuCategories, getFeaturedStores, getStats } from "../lib/catalog";
-import { getHomeCuration, getSection } from "../lib/home";
+import { getHomeCuration, getSection, getTrending } from "../lib/home";
 
 const [categories, curation, stats, stores] = await Promise.all([
   getMenuCategories(),
@@ -25,7 +25,7 @@ const CHROMA = ["61 139 255", "247 164 1", "20 184 166", "255 107 87", "34 197 9
 const sections = curation.sections;
 const selected = Astro.url.searchParams.get("secao");
 const current = sections.find((x) => x.key === selected) ?? sections[0] ?? null;
-const dealProducts = await getSection(current?.key);
+const [dealProducts, trending] = await Promise.all([getSection(current?.key), getTrending().catch(() => [] as string[])]);
 const coupons = curation.coupons.slice(0, 6);
 const heroDeals = dealProducts.filter((p) => p.imageUrl && p.minPrice).slice(0, 3);
 const brl = (n: number | null | undefined) => (n == null ? "" : Number(n).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
@@ -84,7 +84,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=600, s
           </p>
         )}
         <div class="relative z-30 mt-7 hidden max-w-xl md:block">
-          <SearchBox client:visible variant="hero" popular={withProducts.slice(0, 8).map((c) => ({ name: c.name, path: c.path }))} />
+          <SearchBox client:visible variant="hero" trending={trending} popular={withProducts.slice(0, 8).map((c) => ({ name: c.name, path: c.path }))} />
         </div>
         <div class="mt-5 flex flex-wrap gap-2 text-sm">
           {sections.slice(0, 4).map((x) => (
