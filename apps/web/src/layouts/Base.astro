@@ -53,7 +53,7 @@ const currentCat = categories.some((c) => c.slug === firstSegment) ? firstSegmen
   </head>
   <body class="min-h-screen flex flex-col">
     <a href="#conteudo" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-2">Pular para o conteúdo</a>
-    <header class="sticky top-0 z-30 border-b border-brand-100 bg-white/95 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-white/85">
+    <header class="sticky top-0 z-50 border-b border-brand-100 bg-white/95 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-white/85">
       <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 md:flex-nowrap md:gap-6 md:px-4 md:py-3">
         <button type="button" data-open-dialog="menu-drawer" class="-ml-1 flex h-10 w-10 items-center justify-center rounded-full text-brand-900 hover:bg-brand-50 md:hidden" aria-label="Abrir menu">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
@@ -85,7 +85,7 @@ const currentCat = categories.some((c) => c.slug === firstSegment) ? firstSegmen
     </header>
 
     {categories.length > 0 && (
-      <nav class="relative z-20 bg-brand-900 text-sm" aria-label="Categorias">
+      <nav class="relative z-40 bg-brand-900 text-sm" aria-label="Categorias">
         <div class="mx-auto flex max-w-7xl items-center gap-2 px-3 md:px-4">
           <details class="group hidden shrink-0 md:block" id="all-cats">
             <summary class="flex cursor-pointer list-none items-center gap-2 rounded-md py-2.5 pr-3 font-semibold text-white hover:text-accent-200 [&::-webkit-details-marker]:hidden">
