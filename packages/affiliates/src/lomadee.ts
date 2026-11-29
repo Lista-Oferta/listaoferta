@@ -147,7 +147,7 @@ export function createLomadeeAdapter(config: LomadeeConfig): AffiliateAdapter {
           stores.push({
             network: "lomadee",
             networkStoreId: b.id,
-            name: b.name,
+            name: storeDisplayName(b.name, b.slug),
             slug: b.slug || slugify(b.name),
             logoUrl: b.logo,
             websiteUrl: withProtocol(b.site),
@@ -230,4 +230,18 @@ export function createLomadeeAdapter(config: LomadeeConfig): AffiliateAdapter {
       return coupons;
     },
   };
+}
+
+/**
+ * Algumas lojas vêm com a razão social ("Dl Comercio E Industria De Produtos Eletronicos Lt").
+ * Nesses casos usa o slug da marca ("xiaomi-brasil" → "Xiaomi Brasil").
+ */
+function storeDisplayName(name: string, slug?: string): string {
+  const legal = /\b(com[eé]rcio|ind[uú]stria|ltda?|eireli|distribuidora|participa[cç][oõ]es)\b/i;
+  if (!slug || !legal.test(name)) return name.trim();
+  return slug
+    .split("-")
+    .filter(Boolean)
+    .map((w) => w[0]!.toUpperCase() + w.slice(1))
+    .join(" ");
 }
