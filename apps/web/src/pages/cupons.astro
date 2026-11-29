@@ -5,10 +5,10 @@ import CouponModal from "../components/CouponModal.astro";
 import { getCoupons } from "../lib/catalog";
 
 const storeSlug = Astro.url.searchParams.get("loja") ?? undefined;
+const type = Astro.url.searchParams.get("tipo"); // "codigo" | "oferta" | null
 const all = await getCoupons({ limit: 300 });
-const coupons = storeSlug ? all.filter((c) => c.stores?.slug === storeSlug) : all;
 
-// Lojas com mais cupons para o filtro rápido
+// Lojas com cupons (todas, ordenadas por quantidade)
 const byStore = new Map<string, { name: string; slug: string; n: number }>();
 for (const c of all) {
   if (!c.stores) continue;
@@ -16,45 +16,120 @@ for (const c of all) {
   s.n++;
   byStore.set(c.stores.slug, s);
 }
-const topStores = [...byStore.values()].sort((a, b) => b.n - a.n).slice(0, 16);
+const stores = [...byStore.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, "pt-BR"));
 const current = storeSlug ? byStore.get(storeSlug) : undefined;
+
+const inStore = storeSlug ? all.filter((c) => c.stores?.slug === storeSlug) : all;
+const withCode = inStore.filter((c) => !!c.code).length;
+const coupons = inStore.filter((c) => (type === "codigo" ? !!c.code : type === "oferta" ? !c.code : true));
 
 const title = current ? `Cupons ${current.name}: códigos de desconto válidos | ListaOferta` : "Cupons de desconto válidos hoje | ListaOferta";
 const description = current
   ? `${current.n} cupons de desconto ${current.name}. Revele o código e economize.`
-  : `${all.length} cupons de desconto das principais lojas, atualizados várias vezes ao dia.`;
+  : `${all.length} cupons de desconto de ${stores.length} lojas, atualizados várias vezes ao dia.`;
+
+const href = (changes: Record<string, string | null>) => {
+  const u = new URL(Astro.url);
+  for (const [k, v] of Object.entries(changes)) (v === null ? u.searchParams.delete(k) : u.searchParams.set(k, v));
+  return u.pathname + u.search;
+};
+const activeFilters = (storeSlug ? 1 : 0) + (type ? 1 : 0);
 
 Astro.response.headers.set("Cache-Control", "public, max-age=120, s-maxage=600, stale-while-revalidate=3600");
 ---
 
-<Base title={title} description={description} canonical={new URL(storeSlug ? `/cupons?loja=${storeSlug}` : "/cupons", Astro.site).href}>
+<Base title={title} description={description} canonical={new URL(storeSlug ? `/cupons?loja=${storeSlug}` : "/cupons", Astro.site).href} noindex={!!type}>
   <section class="bg-brand-900">
-    <div class="mx-auto max-w-7xl px-4 py-8 text-white">
+    <div class="mx-auto max-w-7xl px-4 py-7 text-white md:py-8">
       <h1 class="text-2xl font-extrabold md:text-3xl">{current ? `Cupons ${current.name}` : "Cupons de desconto"}</h1>
       <p class="mt-1 text-sm text-brand-100">{description}</p>
     </div>
   </section>
 
-  <div class="mx-auto max-w-7xl px-4 py-6">
-    <nav class="mb-6 flex gap-2 overflow-x-auto pb-2 text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Filtrar por loja">
-      <a href="/cupons" class={`shrink-0 rounded-full border px-3 py-1.5 font-medium ${!storeSlug ? "border-brand-900 bg-brand-900 text-white" : "border-brand-100 bg-white text-brand-900 hover:border-brand-600"}`}>Todas</a>
-      {topStores.map((s) => (
-        <a href={`/cupons?loja=${s.slug}`} class={`shrink-0 rounded-full border px-3 py-1.5 font-medium ${s.slug === storeSlug ? "border-brand-900 bg-brand-900 text-white" : "border-brand-100 bg-white text-brand-900 hover:border-brand-600"}`}>
-          {s.name} <span class="opacity-60">{s.n}</span>
-        </a>
-      ))}
-    </nav>
+  <div class="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-6 md:grid-cols-[240px_1fr]">
+    <dialog id="coupon-filters" class="drawer bg-white md:!contents" aria-label="Filtros de cupons">
+      <div class="sticky top-0 z-10 flex items-center justify-between border-b border-brand-100 bg-white px-4 py-3 md:hidden">
+        <span class="text-base font-bold text-brand-900">Filtros</span>
+        <button type="button" data-close-dialog class="flex h-10 w-10 items-center justify-center rounded-full hover:bg-brand-50" aria-label="Fechar filtros">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <aside class="space-y-5 self-start p-4 md:sticky md:top-24 md:rounded-xl md:bg-brand-50">
+        <fieldset>
+          <legend class="mb-2 text-sm font-semibold text-brand-900">Tipo</legend>
+          <ul class="space-y-1 text-sm">
+            {[
+              [null, "Todos", inStore.length],
+              ["codigo", "Com código", withCode],
+              ["oferta", "Ofertas sem código", inStore.length - withCode],
+            ].map(([v, label, n]) => (
+              <li>
+                <a href={href({ tipo: v as string | null })} class={`flex items-center justify-between rounded-md px-2 py-1.5 ${type === v ? "bg-brand-900 font-semibold text-white" : "text-brand-900 hover:bg-white"}`}>
+                  <span>{label}</span><span class={`text-xs ${type === v ? "text-accent-200" : "text-muted"}`}>{n}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </fieldset>
 
-    {
-      coupons.length === 0 ? (
-        <p class="py-16 text-center text-muted">Nenhum cupom disponível no momento.</p>
-      ) : (
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {coupons.map((c) => <CouponCard coupon={c} />)}
-        </div>
-      )
-    }
+        <fieldset>
+          <legend class="mb-2 text-sm font-semibold text-brand-900">Loja</legend>
+          {stores.length > 8 && (
+            <input type="search" placeholder="Buscar loja" data-filter-list="coupon-stores" class="mb-2 w-full rounded-md border border-brand-100 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-brand-600" aria-label="Buscar loja" />
+          )}
+          <ul id="coupon-stores" class="max-h-[50vh] space-y-0.5 overflow-y-auto pr-1 text-sm md:max-h-[420px]">
+            <li>
+              <a href={href({ loja: null })} class={`flex items-center justify-between rounded-md px-2 py-1.5 ${!storeSlug ? "bg-brand-900 font-semibold text-white" : "text-brand-900 hover:bg-white"}`}>
+                <span>Todas as lojas</span><span class={`text-xs ${!storeSlug ? "text-accent-200" : "text-muted"}`}>{all.length}</span>
+              </a>
+            </li>
+            {stores.map((s) => (
+              <li data-name={s.name.toLowerCase()}>
+                <a href={href({ loja: s.slug })} class={`flex items-center justify-between gap-2 rounded-md px-2 py-1.5 ${s.slug === storeSlug ? "bg-brand-900 font-semibold text-white" : "text-brand-900 hover:bg-white"}`}>
+                  <span class="truncate">{s.name}</span><span class={`text-xs ${s.slug === storeSlug ? "text-accent-200" : "text-muted"}`}>{s.n}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </fieldset>
+
+        {activeFilters > 0 && <a href="/cupons" class="block text-sm text-brand-600 hover:underline">Limpar filtros</a>}
+      </aside>
+    </dialog>
+
+    <section>
+      <div class="mb-4 flex items-center justify-between gap-2 text-sm">
+        <span class="text-muted">{coupons.length} cupons</span>
+        <button type="button" data-open-dialog="coupon-filters" class="inline-flex items-center gap-1.5 rounded-full border border-brand-900 px-3 py-1.5 font-semibold text-brand-900 md:hidden">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 6h18M7 12h10M10 18h4" /></svg>
+          Filtrar{activeFilters > 0 && <span class="rounded-full bg-accent-500 px-1.5 text-[11px] text-brand-900">{activeFilters}</span>}
+        </button>
+      </div>
+      {
+        coupons.length === 0 ? (
+          <p class="py-16 text-center text-muted">Nenhum cupom com esses filtros no momento.</p>
+        ) : (
+          <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {coupons.map((c) => <CouponCard coupon={c} />)}
+          </div>
+        )
+      }
+    </section>
   </div>
 
   <CouponModal />
+
+  <script>
+    // Busca dentro da lista de lojas
+    document.querySelectorAll<HTMLInputElement>("[data-filter-list]").forEach((input) => {
+      const list = document.getElementById(input.dataset.filterList!);
+      input.addEventListener("input", () => {
+        const q = input.value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+        list?.querySelectorAll<HTMLElement>("li[data-name]").forEach((li) => {
+          const name = (li.dataset.name ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "");
+          li.hidden = !!q && !name.includes(q);
+        });
+      });
+    });
+  </script>
 </Base>

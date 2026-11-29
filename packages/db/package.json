@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./taxonomy/reserved.json": "./taxonomy/reserved.json"
+    "./taxonomy/reserved.json": "./taxonomy/reserved.json",
+    "./taxonomy/filters.json": "./taxonomy/filters.json"
   },
   "scripts": {
     "types": "supabase gen types typescript --linked > src/database.types.ts",

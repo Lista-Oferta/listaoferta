@@ -1,7 +1,7 @@
 ---
 import Base from "../layouts/Base.astro";
 import SearchListing from "../components/SearchListing.astro";
-import { parseSearchParams, searchProducts } from "../lib/search";
+import { hasActiveFilters, parseSearchParams, searchProducts } from "../lib/search";
 
 const params = parseSearchParams(Astro.url);
 let result: Awaited<ReturnType<typeof searchProducts>> = null;
@@ -14,9 +14,7 @@ try {
 }
 
 const filtered =
-  Object.values(params.facets).some((v) => v.length) ||
-  params.minPrice !== undefined || params.maxPrice !== undefined ||
-  params.sort !== "relevancia" || params.page > 1;
+  hasActiveFilters(params) || params.sort !== "relevancia" || params.page > 1;
 
 const title = params.q ? `${params.q}: compare preços | ListaOferta` : "Buscar produtos | ListaOferta";
 const description = params.q

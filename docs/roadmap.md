@@ -177,7 +177,28 @@ Hoje basta uma palavra casar. O novo classificador soma sinais e escolhe a categ
 - [ ] Deduplicar lojas presentes em duas redes (ex.: mesma loja na Lomadee e na Awin).
 - [ ] Até lá, esconder do menu as categorias com poucos produtos (Fase 1).
 
-## Fase 3 — Filtros melhores (P1)
+## Fase 3 — Filtros melhores (P1) — feito em 29/11/2026
+
+**Como funciona hoje:**
+- **Definições:** `packages/db/taxonomy/attributes.mjs` (55 atributos, ~700 opções). Ele gera:
+  - `attributes.json`, com as regras de extração;
+  - `filters.json`, com os filtros por categoria, na ordem de exibição, para o site.
+- **Regras:** cada atributo é uma lista de opções `[valor, regex]` aplicada ao título; vale a primeira que casar. O atributo da principal vale para as subcategorias, e a subcategoria pode redefinir.
+- **No banco:**
+  - `products.attrs` (jsonb, índice GIN), com as regras em `category_attributes`;
+  - `extract_attrs()` e o gatilho `products_zz_attrs`, para que os produtos novos já saiam com atributos.
+- **Na tela:**
+  - os 3 primeiros filtros ficam abertos, depois vêm preço (faixas pelos quartis), desconto mínimo, "só lojas com cupom" e loja;
+  - as contagens são disjuntivas;
+  - os filtros também ficam pré-calculados no `home_cache`.
+- **Parâmetros de URL:**
+  - o nome do atributo (ex.: `?memoria_ram=32+GB&cor=Preto`);
+  - `preco_min`/`preco_max`, `desconto_min`, `com_cupom=1`, `loja`.
+- **Para mudar regras:** edite `attributes.mjs` → `node attributes.mjs` → `node build.mjs` → `db push` → `stage.mjs` + migração de apply → refresh.
+- **Pendentes:**
+  - "Moda só com cupom" ainda leva cerca de 5 s; pré-calcular `has_coupon` no produto;
+  - usar marca e categoria dos feeds (`offers.brand`/`category_hint`) quando vierem.
+- **Página de cupons:** filtro por tipo (com código/oferta) e loja na lateral, com busca de loja, em gaveta no celular.
 
 - [ ] **Filtros dependentes da categoria**, com configuração por subcategoria:
   - Smartphones: armazenamento, RAM, 5G, marca.
