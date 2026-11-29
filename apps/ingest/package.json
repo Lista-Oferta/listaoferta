@@ -6,7 +6,8 @@
     "dev": "wrangler dev --test-scheduled",
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
-    "cf-typegen": "wrangler types"
+    "cf-typegen": "wrangler types",
+    "awin:feeds": "tsx scripts/awin-feeds.ts"
   },
   "dependencies": {
     "@listaoferta/affiliates": "workspace:*",
@@ -16,6 +17,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "latest",
+    "tsx": "^4.23.15",
     "wrangler": "latest"
   }
 }

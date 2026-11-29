@@ -16,7 +16,7 @@ import type {
   NormalizedOffer,
   NormalizedStore,
 } from "./index";
-import { normalizeGtin, slugify } from "./util";
+import { normalizeGtin, parseDiscount, slugify } from "./util";
 
 export interface LomadeeConfig {
   apiKey: string;
@@ -230,14 +230,4 @@ export function createLomadeeAdapter(config: LomadeeConfig): AffiliateAdapter {
       return coupons;
     },
   };
-}
-
-/** Extrai o tipo de desconto do texto do cupom ("10% OFF", "R$ 50 de desconto", "frete grátis"). */
-function parseDiscount(text: string): Pick<NormalizedCoupon, "discountType" | "discountValue"> {
-  const pct = text.match(/(\d{1,2})\s*%/);
-  if (pct) return { discountType: "percent", discountValue: Number(pct[1]) };
-  const brl = text.match(/R\$\s*(\d+(?:[.,]\d{2})?)/i);
-  if (brl) return { discountType: "fixed", discountValue: Number(brl[1]!.replace(",", ".")) };
-  if (/frete\s+gr[aá]tis/i.test(text)) return { discountType: "free_shipping" };
-  return { discountType: "other" };
 }

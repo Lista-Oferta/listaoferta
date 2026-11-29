@@ -52,7 +52,7 @@ export async function syncStores(db: SupabaseClient, adapter: AffiliateAdapter) 
 
 // ---------- Ofertas ----------
 
-export async function upsertOffers(env: Env, db: SupabaseClient, network: string, offers: NormalizedOffer[]) {
+export async function upsertOffers(env: Pick<Env, "MEILI_HOST" | "MEILI_ADMIN_KEY">, db: SupabaseClient, network: string, offers: NormalizedOffer[]) {
   if (!offers.length) return { offers: 0, products: 0 };
   const stores = await storeIdMap(db, network);
   const now = new Date().toISOString();
@@ -80,6 +80,8 @@ export async function upsertOffers(env: Env, db: SupabaseClient, network: string
       list_price: o.listPrice ?? null,
       installments: o.installments ?? null,
       shipping_price: o.shippingPrice ?? null,
+      brand: o.brand ?? null,
+      category_hint: o.categoryHint ?? null,
       in_stock: o.inStock,
       raw: (o.raw ?? null) as object | null,
       last_seen_at: now,

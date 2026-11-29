@@ -1,3 +1,5 @@
+import type { NormalizedCoupon } from "./index";
+
 export function slugify(text: string): string {
   return text
     .normalize("NFD")
@@ -23,4 +25,14 @@ export function normalizeGtin(value: string | null | undefined): string | undefi
   for (let i = 0; i < 13; i++) sum += Number(gtin[i]) * (i % 2 === 0 ? 3 : 1);
   const check = (10 - (sum % 10)) % 10;
   return check === Number(gtin[13]) ? gtin : undefined;
+}
+
+/** Extrai o tipo de desconto do texto do cupom ("10% OFF", "R$ 50 de desconto", "frete grátis"). */
+export function parseDiscount(text: string): Pick<NormalizedCoupon, "discountType" | "discountValue"> {
+  const pct = text.match(/(\d{1,2})\s*%/);
+  if (pct) return { discountType: "percent", discountValue: Number(pct[1]) };
+  const brl = text.match(/R\$\s*(\d+(?:[.,]\d{2})?)/i);
+  if (brl) return { discountType: "fixed", discountValue: Number(brl[1]!.replace(",", ".")) };
+  if (/frete\s+gr[aá]tis/i.test(text)) return { discountType: "free_shipping" };
+  return { discountType: "other" };
 }
