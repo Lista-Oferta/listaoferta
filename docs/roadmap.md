@@ -332,7 +332,7 @@ Referências: **Farfetch** e **Decathlon**. O dropdown mostra grupos: sugestões
   - "Buscas em alta" no dropdown.
   - `home_cache[search:misses]`: o que procuram e não acham (bom para decidir afiliações). Leitura só com a chave de serviço.
 - [x] **Página da loja** `/loja/{slug}`: cupons e produtos com filtros, no sitemap. As faixas de lojas e as sugestões apontam para ela.
-- [x] **Alertas de preço por e-mail** (Resend): dupla confirmação e disparo pelo worker de importação. Ativação em [alertas-de-preco.md](alertas-de-preco.md). **Falta:** criar a conta e a chave do Resend.
+- [x] **Alertas de preço por e-mail** (Resend): dupla confirmação e disparo pelo worker de importação. Ativação em [alertas-de-preco.md](alertas-de-preco.md). **Ativo desde 29/11/2026** (domínio verificado no Resend; fluxo completo testado).
 - [x] **Segurança**
   - RLS em todas as tabelas.
   - Funções SECURITY DEFINER só com a chave de serviço; as de leitura do site ficam numa lista branca (`public_rpc`); um gatilho aplica a regra a funções novas.
