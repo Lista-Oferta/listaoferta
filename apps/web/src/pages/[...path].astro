@@ -7,6 +7,7 @@
  */
 import Base from "../layouts/Base.astro";
 import { toJsonLd } from "../lib/jsonld";
+import { collectionLd, productItems } from "../lib/schema";
 import Carousel from "../components/Carousel.astro";
 import SearchListing from "../components/SearchListing.astro";
 import { hasActiveFilters, parseSearchParams, searchProducts } from "../lib/search";
@@ -54,6 +55,8 @@ const breadcrumb = {
   itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, item: new URL(c.href, Astro.site).href })),
 };
 
+const pageLd = collectionLd({ name: cat.name, description, url, items: productItems(result?.hits) }, Astro.site!);
+
 Astro.response.headers.set("Cache-Control", "public, max-age=120, s-maxage=600, stale-while-revalidate=3600");
 // Erro não vai para o cache da borda
 if (error) Astro.response.headers.set("Cache-Control", "no-store");
@@ -61,6 +64,7 @@ if (error) Astro.response.headers.set("Cache-Control", "no-store");
 
 <Base title={title} description={description} noindex={filtered} canonical={canonical}>
   <script type="application/ld+json" slot="head" set:html={toJsonLd(breadcrumb)} />
+  {!filtered && <script type="application/ld+json" slot="head" set:html={toJsonLd(pageLd)} />}
 
   <section class="hero-grid relative overflow-hidden text-white">
     {cat.image_url && (

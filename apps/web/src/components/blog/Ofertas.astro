@@ -1,0 +1,48 @@
+---
+/**
+ * Lista de ofertas ao vivo de uma categoria (e/ou busca) dentro do post.
+ * <Ofertas categoria="smartphones" ate={1500} limite={6} ordem="desconto" />
+ */
+import ProductCard from "../ProductCard.astro";
+import { parseSearchParams, searchProducts, type SortKey } from "../../lib/search";
+
+interface Props {
+  /** slug da categoria (ex.: "smartphones") */
+  categoria?: string;
+  /** termo de busca (ex.: "air fryer") */
+  busca?: string;
+  de?: number;
+  ate?: number;
+  limite?: number;
+  ordem?: SortKey;
+  titulo?: string;
+}
+const { categoria, busca, de, ate, limite = 6, ordem = "relevancia", titulo } = Astro.props;
+const params = parseSearchParams(new URL("https://x/"));
+params.q = busca ?? "";
+if (categoria) params.facets.category = [categoria];
+params.minPrice = de;
+params.maxPrice = ate;
+params.sort = ordem;
+const result = await searchProducts(params).catch(() => null);
+const hits = (result?.hits ?? []).slice(0, Math.min(limite, 12));
+const qs = new URLSearchParams();
+if (busca) qs.set("q", busca);
+if (categoria) qs.set("categoria", categoria);
+if (de) qs.set("preco_min", String(de));
+if (ate) qs.set("preco_max", String(ate));
+if (ordem !== "relevancia") qs.set("ordem", ordem);
+---
+
+{hits.length > 0 && (
+  <div class="not-prose my-8 rounded-3xl border border-brand-100 bg-brand-50/40 p-4 md:p-5">
+    <div class="mb-3 flex items-baseline justify-between gap-3">
+      <p class="font-display text-base font-bold text-brand-900">{titulo ?? "Ofertas de hoje"}</p>
+      <a href={`/busca?${qs}`} class="shrink-0 text-sm font-semibold text-brand-600 hover:underline">Ver todas</a>
+    </div>
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
+      {hits.map((p) => <ProductCard product={p} />)}
+    </div>
+    <p class="mt-3 text-xs text-muted">Preços atualizados automaticamente várias vezes ao dia. Confira o valor final na loja.</p>
+  </div>
+)}

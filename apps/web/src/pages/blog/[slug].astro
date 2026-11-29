@@ -1,0 +1,109 @@
+---
+/** Post do blog: /blog/{slug} — conteúdo em src/content/blog/{slug}.mdx */
+import { render } from "astro:content";
+import Base from "../../layouts/Base.astro";
+import PostCard from "../../components/blog/PostCard.astro";
+import Produtos from "../../components/blog/Produtos.astro";
+import Ofertas from "../../components/blog/Ofertas.astro";
+import CuponsDaLoja from "../../components/blog/CuponsDaLoja.astro";
+import Dica from "../../components/blog/Dica.astro";
+import { BLOG_CATEGORIES, formatDate, getPosts, postUrl, readingMinutes } from "../../lib/blog";
+import { getCategory } from "../../lib/catalog";
+import { toJsonLd } from "../../lib/jsonld";
+import { articleLd, breadcrumbLd } from "../../lib/schema";
+
+const posts = await getPosts();
+const post = posts.find((p) => p.id === Astro.params.slug);
+if (!post) return new Response(null, { status: 404 });
+
+const { Content, headings } = await render(post);
+const d = post.data;
+const url = postUrl(post);
+const cat = BLOG_CATEGORIES[d.category];
+const toc = headings.filter((h) => h.depth === 2);
+const related = posts.filter((p) => p.id !== post.id && p.data.category === d.category).slice(0, 3);
+const more = related.length < 3 ? [...related, ...posts.filter((p) => p.id !== post.id && !related.includes(p)).slice(0, 3 - related.length)] : related;
+const relatedCategory = d.relatedCategory ? await getCategory(d.relatedCategory).catch(() => null) : null;
+
+const crumbs = [
+  { name: "Início", url: "/" },
+  { name: "Blog", url: "/blog" },
+  { name: cat.name, url: `/blog/categoria/${d.category}` },
+  { name: d.title, url },
+];
+const ld = [
+  breadcrumbLd(crumbs, Astro.site!),
+  articleLd({ title: d.title, description: d.description, url, image: d.cover, date: d.date, updated: d.updated, author: d.author, section: cat.name, tags: d.tags }, Astro.site!),
+];
+
+Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=1800, stale-while-revalidate=86400");
+---
+
+<Base title={`${d.title} | ListaOferta`} description={d.description} canonical={new URL(url, Astro.site).href} ogImage={d.cover}>
+  {ld.map((x) => <script type="application/ld+json" slot="head" set:html={toJsonLd(x)} />)}
+  <Fragment slot="head">
+    <meta property="article:published_time" content={d.date.toISOString()} />
+    <meta property="article:modified_time" content={(d.updated ?? d.date).toISOString()} />
+    <meta property="article:section" content={cat.name} />
+  </Fragment>
+
+  <article>
+    <header class="hero-grid text-white">
+      <div class="mx-auto max-w-3xl px-4 py-10 md:py-14">
+        <nav class="text-xs text-brand-100" aria-label="Breadcrumb">
+          <a href="/" class="hover:underline">Início</a> › <a href="/blog" class="hover:underline">Blog</a> ›
+          <a href={`/blog/categoria/${d.category}`} class="hover:underline">{cat.name}</a>
+        </nav>
+        <h1 class="mt-3 text-[1.9rem] font-bold leading-tight md:text-[2.7rem]">{d.title}</h1>
+        <p class="mt-3 text-lg text-brand-100">{d.description}</p>
+        <p class="mt-5 text-sm text-brand-100">
+          {d.author} · <time datetime={d.date.toISOString()}>{formatDate(d.date)}</time>
+          {d.updated && <> · atualizado em <time datetime={d.updated.toISOString()}>{formatDate(d.updated)}</time></>}
+          · {readingMinutes(post.body)} min de leitura
+        </p>
+      </div>
+    </header>
+
+    {d.cover && (
+      <div class="mx-auto -mb-2 max-w-4xl px-4 pt-6">
+        <img src={d.cover} alt={d.coverAlt ?? ""} width="1200" height="630" class="w-full rounded-3xl object-cover" />
+      </div>
+    )}
+
+    <div class="mx-auto max-w-3xl px-4 py-8">
+      {toc.length >= 3 && (
+        <nav class="mb-8 rounded-2xl border border-brand-100 bg-brand-50/50 p-5" aria-label="Neste post">
+          <p class="font-display font-bold text-brand-900">Neste post</p>
+          <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm">
+            {toc.map((h) => <li><a href={`#${h.slug}`} class="text-brand-600 hover:underline">{h.text}</a></li>)}
+          </ol>
+        </nav>
+      )}
+
+      <div class="post-body">
+        <Content components={{ Produtos, Ofertas, CuponsDaLoja, Dica }} />
+      </div>
+
+      {relatedCategory && (
+        <a href={`/${relatedCategory.path}`} class="btn-cta press mt-10 flex items-center justify-center rounded-2xl px-6 py-4 text-center text-base">
+          Ver todas as ofertas de {relatedCategory.name}
+        </a>
+      )}
+
+      {d.tags.length > 0 && (
+        <ul class="mt-8 flex flex-wrap gap-2" aria-label="Assuntos">
+          {d.tags.map((t) => <li><a href={`/busca?q=${encodeURIComponent(t)}`} class="rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-900 hover:bg-brand-100">{t}</a></li>)}
+        </ul>
+      )}
+    </div>
+  </article>
+
+  {more.length > 0 && (
+    <section class="border-t border-brand-100 bg-brand-50/40" aria-labelledby="h-more">
+      <div class="mx-auto max-w-7xl px-4 py-10">
+        <h2 id="h-more" class="mb-5 text-xl font-bold md:text-2xl">Leia também</h2>
+        <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{more.map((p) => <PostCard post={p} />)}</div>
+      </div>
+    </section>
+  )}
+</Base>

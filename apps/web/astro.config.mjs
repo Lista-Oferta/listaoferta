@@ -2,6 +2,7 @@
 import { defineConfig } from "astro/config";
 import cloudflare from "@astrojs/cloudflare";
 import react from "@astrojs/react";
+import mdx from "@astrojs/mdx";
 import tailwindcss from "@tailwindcss/vite";
 
 // https://astro.build/config
@@ -10,7 +11,7 @@ export default defineConfig({
   site: "https://www.listaoferta.com.br",
   output: "server",
   adapter: cloudflare(),
-  integrations: [react()],
+  integrations: [react(), mdx()],
   vite: {
     plugins: [tailwindcss()],
     // Versão do build: entra na chave do cache de borda, então cada deploy invalida o HTML antigo

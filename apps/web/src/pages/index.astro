@@ -1,6 +1,5 @@
 ---
 import Base from "../layouts/Base.astro";
-import { toJsonLd } from "../lib/jsonld";
 import DealsGrid from "../components/DealsGrid.astro";
 import CouponCard from "../components/CouponCard.astro";
 import CouponModal from "../components/CouponModal.astro";
@@ -33,27 +32,7 @@ const brl = (n: number | null | undefined) => (n == null ? "" : Number(n).toLoca
 const fmt = (n: number) => n.toLocaleString("pt-BR");
 const site = Astro.site!;
 
-const jsonLd = [
-  {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
-    name: "ListaOferta",
-    url: site.href,
-    inLanguage: "pt-BR",
-    potentialAction: {
-      "@type": "SearchAction",
-      target: { "@type": "EntryPoint", urlTemplate: `${new URL("/busca", site).href}?q={search_term_string}` },
-      "query-input": "required name=search_term_string",
-    },
-  },
-  {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    name: "ListaOferta",
-    url: site.href,
-    logo: new URL("/brand/logo-1200.png", site).href,
-  },
-];
+
 
 Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=600, stale-while-revalidate=3600");
 ---
@@ -66,7 +45,6 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=600, s
   ogImage="/images/hero-1600.webp"
 >
   <Fragment slot="head">
-    <script type="application/ld+json" set:html={toJsonLd(jsonLd)} />
   </Fragment>
 
   <!-- Hero: grade tech com brilho que segue o ponteiro, números que sobem e ofertas reais -->

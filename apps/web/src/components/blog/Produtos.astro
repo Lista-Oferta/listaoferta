@@ -1,0 +1,45 @@
+---
+/**
+ * Cards de produtos com preço ao vivo dentro do post.
+ * <Produtos slugs={["slug-1", "slug-2"]} />
+ */
+import type { ProductDoc } from "@listaoferta/search";
+import ProductCard from "../ProductCard.astro";
+import { publicDb } from "../../lib/db";
+
+interface Props {
+  slugs: string[];
+}
+const { slugs } = Astro.props;
+const db = publicDb();
+let products: ProductDoc[] = [];
+if (db && slugs?.length) {
+  const { data } = await db
+    .from("products")
+    .select("id, slug, title, min_price, max_price, offer_count, discount_pct, image_url, store_names, updated_at")
+    .in("slug", slugs.slice(0, 12))
+    .gt("offer_count", 0);
+  const bySlug = new Map((data ?? []).map((p) => [p.slug, p]));
+  products = slugs
+    .map((s) => bySlug.get(s))
+    .filter(Boolean)
+    .map((p) => ({
+      id: p!.id,
+      slug: p!.slug,
+      title: p!.title,
+      stores: p!.store_names ?? [],
+      minPrice: p!.min_price,
+      maxPrice: p!.max_price,
+      offerCount: p!.offer_count,
+      discountPct: p!.discount_pct ?? undefined,
+      imageUrl: p!.image_url ?? undefined,
+      updatedAt: Math.floor(new Date(p!.updated_at).getTime() / 1000),
+    }));
+}
+---
+
+{products.length > 0 && (
+  <div class="not-prose my-8 grid grid-cols-2 gap-3 md:grid-cols-3">
+    {products.map((p) => <ProductCard product={p} />)}
+  </div>
+)}

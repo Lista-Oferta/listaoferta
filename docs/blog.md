@@ -1,4 +1,35 @@
-# Blog do ListaOferta: plano
+# Blog do ListaOferta
+
+**Status:** no ar desde 29/11/2026 em https://www.listaoferta.com.br/blog, com 3 posts de exemplo.
+
+## Como publicar um post
+
+1. Crie `apps/web/src/content/blog/{slug}.mdx`. O nome do arquivo vira a URL: `/blog/{slug}`. Use os posts existentes como modelo.
+2. Preencha o cabeçalho:
+   ```yaml
+   ---
+   title: "Título com até 110 caracteres"
+   description: "Resumo de até 170 caracteres (aparece no Google)"
+   date: 2026-12-01            # data futura = agendado (só aparece a partir do dia)
+   updated: 2027-03-01         # opcional: quando revisar
+   category: guias             # guias | comparativos | cupons | datas
+   cover: "/images/blog/x.webp" # opcional (coloque a imagem em apps/web/public/images/blog)
+   tags: ["air fryer"]
+   relatedCategory: "eletroportateis/cozinha-eletro"  # opcional: botão para a categoria
+   draft: false                # true = não publica
+   ---
+   ```
+3. Escreva em Markdown. Os títulos `##` montam o sumário sozinhos (a partir de 3).
+4. Componentes com dados ao vivo, que podem ser usados no texto:
+   - `<Ofertas busca="air fryer" categoria="cozinha-eletro" de={100} ate={500} ordem="desconto" limite={6} titulo="..." />`
+   - `<Produtos slugs={["slug-do-produto"]} />`
+   - `<CuponsDaLoja loja="malwee" limite={4} />`
+   - `<Dica titulo="..." tipo="dica|atencao">texto</Dica>`
+5. Faça o deploy (`npx wrangler deploy` em `apps/web`). Sitemap, RSS (`/blog/rss.xml`) e schema (BlogPosting e BreadcrumbList) são gerados sozinhos.
+
+---
+
+# Plano original
 
 ## Decisão: blog dentro do Astro, em `/blog`, e não WordPress
 
@@ -67,7 +98,7 @@ O único ponto forte do WordPress é o editor. Esse ponto se resolve com um pain
 
 **Ritmo:** de 2 a 4 posts por semana nos primeiros 3 meses. Atualize os guias a cada trimestre; o campo `updated` aparece no Google.
 
-## Etapas de implementação (2 a 3 dias)
+## Etapas de implementação (feitas, exceto o painel)
 
 1. Criar a coleção `blog` e as páginas `/blog` e `/blog/[slug]`, com o layout de leitura (tipografia, sumário e tempo de leitura).
 2. Criar os componentes MDX: `Produto`, `Ofertas` e `CuponsDaLoja`.

@@ -11,7 +11,7 @@ Status: `[ ]` pendente · `[~]` em andamento · `[x]` feito.
 | **P2** | 4. Busca com dropdown de multirresultados | Depende da taxonomia (sugerir categorias e subcategorias) | 2–3 dias |
 | **P3** | 5. Redesign profundo, moderno e high tech | Melhor fazer com a estrutura de navegação já definida | 5–8 dias |
 | **P4** | 6. Deduplicação, alertas, lojas, segurança e SEO | Catálogo limpo e base para crescer | feito |
-| **P5** | 7. Blog de conteúdo ([blog.md](blog.md)) | Tráfego orgânico de cauda longa e conversão | 2–3 dias |
+| **P5** | 7. Blog de conteúdo ([blog.md](blog.md)) e schema em todo o site | Tráfego orgânico de cauda longa e conversão | feito |
 
 ---
 
@@ -352,5 +352,11 @@ Referências: **Farfetch** e **Decathlon**. O dropdown mostra grupos: sugestões
 
 - Juiz de IA no matching, quando houver chave Anthropic. Ver [plano-matching.md](plano-matching.md).
 - Meilisearch, se houver retorno financeiro (decisão já tomada: busca no Postgres por enquanto).
-- Blog: ver [blog.md](blog.md).
+- [x] **Blog** em `/blog`, feito em 29/11/2026 (ver [blog.md](blog.md)): MDX com ofertas, produtos e cupons ao vivo, categorias, RSS, sitemap e 3 posts de exemplo. Falta o painel Keystatic (opcional).
+- [x] **Schema markup automático** (`apps/web/src/lib/schema.ts`):
+  - Organization e WebSite em todas as páginas;
+  - Product com AggregateOffer e uma Offer por loja (vendedor, frete grátis), GTIN e atributos;
+  - CollectionPage e ItemList em categorias, lojas, cupons, busca e blog;
+  - BreadcrumbList e BlogPosting.
+- [x] **Sitemap de produtos:** dava 500 (estourava o limite de 3 s). Agora usa a chave de serviço e um índice que cobre a consulta.
 - Trocar `unsafe-inline` da CSP por nonces quando o Astro suportar isso no adaptador da Cloudflare.
