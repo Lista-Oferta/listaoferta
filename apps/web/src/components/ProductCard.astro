@@ -8,7 +8,8 @@ interface Props {
 }
 const { product: p } = Astro.props;
 const discount = p.discountPct && p.discountPct >= 5 ? Math.round(p.discountPct) : 0;
-const stores = p.offerCount ?? 1;
+// lojas distintas (variações da mesma loja não contam como lojas)
+const stores = p.stores?.length || 1;
 ---
 
 <a
