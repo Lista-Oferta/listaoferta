@@ -1,0 +1,108 @@
+-- =========================================================
+-- P2 — Sugestões da busca com vários tipos de resultado (estilo Farfetch/Decathlon), numa chamada só:
+--   terms (completar a busca) · categories · brands · stores (com cupom) · products
+-- =========================================================
+create or replace function public.search_suggest(p_q text) returns jsonb
+language plpgsql stable
+set search_path = public, extensions
+as $$
+declare
+  nq     text := public.norm_key(coalesce(p_q, ''));
+  words  text[];
+  last_w text;
+  head   text;
+  tsq    tsquery;
+  fixed  text;
+  res    jsonb;
+begin
+  if length(nq) < 2 then
+    return '{}'::jsonb;
+  end if;
+  words  := regexp_split_to_array(nq, ' ');
+  last_w := words[cardinality(words)];
+  head   := btrim(left(nq, length(nq) - length(last_w)));
+  tsq    := public.build_search_query(nq);
+
+  -- erro de digitação: troca pelas palavras do catálogo
+  if tsq is not null and length(nq) >= 3 and not exists (
+       select 1 from public.products p where p.offer_count > 0 and p.search_vector @@ tsq) then
+    fixed := public.correct_query(nq);
+    if fixed is not null and fixed <> nq then
+      tsq := public.build_search_query(fixed);
+    else
+      fixed := null;
+    end if;
+  end if;
+
+  with
+  prod as (
+    select p.slug, p.title, p.min_price, p.image_url, p.offer_count, p.discount_pct, p.category_id, p.root_category_id,
+           ts_rank(p.search_vector, tsq) as score
+    from public.products p
+    where tsq is not null and p.offer_count > 0 and p.search_vector @@ tsq
+    order by ts_rank(p.search_vector, tsq) desc, p.offer_count desc
+    limit 300
+  ),
+  -- completar a última palavra com as mais frequentes do catálogo
+  terms as (
+    select btrim(head || ' ' || sw.word) as term, sw.ndoc
+    from public.search_words sw
+    where length(last_w) >= 2 and sw.word like last_w || '%' and sw.word <> last_w
+    order by sw.ndoc desc
+    limit 4
+  ),
+  -- categorias: pelo nome e pelas mais frequentes entre os produtos encontrados
+  cats as (
+    select c.id, c.name, c.path, c.parent_id, c.product_count, sum(x.w) as w
+    from (
+      select category_id as id, count(*)::numeric as w from prod group by category_id
+      union all
+      select c2.id, 1000 from public.categories c2 where public.norm_key(c2.name) like '%' || nq || '%' and c2.product_count > 0
+    ) x
+    join public.categories c on c.id = x.id
+    where c.product_count > 0
+    group by c.id, c.name, c.path, c.parent_id, c.product_count
+    order by sum(x.w) desc
+    limit 4
+  ),
+  -- marcas (atributo "marca" dos produtos)
+  brands as (
+    select v as name, count(*) as n
+    from (
+      select distinct o->>0 as v
+      from public.category_attributes ca, jsonb_array_elements(ca.options) o
+      where ca.key = 'marca' and public.norm_key(o->>0) like nq || '%'
+      limit 8
+    ) b
+    join public.products p on p.attrs @> jsonb_build_object('marca', b.v) and p.offer_count > 0
+    group by v
+    order by count(*) desc
+    limit 3
+  ),
+  -- lojas (com cupons ativos)
+  stores as (
+    select s.name, s.slug, s.logo_url,
+           (select count(*) from public.coupons c where c.store_id = s.id and c.is_active and (c.expires_at is null or c.expires_at > now())) as coupons
+    from public.stores s
+    where public.norm_key(s.name) like '%' || nq || '%'
+    order by s.tier desc, s.name
+    limit 3
+  )
+  select jsonb_strip_nulls(jsonb_build_object(
+    'corrected', fixed,
+    'terms', coalesce((select jsonb_agg(term order by ndoc desc) from terms), '[]'::jsonb),
+    'categories', coalesce((select jsonb_agg(jsonb_build_object(
+        'name', c.name, 'path', c.path, 'products', c.product_count,
+        'parent', (select pc.name from public.categories pc where pc.id = c.parent_id)) order by c.w desc) from cats c), '[]'::jsonb),
+    'brands', coalesce((select jsonb_agg(jsonb_build_object('name', name, 'products', n) order by n desc) from brands), '[]'::jsonb),
+    'stores', coalesce((select jsonb_agg(jsonb_build_object('name', name, 'slug', slug, 'logo', logo_url, 'coupons', coupons)) from stores), '[]'::jsonb),
+    'products', coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+        'slug', slug, 'title', title, 'minPrice', min_price, 'imageUrl', image_url, 'offerCount', offer_count, 'discountPct', discount_pct))
+        order by score desc, offer_count desc)
+      from (select * from prod order by score desc, offer_count desc limit 6) pp), '[]'::jsonb)
+  )) into res;
+
+  return res;
+end $$;
+
+grant execute on function public.search_suggest(text) to anon, authenticated, service_role;
