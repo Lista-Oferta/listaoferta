@@ -7,6 +7,7 @@ import Produtos from "../../components/blog/Produtos.astro";
 import Ofertas from "../../components/blog/Ofertas.astro";
 import CuponsDaLoja from "../../components/blog/CuponsDaLoja.astro";
 import Dica from "../../components/blog/Dica.astro";
+import BaratoECompleto from "../../components/blog/BaratoECompleto.astro";
 import { BLOG_CATEGORIES, formatDate, getPosts, postUrl, readingMinutes } from "../../lib/blog";
 import { getCategory } from "../../lib/catalog";
 import { toJsonLd } from "../../lib/jsonld";
@@ -81,7 +82,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=1800,
       )}
 
       <div class="post-body">
-        <Content components={{ Produtos, Ofertas, CuponsDaLoja, Dica }} />
+        <Content components={{ Produtos, Ofertas, CuponsDaLoja, Dica, BaratoECompleto }} />
       </div>
 
       {relatedCategory && (

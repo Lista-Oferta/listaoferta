@@ -1,0 +1,84 @@
+---
+/**
+ * REGRA DO BLOG: todo conteúdo de produtos sugere a versão mais barata e a mais cara/completa.
+ *
+ * <BaratoECompleto busca="air fryer" categoria="cozinha-eletro" />
+ *   → busca automática: menor preço e maior preço com o mesmo filtro (de/ate opcionais para cortar acessórios)
+ * <BaratoECompleto barato="slug-produto" completo="slug-produto" />
+ *   → escolha manual (recomendado quando a busca traz acessórios ou itens fora do tema)
+ */
+import type { ProductDoc } from "@listaoferta/search";
+import ProductCard from "../ProductCard.astro";
+import { publicDb } from "../../lib/db";
+import { formatPrice } from "../../lib/format";
+import { parseSearchParams, searchProducts, type SortKey } from "../../lib/search";
+
+interface Props {
+  busca?: string;
+  categoria?: string;
+  de?: number;
+  ate?: number;
+  barato?: string;
+  completo?: string;
+  titulo?: string;
+}
+const { busca, categoria, de, ate, barato, completo, titulo = "Do mais barato ao mais completo" } = Astro.props;
+
+async function bySlug(slug: string): Promise<ProductDoc | null> {
+  const db = publicDb();
+  if (!db) return null;
+  const { data: p } = await db
+    .from("products")
+    .select("id, slug, title, min_price, max_price, offer_count, discount_pct, image_url, store_names, updated_at")
+    .eq("slug", slug)
+    .gt("offer_count", 0)
+    .maybeSingle();
+  if (!p) return null;
+  return {
+    id: p.id,
+    slug: p.slug,
+    title: p.title,
+    stores: p.store_names ?? [],
+    minPrice: p.min_price,
+    maxPrice: p.max_price,
+    offerCount: p.offer_count,
+    discountPct: p.discount_pct ?? undefined,
+    imageUrl: p.image_url ?? undefined,
+    updatedAt: Math.floor(new Date(p.updated_at).getTime() / 1000),
+  };
+}
+
+async function first(sort: SortKey): Promise<ProductDoc | null> {
+  const params = parseSearchParams(new URL("https://x/"));
+  params.q = busca ?? "";
+  if (categoria) params.facets.category = [categoria];
+  params.minPrice = de;
+  params.maxPrice = ate;
+  params.sort = sort;
+  const r = await searchProducts(params).catch(() => null);
+  return r?.hits?.[0] ?? null;
+}
+
+const [cheap, full] = await Promise.all([
+  barato ? bySlug(barato) : first("menor-preco"),
+  completo ? bySlug(completo) : first("maior-preco"),
+]);
+const show = cheap && full && cheap.slug !== full.slug;
+---
+
+{show && (
+  <div class="not-prose my-8 rounded-3xl border border-brand-100 bg-white p-4 md:p-5">
+    <p class="font-display text-base font-bold text-brand-900">{titulo}</p>
+    <div class="mt-3 grid grid-cols-2 gap-3">
+      <div>
+        <p class="mb-2 inline-block rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">Mais barata · {formatPrice(cheap.minPrice)}</p>
+        <ProductCard product={cheap} />
+      </div>
+      <div>
+        <p class="mb-2 inline-block rounded-full bg-brand-900 px-3 py-1 text-xs font-bold text-white">Mais completa · {formatPrice(full.minPrice)}</p>
+        <ProductCard product={full} />
+      </div>
+    </div>
+    <p class="mt-3 text-xs text-muted">A mais barata resolve o básico; a mais completa traz mais capacidade, recursos ou acabamento. Preços atualizados automaticamente.</p>
+  </div>
+)}
