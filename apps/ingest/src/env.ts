@@ -15,6 +15,10 @@ export interface Env {
   /** Awin (opcional): sem estes valores a rede fica desligada. */
   AWIN_PUBLISHER_ID?: string;
   AWIN_API_TOKEN?: string;
+  /** Rakuten (opcional) */
+  RAKUTEN_CLIENT_ID?: string;
+  RAKUTEN_CLIENT_SECRET?: string;
+  RAKUTEN_ACCOUNT_ID?: string;
   /** Token para disparar tarefas manualmente via HTTP (header Authorization: Bearer ...). */
   ADMIN_TOKEN: string;
   INGEST_QUEUE: Queue<IngestJob>;

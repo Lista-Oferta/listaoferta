@@ -13,7 +13,7 @@
  * No plano pago dá para aumentar PAGE_SIZE e processar várias páginas por tarefa.
  */
 import { createServiceClient } from "@listaoferta/db";
-import { createAwinAdapter, createLomadeeAdapter, type AffiliateAdapter } from "@listaoferta/affiliates";
+import { createAwinAdapter, createLomadeeAdapter, createRakutenAdapter, type AffiliateAdapter } from "@listaoferta/affiliates";
 import type { Env, IngestJob } from "./env";
 import { expireStale, syncCoupons, syncStores, upsertOffers } from "./sync";
 import { reindexAll, setupIndex } from "./indexer";
@@ -35,6 +35,14 @@ function adapters(env: Env): Record<string, AffiliateAdapter> {
   // Awin: lojas e cupons aqui; produtos via feeds no GitHub Actions (scripts/awin-feeds.ts)
   if (clean(env.AWIN_API_TOKEN) && clean(env.AWIN_PUBLISHER_ID)) {
     list.awin = createAwinAdapter({ apiToken: clean(env.AWIN_API_TOKEN), publisherId: clean(env.AWIN_PUBLISHER_ID) });
+  }
+  // Rakuten: lojas (parcerias ativas), cupons e produtos (Product Search API, paginado)
+  if (clean(env.RAKUTEN_CLIENT_ID) && clean(env.RAKUTEN_CLIENT_SECRET) && clean(env.RAKUTEN_ACCOUNT_ID)) {
+    list.rakuten = createRakutenAdapter({
+      clientId: clean(env.RAKUTEN_CLIENT_ID),
+      clientSecret: clean(env.RAKUTEN_CLIENT_SECRET),
+      accountId: clean(env.RAKUTEN_ACCOUNT_ID),
+    });
   }
   return list;
 }
