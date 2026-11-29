@@ -136,7 +136,12 @@ Hoje basta uma palavra casar. O novo classificador soma sinais e escolhe a categ
 
 - [ ] Investigar por que Honor, Lenovo e Dyson têm 0 produtos: produtos por `organizationId`, aprovação no canal, paginação.
 - [ ] Pedir aprovação na Lomadee para lojas de eletrônicos e celulares.
-- [ ] Adicionar outra rede: Awin, Rakuten ou Afilio, conforme o plano de matching. As grandes varejistas de eletrônicos estão nessas redes.
+- [x] **Awin integrada (29/11/2026).** Publisher 3170705.
+  - Lojas e cupons: Worker `listaoferta-ingest`, nos crons de sincronização.
+  - Produtos: feeds CSV via GitHub Actions (`.github/workflows/awin-feeds.yml`, todo dia às 05:00 UTC), com o script `apps/ingest/scripts/awin-feeds.ts`. Teste sem gravar: `pnpm --filter @listaoferta/ingest awin:feeds -- --dry-run --feed=<id>`.
+  - Entram só as lojas aprovadas. Pedir afiliação em Anunciantes → Juntar-se a programas, filtro Brasil.
+  - **Poucos anunciantes BR têm feed de produtos** (7 em 29/11/2026). Os grandes (Samsung, Kabum…) podem só ter cupons e links, ou liberar o feed depois da aprovação.
+- [ ] Deduplicar lojas presentes em duas redes (ex.: mesma loja na Lomadee e na Awin).
 - [ ] Até lá, esconder do menu as categorias com poucos produtos (Fase 1).
 
 ## Fase 3 — Filtros melhores (P1)
