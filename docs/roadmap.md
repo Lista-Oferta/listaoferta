@@ -222,7 +222,34 @@ Hoje basta uma palavra casar. O novo classificador soma sinais e escolhe a categ
   - Facetas calculadas sobre a categoria, com subset menor que a tabela inteira, para manter o MISS abaixo de 1 s.
   - Páginas filtradas com `noindex`, exceto combinações que valem SEO (ex.: `/c/celulares/smartphones?marca=samsung` vira página "Smartphones Samsung").
 
-## Fase 4 — Busca com dropdown de multirresultados (P2)
+## Fase 4 — Busca com dropdown de multirresultados (P2) — feito em 29/11/2026
+
+**Como funciona hoje:**
+- **RPC `search_suggest(q)`, numa chamada só,** devolve:
+  - termos: completa a última palavra só com combinações que existem em produtos;
+  - categorias: pelo nome e pelas mais frequentes nos resultados;
+  - marcas: atributo marca;
+  - lojas, com quantidade de cupons;
+  - 6 produtos com foto, preço e desconto;
+  - correção de digitação.
+- **Palavra curta** ("cam") busca produtos pela completação mais frequente ("camiseta").
+- **`SearchBox.tsx`:**
+  - ao focar sem texto: buscas recentes (localStorage) e categorias populares;
+  - destaque do trecho digitado;
+  - teclado (↑ ↓ Enter Esc) e ARIA combobox;
+  - "Ver todos os resultados".
+- **Pendentes:**
+  - `search_log` para "buscas em alta" e para as buscas sem resultado;
+  - página `/loja/[slug]`.
+
+**Curadoria da home (29/11/2026):**
+- **Faixa "Cupons das suas lojas favoritas"** (`stores:featured`), com a cor da marca extraída do logo.
+- **Cupons por nota** (`coupons.score`), 1 por loja.
+- **Vitrines editáveis** em `public.home_sections` (Supabase → Table Editor):
+  - categorias, palavras de destaque (`boost`), faixa de preço, itens por categoria;
+  - produtos fixados (`pinned`).
+- **Peso da loja** em `stores.tier` (3 = grande, 0 = fora da home).
+- **Recálculo:** `refresh_home_curation()` pelo pg_cron, nos minutos 5 e 35.
 
 Referências: **Farfetch** e **Decathlon**. O dropdown mostra grupos: sugestões de termos, categorias, marcas e lojas, e produtos com foto e preço.
 

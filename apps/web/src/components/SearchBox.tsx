@@ -1,29 +1,95 @@
-import { useEffect, useId, useRef, useState } from "react";
+/**
+ * Busca com sugestões em grupos (estilo Farfetch/Decathlon):
+ *  - ao focar sem texto: buscas recentes (localStorage) e categorias populares
+ *  - digitando: completar a busca · categorias · marcas · lojas com cupom · produtos com foto e preço
+ * Navegação por teclado (↑ ↓ Enter Esc) em todos os itens; ARIA combobox.
+ */
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
-interface Suggestion {
-  slug: string;
-  title: string;
-  minPrice: number | null;
-  imageUrl?: string;
-  offerCount?: number;
+interface Suggest {
+  corrected?: string;
+  terms?: string[];
+  categories?: { name: string; path: string; products: number; parent?: string }[];
+  brands?: { name: string }[];
+  stores?: { name: string; slug: string; logo?: string; coupons: number }[];
+  products?: { slug: string; title: string; minPrice: number | null; imageUrl?: string; offerCount?: number; discountPct?: number }[];
 }
+interface Popular {
+  name: string;
+  path: string;
+}
+type Item = { id: string; href: string; label: string };
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const RECENT_KEY = "lo:recent";
+const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export default function SearchBox({ initialQuery = "" }: { initialQuery?: string }) {
+function loadRecent(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]").slice(0, 6);
+  } catch {
+    return [];
+  }
+}
+function saveRecent(term: string) {
+  const t = term.trim();
+  if (t.length < 2) return;
+  const list = [t, ...loadRecent().filter((x) => fold(x) !== fold(t))].slice(0, 6);
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+  } catch {
+    /* modo privado */
+  }
+}
+
+/** Destaca o trecho digitado (sem diferenciar acento/maiúscula). */
+function Hl({ text, q }: { text: string; q: string }) {
+  const words = fold(q).split(/\s+/).filter((w) => w.length >= 2);
+  if (!words.length) return <>{text}</>;
+  const f = fold(text);
+  const marks = new Array<boolean>(text.length).fill(false);
+  for (const w of words) {
+    let i = f.indexOf(w);
+    while (i >= 0) {
+      for (let k = i; k < i + w.length; k++) marks[k] = true;
+      i = f.indexOf(w, i + w.length);
+    }
+  }
+  const out: JSX.Element[] = [];
+  let buf = "";
+  let on = marks[0] ?? false;
+  for (let i = 0; i <= text.length; i++) {
+    if (i === text.length || marks[i] !== on) {
+      if (buf) out.push(on ? <strong key={i} className="font-bold text-brand-900">{buf}</strong> : <span key={i}>{buf}</span>);
+      buf = "";
+      on = marks[i] ?? false;
+    }
+    if (i < text.length) buf += text[i];
+  }
+  return <>{out}</>;
+}
+
+export default function SearchBox({ initialQuery = "", popular = [] }: { initialQuery?: string; popular?: Popular[] }) {
   const [q, setQ] = useState(initialQuery);
-  const [items, setItems] = useState<Suggestion[]>([]);
+  const [data, setData] = useState<Suggest>({});
+  const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const [recent, setRecent] = useState<string[]>([]);
   const listId = useId();
   const abortRef = useRef<AbortController | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const term = q.trim();
+  const typing = term.length >= 2;
+
+  useEffect(() => setRecent(loadRecent()), [open]);
 
   useEffect(() => {
-    const term = q.trim();
-    if (term.length < 2) {
-      setItems([]);
+    if (!typing) {
+      setData({});
       return;
     }
+    setLoading(true);
     const t = setTimeout(async () => {
       abortRef.current?.abort();
       const ctrl = new AbortController();
@@ -31,17 +97,56 @@ export default function SearchBox({ initialQuery = "" }: { initialQuery?: string
       try {
         const res = await fetch(`/api/suggest?q=${encodeURIComponent(term)}`, { signal: ctrl.signal });
         if (res.ok) {
-          setItems(await res.json());
+          setData(await res.json());
           setActive(-1);
         }
       } catch {
         /* abortado ou offline */
+      } finally {
+        if (!ctrl.signal.aborted) setLoading(false);
       }
     }, 150);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [term, typing]);
+
+  // Fecha ao clicar fora
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => {
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
+  // Lista plana para o teclado
+  const items: Item[] = useMemo(() => {
+    const out: Item[] = [];
+    if (!typing) {
+      recent.forEach((r, i) => out.push({ id: `r${i}`, href: `/busca?q=${encodeURIComponent(r)}`, label: r }));
+      popular.forEach((c, i) => out.push({ id: `p${i}`, href: `/${c.path}`, label: c.name }));
+      return out;
+    }
+    (data.terms ?? []).forEach((t, i) => out.push({ id: `t${i}`, href: `/busca?q=${encodeURIComponent(t)}`, label: t }));
+    (data.categories ?? []).forEach((c, i) => out.push({ id: `c${i}`, href: `/${c.path}`, label: c.name }));
+    (data.brands ?? []).forEach((b, i) => out.push({ id: `b${i}`, href: `/busca?marca=${encodeURIComponent(b.name)}`, label: b.name }));
+    (data.stores ?? []).forEach((s, i) => out.push({ id: `s${i}`, href: s.coupons > 0 ? `/cupons?loja=${s.slug}` : `/busca?loja=${encodeURIComponent(s.name)}`, label: s.name }));
+    (data.products ?? []).forEach((p, i) => out.push({ id: `x${i}`, href: `/produto/${p.slug}`, label: p.title }));
+    return out;
+  }, [typing, data, recent, popular]);
+  const idx = (id: string) => items.findIndex((it) => it.id === id);
+  const optId = (id: string) => `${listId}-${id}`;
+  const isActive = (id: string) => active >= 0 && items[active]?.id === id;
+
+  function go(href: string, label?: string) {
+    if (label) saveRecent(label);
+    window.location.href = href;
+  }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Escape") {
+      setOpen(false);
+      return;
+    }
     if (!open || !items.length) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -51,78 +156,209 @@ export default function SearchBox({ initialQuery = "" }: { initialQuery?: string
       setActive((a) => (a <= 0 ? items.length - 1 : a - 1));
     } else if (e.key === "Enter" && active >= 0) {
       e.preventDefault();
-      window.location.href = `/produto/${items[active]!.slug}`;
-    } else if (e.key === "Escape") {
-      setOpen(false);
+      const it = items[active]!;
+      go(it.href, it.id.startsWith("x") ? undefined : it.label);
     }
   }
 
-  const showList = open && items.length > 0;
+  const hasResults = typing && ((data.terms?.length ?? 0) + (data.categories?.length ?? 0) + (data.brands?.length ?? 0) + (data.stores?.length ?? 0) + (data.products?.length ?? 0)) > 0;
+  const showPanel = open && (typing ? hasResults || !loading : recent.length > 0 || popular.length > 0);
+
+  const row = (id: string, children: React.ReactNode, href: string, label?: string, cls = "") => (
+    <li role="option" id={optId(id)} aria-selected={isActive(id)}>
+      <a
+        href={href}
+        onMouseEnter={() => setActive(idx(id))}
+        onClick={(e) => {
+          e.preventDefault();
+          go(href, label);
+        }}
+        className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-brand-900 ${isActive(id) ? "bg-brand-50" : "hover:bg-brand-50"} ${cls}`}
+      >
+        {children}
+      </a>
+    </li>
+  );
+  const title = (t: string) => <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted">{t}</p>;
+  const icon = (d: string) => (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0 text-muted" aria-hidden="true"><path d={d} /></svg>
+  );
 
   return (
-    <form action="/busca" method="get" role="search" className="relative">
-      <input
-        type="search"
-        name="q"
-        value={q}
-        onChange={(e) => {
-          setQ(e.target.value);
-          setOpen(true);
-        }}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setTimeout(() => setOpen(false), 150)}
-        onKeyDown={onKeyDown}
-        placeholder="Busque produtos, marcas ou lojas"
-        autoComplete="off"
-        role="combobox"
-        aria-expanded={showList}
-        aria-controls={listId}
-        aria-autocomplete="list"
-        aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
-        className="w-full rounded-full border border-brand-100 bg-brand-50 px-5 py-2.5 pr-12 text-sm text-brand-900 placeholder:text-muted outline-none focus:border-brand-600 focus:bg-white focus:ring-2 focus:ring-brand-100"
-      />
-      <button
-        type="submit"
-        aria-label="Buscar"
-        className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full bg-accent-500 p-2 text-brand-900 hover:bg-accent-600"
+    <div ref={boxRef} className="relative">
+      <form
+        action="/busca"
+        method="get"
+        role="search"
+        onSubmit={() => saveRecent(term)}
+        className="relative"
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-3.5-3.5" />
-        </svg>
-      </button>
+        <label htmlFor={`${listId}-input`} className="sr-only">Buscar produtos</label>
+        <input
+          id={`${listId}-input`}
+          name="q"
+          type="search"
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onKeyDown={onKeyDown}
+          placeholder="Busque produtos, marcas ou lojas"
+          autoComplete="off"
+          role="combobox"
+          aria-expanded={showPanel}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={active >= 0 && items[active] ? optId(items[active]!.id) : undefined}
+          className="w-full rounded-full border border-brand-100 bg-brand-50 px-5 py-2.5 pr-12 text-sm text-brand-900 placeholder:text-muted outline-none focus:border-brand-600 focus:bg-white focus:ring-2 focus:ring-brand-100"
+        />
+        <button
+          type="submit"
+          aria-label="Buscar"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full bg-accent-500 p-2 text-brand-900 hover:bg-accent-600"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        </button>
+      </form>
 
-      {showList && (
-        <ul
+      {showPanel && (
+        <div
           id={listId}
           role="listbox"
-          className="absolute left-0 right-0 mt-2 overflow-hidden rounded-xl border border-brand-100 bg-white shadow-lg"
+          aria-label="Sugestões"
+          className="absolute left-0 right-0 z-50 mt-2 max-h-[75vh] overflow-y-auto rounded-2xl border border-brand-100 bg-white shadow-2xl md:-left-4 md:-right-4 lg:-left-24 lg:-right-24"
         >
-          {items.map((it, i) => (
-            <li key={it.slug} id={`${listId}-${i}`} role="option" aria-selected={i === active}>
+          {!typing ? (
+            <div className="grid gap-2 p-2 md:grid-cols-2">
+              {recent.length > 0 && (
+                <div>
+                  {title("Buscas recentes")}
+                  <ul>
+                    {recent.map((r, i) => row(`r${i}`, <>{icon("M12 8v4l3 2M3 12a9 9 0 1 0 3-6.7L3 8")}<span className="flex-1 line-clamp-1">{r}</span></>, `/busca?q=${encodeURIComponent(r)}`, r))}
+                  </ul>
+                  <button
+                    type="button"
+                    className="px-3 py-1 text-xs font-semibold text-brand-600 hover:underline"
+                    onClick={() => {
+                      localStorage.removeItem(RECENT_KEY);
+                      setRecent([]);
+                    }}
+                  >
+                    Limpar histórico
+                  </button>
+                </div>
+              )}
+              {popular.length > 0 && (
+                <div>
+                  {title("Categorias populares")}
+                  <ul>
+                    {popular.map((c, i) => row(`p${i}`, <>{icon("M4 6h16M4 12h16M4 18h10")}<span className="flex-1">{c.name}</span></>, `/${c.path}`))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          ) : !hasResults ? (
+            <p className="p-5 text-sm text-muted">{loading ? "Buscando…" : <>Nenhuma sugestão para “{term}”. Pressione Enter para buscar.</>}</p>
+          ) : (
+            <>
+              {data.corrected && <p className="border-b border-brand-50 px-4 py-2 text-xs text-muted">Mostrando sugestões para <strong className="text-brand-900">{data.corrected}</strong></p>}
+              <div className="grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+                <div className="border-brand-50 p-2 md:border-r">
+                  {(data.terms?.length ?? 0) > 0 && (
+                    <>
+                      {title("Sugestões")}
+                      <ul>{data.terms!.map((t, i) => row(`t${i}`, <>{icon("m20 20-3.5-3.5M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z")}<span className="flex-1 line-clamp-1"><Hl text={t} q={term} /></span></>, `/busca?q=${encodeURIComponent(t)}`, t))}</ul>
+                    </>
+                  )}
+                  {(data.categories?.length ?? 0) > 0 && (
+                    <>
+                      {title("Categorias")}
+                      <ul>
+                        {data.categories!.map((c, i) =>
+                          row(
+                            `c${i}`,
+                            <>
+                              {icon("M4 6h16M4 12h16M4 18h10")}
+                              <span className="flex-1 line-clamp-1">
+                                <Hl text={c.name} q={term} />
+                                {c.parent && <span className="text-xs text-muted"> em {c.parent}</span>}
+                              </span>
+                              <span className="text-xs text-muted">{c.products.toLocaleString("pt-BR")}</span>
+                            </>,
+                            `/${c.path}`,
+                          ),
+                        )}
+                      </ul>
+                    </>
+                  )}
+                  {(data.brands?.length ?? 0) > 0 && (
+                    <>
+                      {title("Marcas")}
+                      <ul>{data.brands!.map((b, i) => row(`b${i}`, <>{icon("M20 12 12 20 4 12V4h8z")}<span className="flex-1"><Hl text={b.name} q={term} /></span></>, `/busca?marca=${encodeURIComponent(b.name)}`))}</ul>
+                    </>
+                  )}
+                  {(data.stores?.length ?? 0) > 0 && (
+                    <>
+                      {title("Lojas")}
+                      <ul>
+                        {data.stores!.map((s, i) =>
+                          row(
+                            `s${i}`,
+                            <>
+                              {s.logo ? <img src={s.logo} alt="" width={28} height={28} className="h-7 w-7 shrink-0 rounded object-contain" loading="lazy" /> : icon("M3 9l1-5h16l1 5M4 9v11h16V9")}
+                              <span className="flex-1"><Hl text={s.name} q={term} /></span>
+                              {s.coupons > 0 && <span className="rounded-full bg-accent-500 px-2 py-0.5 text-[11px] font-bold text-brand-900">{s.coupons} {s.coupons === 1 ? "cupom" : "cupons"}</span>}
+                            </>,
+                            s.coupons > 0 ? `/cupons?loja=${s.slug}` : `/busca?loja=${encodeURIComponent(s.name)}`,
+                          ),
+                        )}
+                      </ul>
+                    </>
+                  )}
+                </div>
+                <div className="p-2">
+                  {(data.products?.length ?? 0) > 0 && (
+                    <>
+                      {title("Produtos")}
+                      <ul className="grid gap-0.5 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
+                        {data.products!.map((p, i) =>
+                          row(
+                            `x${i}`,
+                            <>
+                              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-white ring-1 ring-brand-50">
+                                {p.imageUrl ? <img src={p.imageUrl} alt="" width={56} height={56} className="max-h-12 max-w-12 object-contain" loading="lazy" onError={(e) => ((e.target as HTMLImageElement).src = "/images/placeholder.svg")} /> : null}
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="line-clamp-2 text-[13px] leading-snug"><Hl text={p.title} q={term} /></span>
+                                <span className="mt-0.5 flex items-center gap-1.5">
+                                  {p.minPrice != null && <span className="font-bold text-brand-700">{brl.format(Number(p.minPrice))}</span>}
+                                  {p.discountPct && p.discountPct >= 5 ? <span className="rounded bg-accent-500 px-1 text-[10px] font-bold text-brand-900">-{Math.round(p.discountPct)}%</span> : null}
+                                </span>
+                              </span>
+                            </>,
+                            `/produto/${p.slug}`,
+                            undefined,
+                            "items-start",
+                          ),
+                        )}
+                      </ul>
+                    </>
+                  )}
+                </div>
+              </div>
               <a
-                href={`/produto/${it.slug}`}
-                className={`flex items-center gap-3 px-4 py-2 text-sm ${i === active ? "bg-brand-50" : "hover:bg-brand-50"}`}
+                href={`/busca?q=${encodeURIComponent(term)}`}
+                onClick={() => saveRecent(term)}
+                className="block border-t border-brand-50 px-4 py-3 text-center text-sm font-semibold text-brand-600 hover:bg-brand-50"
               >
-                {it.imageUrl ? (
-                  <img src={it.imageUrl} alt="" width={36} height={36} className="h-9 w-9 object-contain" loading="lazy" />
-                ) : (
-                  <span className="h-9 w-9 rounded bg-brand-50" />
-                )}
-                <span className="flex-1 line-clamp-1">{it.title}</span>
-                {it.minPrice != null && (
-                  <span className="shrink-0 font-semibold text-brand-700">{brl.format(it.minPrice)}</span>
-                )}
+                Ver todos os resultados para “{term}”
               </a>
-            </li>
-          ))}
-          <li>
-            <button type="submit" className="w-full px-4 py-2 text-left text-sm text-brand-700 hover:bg-brand-50">
-              Ver todos os resultados para "{q.trim()}"
-            </button>
-          </li>
-        </ul>
+            </>
+          )}
+        </div>
       )}
-    </form>
+    </div>
   );
 }
