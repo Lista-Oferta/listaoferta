@@ -36,3 +36,17 @@ export function parseDiscount(text: string): Pick<NormalizedCoupon, "discountTyp
   if (/frete\s+gr[aá]tis/i.test(text)) return { discountType: "free_shipping" };
   return { discountType: "other" };
 }
+
+/** Decodifica entidades HTML que algumas lojas mandam no título ("Capad&#xF3;cia" → "Capadócia"). */
+export function decodeEntities(text: string): string {
+  if (!text || !text.includes("&")) return text;
+  return text
+    .replace(/&#x([0-9a-f]{1,6});/gi, (_, h: string) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#([0-9]{1,7});/g, (_, d: string) => String.fromCodePoint(Number(d)))
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&");
+}

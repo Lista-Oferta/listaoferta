@@ -1,0 +1,115 @@
+---
+/**
+ * Página de categoria: /c/{principal} ou /c/{principal}/{subcategoria}.
+ * Uma subcategoria acessada sem a principal (/c/{sub}) redireciona para o endereço completo.
+ */
+import Base from "../../layouts/Base.astro";
+import Carousel from "../../components/Carousel.astro";
+import SearchListing from "../../components/SearchListing.astro";
+import { parseSearchParams, searchProducts } from "../../lib/search";
+import { categoryUrl, getCategory, getCategoryByPath } from "../../lib/catalog";
+
+const path = (Astro.params.path ?? "").replace(/\/+$/, "");
+let found = await getCategoryByPath(path);
+if (!found) {
+  // endereço antigo /c/{subcategoria}
+  const legacy = !path.includes("/") ? await getCategory(path) : null;
+  if (legacy && legacy.path !== path) return Astro.redirect(categoryUrl(legacy) + Astro.url.search, 301);
+  return new Response(null, { status: 404 });
+}
+const { cat, parent, root, children } = found;
+
+const params = parseSearchParams(Astro.url);
+params.facets.category = [cat.name]; // categoria fixa (a principal inclui as subcategorias)
+let result: Awaited<ReturnType<typeof searchProducts>> = null;
+let error = false;
+try {
+  result = await searchProducts(params);
+} catch (e) {
+  console.error("[categoria]", e);
+  error = true;
+}
+
+// Página base indexável; variações com filtro/ordem/página ficam fora do índice
+const filtered =
+  !!params.q || params.facets.brand.length > 0 || params.facets.stores.length > 0 ||
+  params.minPrice !== undefined || params.maxPrice !== undefined ||
+  params.sort !== "relevancia" || params.page > 1;
+
+const url = categoryUrl(cat);
+const canonical = new URL(url, Astro.site).href;
+const fullName = parent ? `${cat.name} em ${parent.name}` : cat.name;
+const title = `${cat.name}: ofertas e menores preços | ListaOferta`;
+const description = `${cat.description ?? root.description ?? ""} Compare ${cat.products.toLocaleString("pt-BR")} produtos em ${fullName.toLowerCase()} e encontre o menor preço.`.trim();
+
+const crumbs = [
+  { name: "Início", href: "/" },
+  ...(parent ? [{ name: parent.name, href: categoryUrl(parent) }] : []),
+  { name: cat.name, href: url },
+];
+const breadcrumb = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, item: new URL(c.href, Astro.site).href })),
+};
+
+Astro.response.headers.set("Cache-Control", "public, max-age=120, s-maxage=600, stale-while-revalidate=3600");
+// Erro não vai para o cache da borda
+if (error) Astro.response.headers.set("Cache-Control", "no-store");
+---
+
+<Base title={title} description={description} noindex={filtered} canonical={canonical}>
+  <script type="application/ld+json" slot="head" set:html={JSON.stringify(breadcrumb)} />
+
+  <section class="relative overflow-hidden bg-brand-900">
+    {cat.image_url && (
+      <img src={cat.image_url} alt="" width="600" height="400" class="absolute inset-0 h-full w-full object-cover opacity-25" />
+    )}
+    <div class="relative mx-auto max-w-7xl px-4 py-7 text-white md:py-8">
+      <nav class="mb-2 text-xs text-brand-100" aria-label="Breadcrumb">
+        {crumbs.map((c, i) => (
+          <>
+            {i > 0 && <span aria-hidden="true"> › </span>}
+            {i < crumbs.length - 1 ? <a href={c.href} class="hover:underline">{c.name}</a> : <span aria-current="page">{c.name}</span>}
+          </>
+        ))}
+      </nav>
+      <h1 class="text-2xl font-extrabold md:text-3xl">{cat.name}</h1>
+      {(cat.description ?? (!parent ? root.description : null)) && (
+        <p class="mt-1 max-w-2xl text-sm text-brand-50">{cat.description ?? root.description}</p>
+      )}
+    </div>
+  </section>
+
+  {children.length > 0 && (
+    <nav class="border-b border-brand-100 bg-white" aria-label={`Subcategorias de ${root.name}`}>
+      <div class="mx-auto max-w-7xl px-4 py-3">
+        <Carousel label={`Subcategorias de ${root.name}`} class="gap-2" size="sm">
+          <li class="shrink-0 snap-start">
+            <a
+              href={categoryUrl(root)}
+              aria-current={!parent ? "page" : undefined}
+              class={`block whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${!parent ? "border-brand-900 bg-brand-900 text-white" : "border-brand-100 bg-white text-brand-900 hover:border-brand-600"}`}
+            >Tudo em {root.name}</a>
+          </li>
+          {children.map((c) => (
+            <li class="shrink-0 snap-start">
+              <a
+                href={categoryUrl(c)}
+                aria-current={c.id === cat.id ? "page" : undefined}
+                class={`flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${c.id === cat.id ? "border-brand-900 bg-brand-900 text-white" : "border-brand-100 bg-white text-brand-900 hover:border-brand-600"}`}
+              >
+                {c.name}
+                <span class={`text-xs ${c.id === cat.id ? "text-accent-200" : "text-muted"}`}>{c.products.toLocaleString("pt-BR")}</span>
+              </a>
+            </li>
+          ))}
+        </Carousel>
+      </div>
+    </nav>
+  )}
+
+  <div class="mx-auto max-w-7xl px-4 py-6">
+    <SearchListing params={params} result={result} error={error} action={url} hiddenFacet="category" />
+  </div>
+</Base>

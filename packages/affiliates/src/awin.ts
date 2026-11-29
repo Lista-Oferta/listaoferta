@@ -7,7 +7,7 @@
  */
 import type { AffiliateAdapter, NormalizedCoupon, NormalizedOffer, NormalizedStore } from "./index";
 import { csvObjects } from "./csv";
-import { normalizeGtin, parseDiscount, slugify } from "./util";
+import { decodeEntities, normalizeGtin, parseDiscount, slugify } from "./util";
 
 export interface AwinConfig {
   /** Token pessoal da API (Conta → Credenciais da API). */
@@ -114,7 +114,7 @@ export function createAwinAdapter(config: AwinConfig): AffiliateAdapter {
             networkStoreId: String(p.advertiser.id),
             externalId: String(p.promotionId),
             code: p.voucher?.code || undefined,
-            title: p.title,
+            title: decodeEntities(p.title),
             description: p.description || undefined,
             ...parseDiscount(`${p.title} ${p.description ?? ""}`),
             affiliateUrl: link,
@@ -215,7 +215,7 @@ const firstOf = (...v: (string | undefined)[]) => v.find((x) => x && x.trim())?.
 function finish(o: Omit<NormalizedOffer, "network" | "raw">): NormalizedOffer | null {
   if (!o.title || !o.affiliateUrl || !o.url || !o.externalId || !o.price) return null;
   if (o.listPrice && o.listPrice <= o.price) o.listPrice = undefined;
-  return { ...o, network: NETWORK, raw: null, title: o.title.slice(0, 300), description: o.description?.slice(0, 1000) };
+  return { ...o, network: NETWORK, raw: null, title: decodeEntities(o.title).slice(0, 300), description: o.description?.slice(0, 1000) };
 }
 
 /** Feed no formato Awin (colunas aw_deep_link, product_name, search_price...). */

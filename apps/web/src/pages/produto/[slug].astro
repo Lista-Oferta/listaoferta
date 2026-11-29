@@ -1,5 +1,6 @@
 ---
 import Base from "../../layouts/Base.astro";
+import { categoryUrl, getCategory } from "../../lib/catalog";
 import { publicDb } from "../../lib/db";
 import { formatPrice } from "../../lib/format";
 
@@ -77,6 +78,8 @@ const title = `${product.title}${best ? ` a partir de ${formatPrice(best.price)}
 const description = `Compare preços de ${product.title} em ${inStock.length} loja(s). Menor preço: ${formatPrice(best?.price)}.`;
 
 Astro.response.headers.set("Cache-Control", "public, max-age=120, s-maxage=600, stale-while-revalidate=3600");
+const parentPath = product.categories?.path.includes("/") ? product.categories.path.split("/")[0] : null;
+const parentCat = parentPath ? await getCategory(parentPath) : null;
 ---
 
 <Base title={title} description={description}>
@@ -86,7 +89,9 @@ Astro.response.headers.set("Cache-Control", "public, max-age=120, s-maxage=600, 
     {
       product.categories && (
         <nav class="mb-4 text-xs text-muted" aria-label="Breadcrumb">
-          <a href="/" class="hover:underline">Início</a> › <a href={`/c/${product.categories.path}`} class="hover:underline">{product.categories.name}</a>
+          <a href="/" class="hover:underline">Início</a>
+          {parentCat && <> › <a href={categoryUrl(parentCat)} class="hover:underline">{parentCat.name}</a></>}
+          {" › "}<a href={`/c/${product.categories.path}`} class="hover:underline">{product.categories.name}</a>
         </nav>
       )
     }

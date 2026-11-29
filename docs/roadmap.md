@@ -69,7 +69,37 @@ Também corrigido nesta fase: erro "Não foi possível buscar agora". A busca es
 - [x] **Esconder categorias com menos de N produtos** (ex.: 30) no menu e no carrossel. A página continua acessível pelo link direto.
 - [~] Testar em 360 px, 390 px, 768 px e 1280 px, e rodar o Lighthouse mobile (meta: performance ≥ 90 e CLS < 0,05).
 
-## Fase 2 — Categorização própria com subcategorias (P1)
+## Fase 2 — Categorização própria com subcategorias (P1) — feito em 29/11/2026
+
+**Como funciona hoje:**
+- **Fonte da verdade:** `packages/db/taxonomy/taxonomy.json`. Define 18 principais e 93 subcategorias, com estes campos:
+  - palavras a favor (`kw`), de exclusão (`neg`) e exigidas (`req`);
+  - ramo da loja (`store`);
+  - lojas indicadas (`storeHints`), com `exclusive` e `weight`.
+- **Classificador:** `classify_product(título, categoria da loja, loja)` no banco, espelho de `packages/db/taxonomy/classify.mjs`. Tabela de pontos:
+  - título: 7 pontos, ou 12 nas 3 primeiras palavras;
+  - categoria informada pela loja/feed: 6;
+  - loja indicada: 8 (ou o `weight` definido);
+  - ramo da loja: 4.
+  - Mínimo de 4 pontos para classificar.
+- **Para mudar regras:**
+  1. Edite o `taxonomy.json`.
+  2. Teste com o script de avaliação contra o catálogo.
+  3. Rode `node packages/db/taxonomy/build.mjs` para gerar a migração e faça `db push`.
+  4. Rode `node packages/db/taxonomy/reclassify.mjs`. Ele compara banco × JS, reclassifica em paralelo e atualiza os caches.
+- **No banco:**
+  - `products.root_category_id` é a principal, mantida por gatilho.
+  - A contagem da principal soma as subcategorias.
+  - Vitrine e filtros são pré-calculados também por subcategoria.
+- **URLs:** `/c/{principal}` e `/c/{principal}/{sub}`. O endereço antigo `/c/{sub}` redireciona com 301.
+- **Navegação:**
+  - O mega menu mostra as subcategorias.
+  - No mobile, o menu tem as principais expansíveis.
+  - Na página da categoria, as subcategorias aparecem em chips.
+- **Títulos com entidades HTML** (`&#xF3;`) são decodificados no banco e na importação.
+- **Pendentes:**
+  - conjunto rotulado de ~300 títulos para medir acurácia;
+  - juiz de IA para os casos de baixa pontuação.
 
 ### 2.1 Taxonomia própria, em 2 níveis (3 quando fizer sentido)
 
