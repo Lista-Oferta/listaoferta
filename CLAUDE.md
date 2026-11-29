@@ -26,6 +26,8 @@ Categorias ficam na raiz: /{principal}/{sub}. Nomes reservados (páginas do sist
 - Deploy: [docs/deploy-cloudflare.md](docs/deploy-cloudflare.md)
 
 ## Cuidados
+- **Depois de todo deploy do site:** `node apps/web/scripts/smoke.mjs` (home, categorias, busca, cupons e produtos reais). Ao mudar o banco (FK, colunas), teste também a página de produto.
+- **Embeds do Supabase:** products tem duas FKs para categories (category_id e root_category_id); use `categories!category_id(...)`.
 - **Segredos:** use `wrangler secret put` via Bash com `printf '%s'`. No PowerShell o pipe adiciona BOM e corrompe a chave.
 - O papel anon do Supabase tem timeout de 3 s. Consultas pesadas vão para o `home_cache`, atualizado pelo pg_cron.
 - SQL com regex (`\m`, `\M`) deve ser escrito com a ferramenta Write, nunca gerado via shell.
