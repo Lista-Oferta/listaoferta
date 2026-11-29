@@ -4,6 +4,7 @@
  * /loja/{slug}
  */
 import Base from "../../layouts/Base.astro";
+import { toJsonLd } from "../../lib/jsonld";
 import CouponCard from "../../components/CouponCard.astro";
 import CouponModal from "../../components/CouponModal.astro";
 import SearchListing from "../../components/SearchListing.astro";
@@ -59,7 +60,7 @@ Astro.response.headers.set("Cache-Control", error ? "no-store" : "public, max-ag
 ---
 
 <Base title={title} description={description} noindex={filtered} canonical={new URL(url, Astro.site).href}>
-  <script type="application/ld+json" slot="head" set:html={JSON.stringify(breadcrumb)} />
+  <script type="application/ld+json" slot="head" set:html={toJsonLd(breadcrumb)} />
 
   <section class="hero-grid relative overflow-hidden text-white">
     <div class="pointer-events-none absolute inset-y-0 right-0 w-1/2 opacity-40" style={`background: radial-gradient(500px circle at 80% 50%, ${color}, transparent 70%)`} aria-hidden="true"></div>

@@ -6,7 +6,46 @@ const CANONICAL_HOST = "www.listaoferta.com.br";
 const REDIRECT_HOSTS = new Set(["listaoferta.com.br"]);
 
 /** Rotas que nunca vão para o cache (redirecionamento de afiliado grava cliques). */
-const NO_CACHE = [/^\/go\//];
+const NO_CACHE = [/^\/go\//, /^\/api\//, /^\/alerta\//];
+
+/**
+ * Cabeçalhos de segurança em todas as respostas.
+ * CSP: scripts e estilos só do próprio site (inline permitido: o Astro embute scripts pequenos e as
+ * imagens usam onerror); imagens de qualquer HTTPS (CDNs das lojas); nada de iframes de terceiros.
+ */
+const SECURITY_HEADERS: Record<string, string> = {
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+  "Cross-Origin-Opener-Policy": "same-origin",
+  "Content-Security-Policy": [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: https:",
+    "font-src 'self' data:",
+    "connect-src 'self'",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "object-src 'none'",
+    "upgrade-insecure-requests",
+  ].join("; "),
+};
+
+function secure(res: Response): Response {
+  let out = res;
+  try {
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
+  } catch {
+    // cabeçalhos imutáveis (ex.: Response.redirect): copia a resposta
+    out = new Response(res.body, res);
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
+  }
+  return out;
+}
 
 /**
  * Cache de borda (Cloudflare Cache API) para páginas GET.
@@ -20,13 +59,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
     url.hostname = CANONICAL_HOST;
     url.protocol = "https:";
     url.port = "";
-    return Response.redirect(url.toString(), 301);
+    return secure(Response.redirect(url.toString(), 301));
   }
 
   const cache = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
   const cacheable =
     cache && context.request.method === "GET" && url.hostname === CANONICAL_HOST && !NO_CACHE.some((r) => r.test(url.pathname));
-  if (!cacheable) return next();
+  if (!cacheable) return secure(await next());
 
   const keyUrl = new URL(url);
   for (const k of [...keyUrl.searchParams.keys()]) {
@@ -40,7 +79,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (hit) {
     const res = new Response(hit.body, hit);
     res.headers.set("X-Cache", "HIT");
-    return res;
+    return secure(res);
   }
 
   const res = await next();
@@ -50,5 +89,5 @@ export const onRequest = defineMiddleware(async (context, next) => {
     waitUntil(cache.put(key, copy).catch(() => undefined));
   }
   res.headers.set("X-Cache", "MISS");
-  return res;
+  return secure(res);
 });
