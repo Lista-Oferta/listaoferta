@@ -1,23 +1,29 @@
 /**
  * Camada de busca do site.
  *
- * Implementação atual: Postgres (Supabase) via RPC `search_products` / `suggest_products`
- * (migration 20261128020000_postgres_search.sql). Para voltar ao Meilisearch no futuro,
- * basta reimplementar `searchProducts` e `suggest` mantendo os mesmos tipos de retorno —
- * as páginas não dependem do motor de busca.
+ * Implementação: Postgres (Supabase) via RPC `search_products` / `suggest_products`.
+ * Filtros:
+ *  - gerais: preço (com faixas sugeridas), desconto mínimo, "só lojas com cupom", loja, categoria;
+ *  - por categoria: atributos extraídos do título (packages/db/taxonomy/attributes.mjs → filters.json).
  */
 import type { ProductDoc } from "@listaoferta/search";
+import filtersData from "@listaoferta/db/taxonomy/filters.json";
 import { publicDb, serviceDb } from "./db";
 
 export const PAGE_SIZE = 24;
 
-/** Facetas multi-seleção (OR dentro do grupo, AND entre grupos). */
+/** Facetas gerais multi-seleção (OR dentro do grupo, AND entre grupos). */
 export const FACETS = {
-  brand: "Marca",
   stores: "Loja",
   category: "Categoria",
 } as const;
 export type FacetKey = keyof typeof FACETS;
+
+/** Nome do parâmetro de URL para cada faceta geral. */
+export const FACET_PARAM: Record<FacetKey, string> = {
+  stores: "loja",
+  category: "categoria",
+};
 
 export const SORTS = {
   relevancia: { label: "Mais relevantes" },
@@ -28,13 +34,51 @@ export const SORTS = {
 } as const;
 export type SortKey = keyof typeof SORTS;
 
+export const DISCOUNT_STEPS = [10, 20, 30, 50] as const;
+
+// ---------- Filtros por categoria ----------
+export interface AttrFilter {
+  key: string;
+  label: string;
+  /** "options": ordem definida (tamanhos, GB...); "count": mais frequentes primeiro (marca, cor...) */
+  sort: "count" | "options";
+  values: string[];
+}
+const FILTERS = filtersData as unknown as { keys: string[]; filters: Record<string, AttrFilter[]> };
+/** Todas as chaves de atributo (também são os nomes dos parâmetros de URL). */
+export const ATTR_KEYS: string[] = FILTERS.keys;
+/** Filtros de uma categoria, na ordem de exibição (os 3 primeiros são os principais). */
+export function categoryFilters(slug?: string | null): AttrFilter[] {
+  return (slug && FILTERS.filters[slug]) || [];
+}
+/** Rótulo de um atributo (para chips de filtros ativos). */
+export function attrLabel(key: string, slug?: string | null): string {
+  return (
+    categoryFilters(slug).find((f) => f.key === key)?.label ??
+    Object.values(FILTERS.filters).flat().find((f) => f.key === key)?.label ??
+    key
+  );
+}
+
+// ---------- Tipos ----------
 export interface SearchParams {
   q: string;
   page: number;
   sort: SortKey;
   facets: Record<FacetKey, string[]>;
+  attrs: Record<string, string[]>;
   minPrice?: number;
   maxPrice?: number;
+  minDiscount?: number;
+  withCoupon: boolean;
+}
+
+export interface PriceStats {
+  min: number;
+  max: number;
+  p25: number;
+  p50: number;
+  p75: number;
 }
 
 export interface SearchResult {
@@ -42,6 +86,10 @@ export interface SearchResult {
   totalHits: number;
   totalPages: number;
   facetDistribution: Record<FacetKey, Record<string, number>>;
+  attrDistribution: Record<string, Record<string, number>>;
+  discount: Record<string, number>;
+  couponCount: number;
+  price: PriceStats | null;
   processingTimeMs: number;
   /** Termo corrigido quando a busca original não encontrou nada (erro de digitação). */
   corrected?: string;
@@ -50,32 +98,52 @@ export interface SearchResult {
 export function parseSearchParams(url: URL): SearchParams {
   const sp = url.searchParams;
   const sort = (sp.get("ordem") ?? "relevancia") as SortKey;
-  const num = (v: string | null) => (v && !Number.isNaN(Number(v)) ? Number(v) : undefined);
+  const num = (v: string | null) => (v && !Number.isNaN(Number(v)) && Number(v) >= 0 ? Number(v) : undefined);
+  const attrs: Record<string, string[]> = {};
+  for (const k of ATTR_KEYS) {
+    const v = sp.getAll(k).filter(Boolean).slice(0, 20);
+    if (v.length) attrs[k] = v;
+  }
+  const disc = num(sp.get("desconto_min"));
   return {
     q: (sp.get("q") ?? "").trim().slice(0, 200),
     page: Math.max(1, Math.min(200, Number(sp.get("pagina")) || 1)),
     sort: sort in SORTS ? sort : "relevancia",
     facets: {
-      brand: sp.getAll("marca"),
       stores: sp.getAll("loja"),
       category: sp.getAll("categoria"),
     },
+    attrs,
     minPrice: num(sp.get("preco_min")),
     maxPrice: num(sp.get("preco_max")),
+    minDiscount: disc && disc > 0 && disc <= 90 ? disc : undefined,
+    withCoupon: sp.get("com_cupom") === "1",
   };
 }
 
-/** Nome do parâmetro de URL para cada faceta (URLs em português). */
-export const FACET_PARAM: Record<FacetKey, string> = {
-  brand: "marca",
-  stores: "loja",
-  category: "categoria",
-};
+/** Há algum filtro além da categoria/ordem? (páginas filtradas ficam fora do índice do Google) */
+export function hasActiveFilters(p: SearchParams, ignore?: FacetKey) {
+  return (
+    Object.entries(p.facets).some(([k, v]) => k !== ignore && v.length > 0) ||
+    Object.keys(p.attrs).length > 0 ||
+    p.minPrice !== undefined ||
+    p.maxPrice !== undefined ||
+    p.minDiscount !== undefined ||
+    p.withCoupon
+  );
+}
 
 interface RpcSearchResult {
   total: number;
   hits: ProductDoc[];
-  facets: Partial<Record<FacetKey, Record<string, number>>>;
+  facets: {
+    stores?: Record<string, number>;
+    category?: Record<string, number>;
+    attrs?: Record<string, Record<string, number>>;
+    discount?: Record<string, number>;
+    coupon?: number;
+    price?: Partial<PriceStats>;
+  };
   corrected?: string;
 }
 
@@ -84,40 +152,67 @@ interface RpcSearchResult {
  * Retorna null se o banco não estiver configurado.
  */
 export async function searchProducts(p: SearchParams): Promise<SearchResult | null> {
-  // Roda só no servidor: a chave de serviço tem tempo limite maior que o papel anônimo (3 s),
-  // o que evita erro quando o banco está ocupado (ex.: durante a sincronização com as lojas).
+  // Roda só no servidor: a chave de serviço tem tempo limite maior que o papel anônimo (3 s).
   const db = serviceDb() ?? publicDb();
   if (!db) return null;
 
   const started = Date.now();
-  const call = () => db.rpc("search_products", {
-    p_q: p.q,
-    p_brands: p.facets.brand,
-    p_stores: p.facets.stores,
-    p_categories: p.facets.category,
-    p_min_price: p.minPrice ?? null,
-    p_max_price: p.maxPrice ?? null,
-    p_sort: p.sort,
-    p_page: p.page,
-    p_page_size: PAGE_SIZE,
-  } as never);
+  const call = () =>
+    db.rpc("search_products", {
+      p_q: p.q,
+      p_brands: [],
+      p_stores: p.facets.stores,
+      p_categories: p.facets.category,
+      p_min_price: p.minPrice ?? null,
+      p_max_price: p.maxPrice ?? null,
+      p_sort: p.sort,
+      p_page: p.page,
+      p_page_size: PAGE_SIZE,
+      p_attrs: p.attrs,
+      p_min_discount: p.minDiscount ?? null,
+      p_with_coupon: p.withCoupon,
+    } as never);
   let { data, error } = await call();
   if (error) ({ data, error } = await call()); // uma nova tentativa
   if (error) throw new Error(`search_products: ${error.message || error.code}`);
 
   const r = data as unknown as RpcSearchResult;
+  const pr = r.facets?.price;
   return {
     hits: r.hits ?? [],
     totalHits: r.total ?? 0,
     totalPages: Math.ceil((r.total ?? 0) / PAGE_SIZE),
     facetDistribution: {
-      brand: r.facets?.brand ?? {},
       stores: r.facets?.stores ?? {},
       category: r.facets?.category ?? {},
     },
+    attrDistribution: r.facets?.attrs ?? {},
+    discount: r.facets?.discount ?? {},
+    couponCount: Number(r.facets?.coupon ?? 0),
+    price:
+      pr && pr.min != null && pr.max != null
+        ? { min: Number(pr.min), max: Number(pr.max), p25: Number(pr.p25), p50: Number(pr.p50), p75: Number(pr.p75) }
+        : null,
     processingTimeMs: Date.now() - started,
     corrected: r.corrected && normalize(r.corrected) !== normalize(p.q) ? r.corrected : undefined,
   };
+}
+
+/** Faixas de preço "amigáveis" a partir dos quartis (ex.: até R$ 100, R$ 100–250, ...). */
+export function priceRanges(s: PriceStats | null): { min?: number; max?: number }[] {
+  if (!s || !(s.max > 0)) return [];
+  const nice = (v: number) => {
+    if (v <= 0) return 0;
+    const mag = 10 ** Math.floor(Math.log10(v));
+    const steps = [1, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5, 8, 10];
+    return Math.round(steps.reduce((best, st) => (Math.abs(st * mag - v) < Math.abs(best * mag - v) ? st : best), 1) * mag);
+  };
+  const cuts = [...new Set([nice(s.p25), nice(s.p50), nice(s.p75)])].filter((c) => c > (s.min ?? 0) && c < s.max).sort((a, b) => a - b);
+  if (!cuts.length) return [];
+  const out: { min?: number; max?: number }[] = [{ max: cuts[0] }];
+  for (let i = 1; i < cuts.length; i++) out.push({ min: cuts[i - 1], max: cuts[i] });
+  out.push({ min: cuts[cuts.length - 1] });
+  return out;
 }
 
 const normalize = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();

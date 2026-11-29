@@ -76,5 +76,20 @@ for (const [store, v] of Object.entries(tax.storeHints ?? {})) {
 }
 lines.push("");
 
+// Atributos (filtros) por categoria, já resolvidos (subcategoria + herdados da principal)
+const { compileAttrs } = await import("./attrs.mjs");
+const spec = JSON.parse(fs.readFileSync(path.join(here, "attributes.json"), "utf8"));
+const resolvedAttrs = compileAttrs(spec, tax);
+lines.push("-- Atributos por categoria", "delete from public.category_attributes;");
+for (const [slug, list] of resolvedAttrs) {
+  list.forEach((a, i) => {
+    const options = JSON.stringify(a.options.map(([v, , re]) => [v, re]));
+    lines.push(
+      `insert into public.category_attributes (category_id, position, key, label, options) select id, ${i}, ${q(a.key)}, ${q(a.label)}, ${q(options)}::jsonb from public.categories where slug = ${q(slug)};`,
+    );
+  });
+}
+lines.push("");
+
 fs.writeFileSync(out, lines.join("\n"));
 console.log(`gerado: ${path.relative(process.cwd(), out)} (${slugs.length} categorias, ${Object.keys(tax.storeHints ?? {}).length} lojas)`);

@@ -1,10 +1,28 @@
 ---
 /**
- * Listagem de produtos com filtros (facetas), faixa de preço, ordenação e paginação.
+ * Listagem de produtos com filtros, ordenação e paginação.
  * Usada em /busca e nas páginas de categoria (categoria fixa: a faceta de categoria fica oculta).
+ *
+ * Ordem dos filtros na lateral:
+ *  1. filtros da categoria (atributos; os 3 primeiros abertos) — ex.: celular: armazenamento, RAM, 5G
+ *  2. preço (faixas sugeridas + mín/máx) · desconto mínimo · só lojas com cupom
+ *  3. loja · categoria (na busca)
  */
 import ProductCard from "./ProductCard.astro";
-import { FACETS, FACET_PARAM, SORTS, type FacetKey, type SearchParams, type SearchResult } from "../lib/search";
+import {
+  DISCOUNT_STEPS,
+  FACETS,
+  FACET_PARAM,
+  SORTS,
+  attrLabel,
+  categoryFilters,
+  hasActiveFilters,
+  priceRanges,
+  type AttrFilter,
+  type FacetKey,
+  type SearchParams,
+  type SearchResult,
+} from "../lib/search";
 
 interface Props {
   params: SearchParams;
@@ -14,15 +32,11 @@ interface Props {
   action: string;
   /** Faceta fixada pela página (não aparece na lateral). */
   hiddenFacet?: FacetKey;
+  /** Categoria atual (define os filtros específicos). */
+  categorySlug?: string | null;
 }
 
-const { params, result, error, action, hiddenFacet } = Astro.props;
-
-const hasFilters =
-  Object.entries(params.facets).some(([k, v]) => k !== hiddenFacet && v.length) ||
-  params.minPrice !== undefined ||
-  params.maxPrice !== undefined ||
-  params.sort !== "relevancia";
+const { params, result, error, action, hiddenFacet, categorySlug } = Astro.props;
 
 function urlWith(changes: Record<string, string | string[] | null>) {
   const u = new URL(Astro.url);
@@ -35,16 +49,53 @@ function urlWith(changes: Record<string, string | string[] | null>) {
   return u.pathname + u.search;
 }
 
-const facetKeys = (Object.keys(FACETS) as FacetKey[]).filter((k) => k !== hiddenFacet);
 const fmtBRL = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+const fmtN = (n: number) => n.toLocaleString("pt-BR");
+
+// ---------- Filtros da categoria ----------
+let attrFilters: AttrFilter[] = categoryFilters(categorySlug);
+if (!attrFilters.length && result?.attrDistribution.marca) {
+  // Na busca geral, só "Marca" (os demais atributos dependem da categoria)
+  attrFilters = [{ key: "marca", label: "Marca", sort: "count", values: [] }];
+}
+const attrGroups = attrFilters
+  .map((f, i) => {
+    const dist = result?.attrDistribution[f.key] ?? {};
+    const selected = new Set(params.attrs[f.key] ?? []);
+    let entries = Object.entries(dist);
+    if (f.sort === "options" && f.values.length) {
+      const order = new Map(f.values.map((v, j) => [v, j]));
+      entries.sort((a, b) => (order.get(a[0]) ?? 999) - (order.get(b[0]) ?? 999));
+    } else {
+      entries.sort((a, b) => b[1] - a[1]);
+    }
+    for (const s of selected) if (!(s in dist)) entries.push([s, 0]);
+    return { ...f, entries, selected, main: i < 3 };
+  })
+  .filter((g) => g.entries.length > 0);
+
+// ---------- Gerais ----------
+const facetKeys = (Object.keys(FACETS) as FacetKey[]).filter((k) => k !== hiddenFacet);
+const ranges = priceRanges(result?.price ?? null);
+const priceLabel = (r: { min?: number; max?: number }) =>
+  r.min === undefined ? `Até ${fmtBRL(r.max!)}` : r.max === undefined ? `Acima de ${fmtBRL(r.min)}` : `${fmtBRL(r.min)} a ${fmtBRL(r.max)}`;
+const rangeActive = (r: { min?: number; max?: number }) => params.minPrice === r.min && params.maxPrice === r.max;
+
 const activeChips: { label: string; href: string }[] = [
+  ...Object.entries(params.attrs).flatMap(([k, vals]) =>
+    vals.map((v) => ({ label: `${attrLabel(k, categorySlug)}: ${v}`, href: urlWith({ [k]: vals.filter((x) => x !== v) }) })),
+  ),
   ...facetKeys.flatMap((k) =>
     params.facets[k].map((v) => ({ label: v, href: urlWith({ [FACET_PARAM[k]]: params.facets[k].filter((x) => x !== v) }) })),
   ),
-  ...(params.minPrice !== undefined ? [{ label: `A partir de ${fmtBRL(params.minPrice)}`, href: urlWith({ preco_min: null }) }] : []),
-  ...(params.maxPrice !== undefined ? [{ label: `Até ${fmtBRL(params.maxPrice)}`, href: urlWith({ preco_max: null }) }] : []),
+  ...(params.minPrice !== undefined || params.maxPrice !== undefined
+    ? [{ label: priceLabel({ min: params.minPrice, max: params.maxPrice }), href: urlWith({ preco_min: null, preco_max: null }) }]
+    : []),
+  ...(params.minDiscount ? [{ label: `${params.minDiscount}% off ou mais`, href: urlWith({ desconto_min: null }) }] : []),
+  ...(params.withCoupon ? [{ label: "Lojas com cupom", href: urlWith({ com_cupom: null }) }] : []),
 ];
 const clearHref = params.q ? `${action}?q=${encodeURIComponent(params.q)}` : action;
+const SHOW = 8;
 ---
 
 {
@@ -64,58 +115,170 @@ const clearHref = params.q ? `${action}?q=${encodeURIComponent(params.q)}` : act
 
 {
   result && (
-    <form id="filters" method="get" action={action} class="grid grid-cols-1 gap-6 md:grid-cols-[240px_1fr]">
+    <form id="filters" method="get" action={action} class="grid grid-cols-1 gap-6 md:grid-cols-[250px_1fr]">
       {params.q && <input type="hidden" name="q" value={params.q} />}
 
       <dialog id="filters-drawer" class="drawer bg-white md:!contents" aria-label="Filtros">
-      <div class="sticky top-0 z-10 flex items-center justify-between border-b border-brand-100 bg-white px-4 py-3 md:hidden">
-        <span class="text-base font-bold text-brand-900">Filtros</span>
-        <button type="button" data-close-dialog class="flex h-10 w-10 items-center justify-center rounded-full hover:bg-brand-50" aria-label="Fechar filtros">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
-        </button>
-      </div>
-      <aside class="space-y-5 self-start p-4 md:rounded-xl md:bg-brand-50">
-        {facetKeys.map((key) => {
-          const dist = result.facetDistribution[key] ?? {};
-          const entries = Object.entries(dist).sort((a, b) => b[1] - a[1]);
-          const selected = new Set(params.facets[key]);
-          for (const s of selected) if (!(s in dist)) entries.push([s, 0]);
-          if (!entries.length) return null;
-          return (
-            <fieldset>
-              <legend class="mb-2 text-sm font-semibold text-brand-900">{FACETS[key]}</legend>
-              <ul class="max-h-64 space-y-1 overflow-y-auto pr-1 text-sm">
-                {entries.slice(0, 30).map(([value, count]) => (
+        <div class="sticky top-0 z-10 flex items-center justify-between border-b border-brand-100 bg-white px-4 py-3 md:hidden">
+          <span class="text-base font-bold text-brand-900">Filtros</span>
+          <button type="button" data-close-dialog class="flex h-10 w-10 items-center justify-center rounded-full hover:bg-brand-50" aria-label="Fechar filtros">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+          </button>
+        </div>
+
+        <aside class="self-start divide-y divide-brand-100 px-4 pb-24 md:sticky md:top-24 md:max-h-[calc(100vh-7rem)] md:overflow-y-auto md:rounded-xl md:bg-brand-50 md:px-4 md:pb-4">
+          {/* 1. Filtros da categoria */}
+          {attrGroups.map((g) => (
+            <details class="group/f py-3" open={g.main || g.selected.size > 0}>
+              <summary class="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-brand-900 [&::-webkit-details-marker]:hidden">
+                <span>{g.label}{g.selected.size > 0 && <span class="ml-1.5 rounded-full bg-accent-500 px-1.5 text-[11px] text-brand-900">{g.selected.size}</span>}</span>
+                <svg class="text-muted transition group-open/f:rotate-180" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+              </summary>
+              <ul class="mt-2 space-y-0.5 text-sm">
+                {g.entries.slice(0, SHOW).map(([value, count]) => (
                   <li>
-                    <label class="flex cursor-pointer items-center gap-2 hover:text-brand-600">
-                      <input type="checkbox" name={FACET_PARAM[key]} value={value} checked={selected.has(value)} class="accent-brand-600" data-autosubmit />
+                    <label class="flex cursor-pointer items-center gap-2 rounded px-1 py-1 hover:bg-white">
+                      <input type="checkbox" name={g.key} value={value} checked={g.selected.has(value)} class="accent-brand-600" data-autosubmit />
                       <span class="flex-1 line-clamp-1">{value}</span>
-                      <span class="text-xs text-muted">{count}</span>
+                      <span class="text-xs text-muted">{fmtN(count)}</span>
                     </label>
                   </li>
                 ))}
               </ul>
-            </fieldset>
-          );
-        })}
+              {g.entries.length > SHOW && (
+                <details class="group/m">
+                  <summary class="mt-1 cursor-pointer list-none text-xs font-semibold text-brand-600 hover:underline [&::-webkit-details-marker]:hidden">
+                    <span class="group-open/m:hidden">Ver mais ({g.entries.length - SHOW})</span><span class="hidden group-open/m:inline">Ver menos</span>
+                  </summary>
+                  <ul class="mt-1 space-y-0.5 text-sm">
+                    {g.entries.slice(SHOW).map(([value, count]) => (
+                      <li>
+                        <label class="flex cursor-pointer items-center gap-2 rounded px-1 py-1 hover:bg-white">
+                          <input type="checkbox" name={g.key} value={value} checked={g.selected.has(value)} class="accent-brand-600" data-autosubmit />
+                          <span class="flex-1 line-clamp-1">{value}</span>
+                          <span class="text-xs text-muted">{fmtN(count)}</span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </details>
+          ))}
 
-        <fieldset>
-          <legend class="mb-2 text-sm font-semibold text-brand-900">Preço</legend>
-          <div class="flex items-center gap-2 text-sm">
-            <input type="number" name="preco_min" min="0" step="1" placeholder="Mín" value={params.minPrice ?? ""} class="w-full rounded border border-brand-100 bg-white px-2 py-1" aria-label="Preço mínimo" />
-            <span>–</span>
-            <input type="number" name="preco_max" min="0" step="1" placeholder="Máx" value={params.maxPrice ?? ""} class="w-full rounded border border-brand-100 bg-white px-2 py-1" aria-label="Preço máximo" />
-          </div>
-          <button type="submit" class="mt-2 w-full rounded bg-brand-900 py-1.5 text-sm text-white hover:bg-brand-600">Aplicar</button>
-        </fieldset>
+          {/* 2. Preço */}
+          <details class="group/f py-3" open>
+            <summary class="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-brand-900 [&::-webkit-details-marker]:hidden">
+              Preço
+              <svg class="text-muted transition group-open/f:rotate-180" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </summary>
+            {ranges.length > 0 && (
+              <ul class="mt-2 space-y-0.5 text-sm">
+                {ranges.map((r) => (
+                  <li>
+                    <a
+                      href={rangeActive(r) ? urlWith({ preco_min: null, preco_max: null }) : urlWith({ preco_min: r.min !== undefined ? String(r.min) : null, preco_max: r.max !== undefined ? String(r.max) : null })}
+                      class={`flex items-center gap-2 rounded px-1 py-1 ${rangeActive(r) ? "font-semibold text-brand-900" : "text-brand-900 hover:bg-white"}`}
+                    >
+                      <span class={`flex h-3.5 w-3.5 items-center justify-center rounded-full border ${rangeActive(r) ? "border-brand-600" : "border-brand-100 bg-white"}`}>
+                        {rangeActive(r) && <span class="h-2 w-2 rounded-full bg-brand-600" />}
+                      </span>
+                      {priceLabel(r)}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div class="mt-2 flex items-center gap-2 text-sm">
+              <input type="number" name="preco_min" min="0" step="1" inputmode="numeric" placeholder="Mín" value={params.minPrice ?? ""} class="w-full rounded border border-brand-100 bg-white px-2 py-1" aria-label="Preço mínimo" />
+              <span>–</span>
+              <input type="number" name="preco_max" min="0" step="1" inputmode="numeric" placeholder="Máx" value={params.maxPrice ?? ""} class="w-full rounded border border-brand-100 bg-white px-2 py-1" aria-label="Preço máximo" />
+              <button type="submit" class="rounded bg-brand-900 px-2.5 py-1 text-white hover:bg-brand-600" aria-label="Aplicar faixa de preço">OK</button>
+            </div>
+          </details>
 
-        {hasFilters && (
-          <a href={clearHref} class="block text-sm text-brand-600 hover:underline">Limpar filtros</a>
-        )}
-      </aside>
+          {/* Desconto */}
+          {Object.keys(result.discount).length > 0 && (
+            <details class="group/f py-3" open>
+              <summary class="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-brand-900 [&::-webkit-details-marker]:hidden">
+                Desconto
+                <svg class="text-muted transition group-open/f:rotate-180" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+              </summary>
+              <ul class="mt-2 space-y-0.5 text-sm">
+                {DISCOUNT_STEPS.filter((d) => (result.discount[String(d)] ?? 0) > 0 || params.minDiscount === d).map((d) => (
+                  <li>
+                    <a
+                      href={params.minDiscount === d ? urlWith({ desconto_min: null }) : urlWith({ desconto_min: String(d) })}
+                      class={`flex items-center gap-2 rounded px-1 py-1 ${params.minDiscount === d ? "font-semibold" : "hover:bg-white"} text-brand-900`}
+                    >
+                      <span class={`flex h-3.5 w-3.5 items-center justify-center rounded-full border ${params.minDiscount === d ? "border-brand-600" : "border-brand-100 bg-white"}`}>
+                        {params.minDiscount === d && <span class="h-2 w-2 rounded-full bg-brand-600" />}
+                      </span>
+                      <span class="flex-1">{d}% off ou mais</span>
+                      <span class="text-xs text-muted">{fmtN(result.discount[String(d)] ?? 0)}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+
+          {/* Cupom */}
+          {(result.couponCount > 0 || params.withCoupon) && (
+            <div class="py-3">
+              <label class="flex cursor-pointer items-center gap-2 text-sm text-brand-900">
+                <input type="checkbox" name="com_cupom" value="1" checked={params.withCoupon} class="accent-brand-600" data-autosubmit />
+                <span class="flex-1 font-semibold">Só lojas com cupom</span>
+                <span class="text-xs text-muted">{fmtN(result.couponCount)}</span>
+              </label>
+            </div>
+          )}
+
+          {/* 3. Loja / categoria */}
+          {facetKeys.map((key) => {
+            const dist = result.facetDistribution[key] ?? {};
+            const entries = Object.entries(dist).sort((a, b) => b[1] - a[1]);
+            const selected = new Set(params.facets[key]);
+            for (const s of selected) if (!(s in dist)) entries.push([s, 0]);
+            if (!entries.length) return null;
+            const listId = `facet-${key}`;
+            return (
+              <details class="group/f py-3" open={key === "category" || selected.size > 0}>
+                <summary class="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-brand-900 [&::-webkit-details-marker]:hidden">
+                  <span>{FACETS[key]}{selected.size > 0 && <span class="ml-1.5 rounded-full bg-accent-500 px-1.5 text-[11px] text-brand-900">{selected.size}</span>}</span>
+                  <svg class="text-muted transition group-open/f:rotate-180" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                </summary>
+                {entries.length > 8 && (
+                  <input type="search" placeholder={`Buscar ${FACETS[key].toLowerCase()}`} data-filter-list={listId} class="mt-2 w-full rounded border border-brand-100 bg-white px-2 py-1 text-sm outline-none focus:border-brand-600" aria-label={`Buscar ${FACETS[key].toLowerCase()}`} />
+                )}
+                <ul id={listId} class="mt-2 max-h-64 space-y-0.5 overflow-y-auto pr-1 text-sm">
+                  {entries.slice(0, 40).map(([value, count]) => (
+                    <li data-name={value.toLowerCase()}>
+                      <label class="flex cursor-pointer items-center gap-2 rounded px-1 py-1 hover:bg-white">
+                        <input type="checkbox" name={FACET_PARAM[key]} value={value} checked={selected.has(value)} class="accent-brand-600" data-autosubmit />
+                        <span class="flex-1 line-clamp-1">{value}</span>
+                        <span class="text-xs text-muted">{fmtN(count)}</span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            );
+          })}
+
+          {activeChips.length > 0 && (
+            <div class="py-3"><a href={clearHref} class="text-sm font-semibold text-brand-600 hover:underline">Limpar filtros</a></div>
+          )}
+        </aside>
+
+        <div class="fixed inset-x-0 bottom-0 border-t border-brand-100 bg-white p-3 md:hidden">
+          <button type="button" data-close-dialog class="w-full rounded-full bg-brand-900 py-3 text-sm font-bold text-white">
+            Ver {fmtN(result.totalHits)} produtos
+          </button>
+        </div>
       </dialog>
 
-      <section>
+      <section class="min-w-0">
         {result.corrected && (
           <p class="mb-3 rounded-lg bg-cream px-3 py-2 text-sm text-brand-900">
             Nenhum resultado para “{params.q}”. Mostrando resultados para <strong>{result.corrected}</strong>.
@@ -135,7 +298,7 @@ const clearHref = params.q ? `${action}?q=${encodeURIComponent(params.q)}` : act
           </ul>
         )}
         <div class="mb-4 flex items-center justify-between gap-2 text-sm">
-          <span class="text-muted">{result.totalHits.toLocaleString("pt-BR")} produtos</span>
+          <span class="text-muted">{fmtN(result.totalHits)} produtos</span>
           <button type="button" data-open-dialog="filters-drawer" class="ml-auto inline-flex items-center gap-1.5 rounded-full border border-brand-900 px-3 py-1.5 font-semibold text-brand-900 md:hidden">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 6h18M7 12h10M10 18h4" /></svg>
             Filtrar{activeChips.length > 0 && <span class="rounded-full bg-accent-500 px-1.5 text-[11px] text-brand-900">{activeChips.length}</span>}
@@ -163,7 +326,7 @@ const clearHref = params.q ? `${action}?q=${encodeURIComponent(params.q)}` : act
             {params.page > 1 && (
               <a href={urlWith({ pagina: String(params.page - 1) })} class="rounded border border-brand-100 bg-white px-3 py-1.5 hover:border-brand-600" rel="prev">‹ Anterior</a>
             )}
-            <span class="px-3 text-muted">Página {params.page} de {result.totalPages.toLocaleString("pt-BR")}</span>
+            <span class="px-3 text-muted">Página {params.page} de {fmtN(result.totalPages)}</span>
             {params.page < result.totalPages && (
               <a href={urlWith({ pagina: String(params.page + 1) })} class="rounded border border-brand-100 bg-white px-3 py-1.5 hover:border-brand-600" rel="next">Próxima ›</a>
             )}
@@ -181,7 +344,18 @@ const clearHref = params.q ? `${action}?q=${encodeURIComponent(params.q)}` : act
   document.getElementById("filters")?.addEventListener("submit", (e) => {
     const form = e.currentTarget as HTMLFormElement;
     form.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input, select").forEach((el) => {
-      if (!el.value || (el.name === "ordem" && el.value === "relevancia")) el.disabled = true;
+      if (!el.value || (el.name === "ordem" && el.value === "relevancia") || el.type === "search") el.disabled = true;
+    });
+  });
+  // Busca dentro de listas longas (lojas)
+  document.querySelectorAll<HTMLInputElement>("[data-filter-list]").forEach((input) => {
+    const list = document.getElementById(input.dataset.filterList!);
+    input.addEventListener("input", () => {
+      const q = input.value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+      list?.querySelectorAll<HTMLElement>("li[data-name]").forEach((li) => {
+        const name = (li.dataset.name ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "");
+        li.hidden = !!q && !name.includes(q);
+      });
     });
   });
 </script>

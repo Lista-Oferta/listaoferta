@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { classify, compile } from "./classify.mjs";
+import { compileAttrs, extractAttrs } from "./attrs.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const URL_ = process.env.SUPABASE_URL ?? "https://bcavddmyxkodslzhlnzl.supabase.co";
@@ -36,12 +37,14 @@ async function all(table, select) {
 
 const tax = JSON.parse(fs.readFileSync(path.join(here, "taxonomy.json"), "utf8"));
 const model = compile(tax);
+const resolvedAttrs = compileAttrs(JSON.parse(fs.readFileSync(path.join(here, "attributes.json"), "utf8")), tax);
 const cats = await rest("/categories?select=id,slug");
 const idBySlug = new Map(cats.map((c) => [c.slug, c.id]));
+const slugById = new Map(cats.map((c) => [c.id, c.slug]));
 const stores = new Map((await rest("/stores?select=id,name,segment")).map((s) => [s.id, s]));
 
 console.log("[stage] baixando produtos e ofertas...");
-const products = await all("products", "id,title,category_id,category_locked");
+const products = await all("products", "id,title,category_id,category_locked,attrs");
 const offers = await all("offers", "id,product_id,store_id,category_hint");
 const byProduct = new Map();
 for (const o of offers) {
@@ -55,15 +58,17 @@ console.log(`[stage] ${products.length} produtos, ${offers.length} ofertas`);
 
 const rows = [];
 for (const p of products) {
-  if (p.category_locked) continue;
   const e = byProduct.get(p.id);
   const s = e?.store != null ? stores.get(e.store) : null;
   const hint = e ? [...e.hints].sort().join(" | ") : "";
   const { slug } = classify(model, { title: p.title, hint, storeName: s?.name ?? "", storeSegment: s?.segment ?? "" });
-  const cat = slug ? idBySlug.get(slug) ?? null : null;
-  if (cat !== p.category_id) rows.push({ product_id: p.id, category_id: cat });
+  const cat = p.category_locked ? p.category_id : slug ? idBySlug.get(slug) ?? null : null;
+  const catSlug = p.category_locked ? slugById.get(p.category_id) : slug;
+  const attrs = extractAttrs(resolvedAttrs, catSlug, p.title);
+  const same = JSON.stringify(Object.entries(attrs).sort()) === JSON.stringify(Object.entries(p.attrs ?? {}).sort());
+  if (cat !== p.category_id || !same) rows.push({ product_id: p.id, category_id: cat, attrs });
 }
-console.log(`[stage] ${rows.length} produtos vão mudar de categoria; enviando...`);
+console.log(`[stage] ${rows.length} produtos com categoria ou atributos novos; enviando...`);
 
 await rest("/category_staging?product_id=not.is.null", { method: "DELETE" });
 for (let i = 0; i < rows.length; i += 1000) {

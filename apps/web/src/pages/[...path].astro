@@ -8,7 +8,7 @@
 import Base from "../layouts/Base.astro";
 import Carousel from "../components/Carousel.astro";
 import SearchListing from "../components/SearchListing.astro";
-import { parseSearchParams, searchProducts } from "../lib/search";
+import { hasActiveFilters, parseSearchParams, searchProducts } from "../lib/search";
 import { categoryUrl, getCategory, getCategoryByPath } from "../lib/catalog";
 
 const path = (Astro.params.path ?? "").replace(/\/+$/, "");
@@ -34,9 +34,7 @@ try {
 
 // Página base indexável; variações com filtro/ordem/página ficam fora do índice
 const filtered =
-  !!params.q || params.facets.brand.length > 0 || params.facets.stores.length > 0 ||
-  params.minPrice !== undefined || params.maxPrice !== undefined ||
-  params.sort !== "relevancia" || params.page > 1;
+  !!params.q || hasActiveFilters(params, "category") || params.sort !== "relevancia" || params.page > 1;
 
 const url = categoryUrl(cat);
 const canonical = new URL(url, Astro.site).href;
@@ -112,6 +110,6 @@ if (error) Astro.response.headers.set("Cache-Control", "no-store");
   )}
 
   <div class="mx-auto max-w-7xl px-4 py-6">
-    <SearchListing params={params} result={result} error={error} action={url} hiddenFacet="category" />
+    <SearchListing params={params} result={result} error={error} action={url} hiddenFacet="category" categorySlug={cat.slug} />
   </div>
 </Base>

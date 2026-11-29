@@ -1,0 +1,3305 @@
+{
+ "_doc": "GERADO por attributes.mjs — edite lá.",
+ "attributes": [
+  {
+   "key": "armazenamento",
+   "label": "Armazenamento",
+   "categories": [
+    "smartphones",
+    "tablets"
+   ],
+   "options": [
+    [
+     "1 TB",
+     "1 ?tb"
+    ],
+    [
+     "512 GB",
+     "512 ?gb"
+    ],
+    [
+     "256 GB",
+     "256 ?gb"
+    ],
+    [
+     "128 GB",
+     "128 ?gb"
+    ],
+    [
+     "64 GB",
+     "64 ?gb"
+    ],
+    [
+     "32 GB",
+     "32 ?gb"
+    ]
+   ]
+  },
+  {
+   "key": "memoria_ram",
+   "label": "Memória RAM",
+   "categories": [
+    "smartphones",
+    "tablets"
+   ],
+   "options": [
+    [
+     "16 GB",
+     "16 ?gb (de )?(ram|memoria)|ram 16 ?gb|memoria 16 ?gb|16 ?gb ram"
+    ],
+    [
+     "12 GB",
+     "12 ?gb (de )?(ram|memoria)|ram 12 ?gb|memoria 12 ?gb|12 ?gb ram"
+    ],
+    [
+     "8 GB",
+     "8 ?gb (de )?(ram|memoria)|ram 8 ?gb|memoria 8 ?gb|8 ?gb ram"
+    ],
+    [
+     "6 GB",
+     "6 ?gb (de )?(ram|memoria)|ram 6 ?gb|memoria 6 ?gb|6 ?gb ram"
+    ],
+    [
+     "4 GB",
+     "4 ?gb (de )?(ram|memoria)|ram 4 ?gb|memoria 4 ?gb|4 ?gb ram"
+    ],
+    [
+     "3 GB",
+     "3 ?gb (de )?(ram|memoria)|ram 3 ?gb|memoria 3 ?gb|3 ?gb ram"
+    ],
+    [
+     "2 GB",
+     "2 ?gb (de )?(ram|memoria)|ram 2 ?gb|memoria 2 ?gb|2 ?gb ram"
+    ]
+   ]
+  },
+  {
+   "key": "rede",
+   "label": "Conexão",
+   "categories": [
+    "smartphones",
+    "tablets"
+   ],
+   "options": [
+    [
+     "5G",
+     "5g"
+    ],
+    [
+     "4G",
+     "4g"
+    ]
+   ]
+  },
+  {
+   "key": "tela_celular",
+   "label": "Tamanho da tela",
+   "categories": [
+    "smartphones"
+   ],
+   "options": [
+    [
+     "Até 6,4\"",
+     "[4-5][.,][0-9]+|6[.,][0-4][0-9]?"
+    ],
+    [
+     "6,5\" a 6,7\"",
+     "6[.,][5-7][0-9]?"
+    ],
+    [
+     "6,8\" ou mais",
+     "6[.,][89][0-9]?|7[.,][0-9]+"
+    ]
+   ]
+  },
+  {
+   "key": "marca",
+   "label": "Marca",
+   "categories": [
+    "celulares"
+   ],
+   "options": [
+    [
+     "Samsung",
+     "samsung|galaxy"
+    ],
+    [
+     "Motorola",
+     "motorola|moto (g|e|edge)"
+    ],
+    [
+     "Xiaomi",
+     "xiaomi|redmi|poco"
+    ],
+    [
+     "Apple",
+     "apple|iphone|ipad"
+    ],
+    [
+     "Realme",
+     "realme"
+    ],
+    [
+     "Honor",
+     "honor"
+    ],
+    [
+     "Asus",
+     "asus"
+    ],
+    [
+     "Nokia",
+     "nokia"
+    ],
+    [
+     "Positivo",
+     "positivo"
+    ],
+    [
+     "Multilaser",
+     "multilaser"
+    ],
+    [
+     "LG",
+     "lg"
+    ],
+    [
+     "Infinix",
+     "infinix"
+    ],
+    [
+     "Tecno",
+     "tecno"
+    ],
+    [
+     "OnePlus",
+     "oneplus"
+    ]
+   ]
+  },
+  {
+   "key": "processador",
+   "label": "Processador",
+   "categories": [
+    "computadores",
+    "notebooks"
+   ],
+   "options": [
+    [
+     "Intel Core i9",
+     "i9|core i9"
+    ],
+    [
+     "Intel Core i7",
+     "i7|core i7"
+    ],
+    [
+     "Intel Core i5",
+     "i5|core i5"
+    ],
+    [
+     "Intel Core i3",
+     "i3|core i3"
+    ],
+    [
+     "Intel Core Ultra",
+     "core ultra"
+    ],
+    [
+     "AMD Ryzen 9",
+     "ryzen 9"
+    ],
+    [
+     "AMD Ryzen 7",
+     "ryzen 7"
+    ],
+    [
+     "AMD Ryzen 5",
+     "ryzen 5"
+    ],
+    [
+     "AMD Ryzen 3",
+     "ryzen 3"
+    ],
+    [
+     "Intel Celeron/Pentium",
+     "celeron|pentium"
+    ],
+    [
+     "Apple M",
+     "apple m[1-4]|chip m[1-4]"
+    ]
+   ]
+  },
+  {
+   "key": "memoria_ram",
+   "label": "Memória RAM",
+   "categories": [
+    "computadores",
+    "notebooks"
+   ],
+   "options": [
+    [
+     "128 GB",
+     "128 ?gb( ddr[345]| ram| [0-9]{4} ?mhz)|ram 128 ?gb|memoria 128 ?gb|128 ?gb"
+    ],
+    [
+     "64 GB",
+     "64 ?gb( ddr[345]| ram| [0-9]{4} ?mhz)|ram 64 ?gb|memoria 64 ?gb|64 ?gb"
+    ],
+    [
+     "32 GB",
+     "32 ?gb( ddr[345]| ram| [0-9]{4} ?mhz)|ram 32 ?gb|memoria 32 ?gb|32 ?gb"
+    ],
+    [
+     "16 GB",
+     "16 ?gb( ddr[345]| ram| [0-9]{4} ?mhz)|ram 16 ?gb|memoria 16 ?gb|16 ?gb"
+    ],
+    [
+     "8 GB",
+     "8 ?gb( ddr[345]| ram| [0-9]{4} ?mhz)|ram 8 ?gb|memoria 8 ?gb|8 ?gb"
+    ],
+    [
+     "4 GB",
+     "4 ?gb( ddr[345]| ram| [0-9]{4} ?mhz)|ram 4 ?gb|memoria 4 ?gb|4 ?gb"
+    ]
+   ]
+  },
+  {
+   "key": "armazenamento",
+   "label": "Armazenamento (SSD)",
+   "categories": [
+    "computadores",
+    "notebooks"
+   ],
+   "options": [
+    [
+     "2 TB",
+     "ssd( nvme| m[.]?2| sata)? ?2 ?tb|2 ?tb (ssd|nvme)"
+    ],
+    [
+     "1 TB",
+     "ssd( nvme| m[.]?2| sata)? ?1 ?tb|1 ?tb (ssd|nvme)"
+    ],
+    [
+     "512 GB",
+     "ssd( nvme| m[.]?2| sata)? ?512 ?gb|512 ?gb (ssd|nvme)"
+    ],
+    [
+     "500 GB",
+     "ssd( nvme| m[.]?2| sata)? ?500 ?gb|500 ?gb (ssd|nvme)"
+    ],
+    [
+     "480 GB",
+     "ssd( nvme| m[.]?2| sata)? ?480 ?gb|480 ?gb (ssd|nvme)"
+    ],
+    [
+     "256 GB",
+     "ssd( nvme| m[.]?2| sata)? ?256 ?gb|256 ?gb (ssd|nvme)"
+    ],
+    [
+     "240 GB",
+     "ssd( nvme| m[.]?2| sata)? ?240 ?gb|240 ?gb (ssd|nvme)"
+    ],
+    [
+     "128 GB",
+     "ssd( nvme| m[.]?2| sata)? ?128 ?gb|128 ?gb (ssd|nvme)"
+    ],
+    [
+     "120 GB",
+     "ssd( nvme| m[.]?2| sata)? ?120 ?gb|120 ?gb (ssd|nvme)"
+    ]
+   ]
+  },
+  {
+   "key": "placa_video",
+   "label": "Placa de vídeo",
+   "categories": [
+    "computadores",
+    "notebooks",
+    "componentes"
+   ],
+   "options": [
+    [
+     "RTX 5090",
+     "rtx 5090( ti)?"
+    ],
+    [
+     "RTX 5080",
+     "rtx 5080( ti)?"
+    ],
+    [
+     "RTX 5070",
+     "rtx 5070( ti)?"
+    ],
+    [
+     "RTX 5060",
+     "rtx 5060( ti)?"
+    ],
+    [
+     "RTX 5050",
+     "rtx 5050( ti)?"
+    ],
+    [
+     "RTX 4090",
+     "rtx 4090( ti)?"
+    ],
+    [
+     "RTX 4080",
+     "rtx 4080( ti)?"
+    ],
+    [
+     "RTX 4070",
+     "rtx 4070( ti)?"
+    ],
+    [
+     "RTX 4060",
+     "rtx 4060( ti)?"
+    ],
+    [
+     "RTX 3070",
+     "rtx 3070( ti)?"
+    ],
+    [
+     "RTX 3060",
+     "rtx 3060( ti)?"
+    ],
+    [
+     "RTX 3050",
+     "rtx 3050( ti)?"
+    ],
+    [
+     "RTX 2060",
+     "rtx 2060( ti)?"
+    ],
+    [
+     "GTX 1660",
+     "gtx 1660"
+    ],
+    [
+     "GTX 1650",
+     "gtx 1650"
+    ],
+    [
+     "RX 7800",
+     "rx 7800( xt)?"
+    ],
+    [
+     "RX 7700",
+     "rx 7700( xt)?"
+    ],
+    [
+     "RX 7600",
+     "rx 7600( xt)?"
+    ],
+    [
+     "RX 6750",
+     "rx 6750( xt)?"
+    ],
+    [
+     "RX 6700",
+     "rx 6700( xt)?"
+    ],
+    [
+     "RX 6650",
+     "rx 6650( xt)?"
+    ],
+    [
+     "RX 6600",
+     "rx 6600( xt)?"
+    ],
+    [
+     "RX 6500",
+     "rx 6500( xt)?"
+    ],
+    [
+     "RX 580",
+     "rx 580( xt)?"
+    ],
+    [
+     "RX 550",
+     "rx 550( xt)?"
+    ],
+    [
+     "Integrada",
+     "integrad[oa]|vega [0-9]+|uhd graphics|iris|radeon graphics"
+    ]
+   ]
+  },
+  {
+   "key": "tela_monitor",
+   "label": "Tamanho da tela",
+   "categories": [
+    "monitores",
+    "notebooks"
+   ],
+   "options": [
+    [
+     "Até 21\"",
+     "1[4-9]([.,][0-9])? ?(\"|pol|polegadas|'')|2[01]([.,][0-9])? ?(\"|pol|polegadas|'')"
+    ],
+    [
+     "22\" a 24\"",
+     "2[2-4]([.,][0-9])? ?(\"|pol|polegadas|'')"
+    ],
+    [
+     "25\" a 27\"",
+     "2[5-7]([.,][0-9])? ?(\"|pol|polegadas|'')"
+    ],
+    [
+     "28\" ou mais",
+     "(2[89]|3[0-9]|4[0-9])([.,][0-9])? ?(\"|pol|polegadas|'')"
+    ]
+   ]
+  },
+  {
+   "key": "taxa",
+   "label": "Taxa de atualização",
+   "categories": [
+    "monitores"
+   ],
+   "options": [
+    [
+     "240 Hz",
+     "240 ?hz"
+    ],
+    [
+     "180 Hz",
+     "180 ?hz"
+    ],
+    [
+     "165 Hz",
+     "165 ?hz"
+    ],
+    [
+     "144 Hz",
+     "144 ?hz"
+    ],
+    [
+     "120 Hz",
+     "120 ?hz"
+    ],
+    [
+     "100 Hz",
+     "100 ?hz"
+    ],
+    [
+     "75 Hz",
+     "75 ?hz"
+    ],
+    [
+     "60 Hz",
+     "60 ?hz"
+    ]
+   ]
+  },
+  {
+   "key": "resolucao",
+   "label": "Resolução",
+   "categories": [
+    "monitores",
+    "tvs"
+   ],
+   "options": [
+    [
+     "8K",
+     "8k"
+    ],
+    [
+     "4K",
+     "4k|uhd|3840"
+    ],
+    [
+     "QHD / 2K",
+     "2k|qhd|1440p|2560"
+    ],
+    [
+     "Full HD",
+     "full ?hd|fhd|1080p?|1920"
+    ],
+    [
+     "HD",
+     "hd|720p|1366"
+    ]
+   ]
+  },
+  {
+   "key": "marca",
+   "label": "Marca",
+   "categories": [
+    "informatica"
+   ],
+   "options": [
+    [
+     "Dell",
+     "dell"
+    ],
+    [
+     "Lenovo",
+     "lenovo"
+    ],
+    [
+     "Asus",
+     "asus"
+    ],
+    [
+     "Acer",
+     "acer"
+    ],
+    [
+     "HP",
+     "hp"
+    ],
+    [
+     "Apple",
+     "apple"
+    ],
+    [
+     "Samsung",
+     "samsung"
+    ],
+    [
+     "Positivo",
+     "positivo"
+    ],
+    [
+     "LG",
+     "lg"
+    ],
+    [
+     "AOC",
+     "aoc"
+    ],
+    [
+     "Philips",
+     "philips"
+    ],
+    [
+     "Gigabyte",
+     "gigabyte"
+    ],
+    [
+     "MSI",
+     "msi"
+    ],
+    [
+     "Logitech",
+     "logitech"
+    ],
+    [
+     "Redragon",
+     "redragon"
+    ],
+    [
+     "HyperX",
+     "hyperx"
+    ],
+    [
+     "Razer",
+     "razer"
+    ],
+    [
+     "Corsair",
+     "corsair"
+    ],
+    [
+     "Kingston",
+     "kingston"
+    ],
+    [
+     "Western Digital",
+     "western digital"
+    ],
+    [
+     "Seagate",
+     "seagate"
+    ],
+    [
+     "Multilaser",
+     "multilaser"
+    ],
+    [
+     "Intelbras",
+     "intelbras"
+    ],
+    [
+     "TP-Link",
+     "tp[- ]?link"
+    ],
+    [
+     "PCYES",
+     "pcyes"
+    ],
+    [
+     "Neologic",
+     "neologic"
+    ],
+    [
+     "Ryvel",
+     "ryvel"
+    ],
+    [
+     "Epson",
+     "epson"
+    ],
+    [
+     "Canon",
+     "canon"
+    ],
+    [
+     "Brother",
+     "brother"
+    ]
+   ]
+  },
+  {
+   "key": "tela_tv",
+   "label": "Tamanho da tela",
+   "categories": [
+    "tvs"
+   ],
+   "options": [
+    [
+     "32\"",
+     "32 ?(\"|pol|polegadas|'')|tv 32|tv led 32"
+    ],
+    [
+     "40\"",
+     "40 ?(\"|pol|polegadas|'')|tv 40|tv led 40"
+    ],
+    [
+     "43\"",
+     "43 ?(\"|pol|polegadas|'')|tv 43|tv led 43"
+    ],
+    [
+     "50\"",
+     "50 ?(\"|pol|polegadas|'')|tv 50|tv led 50"
+    ],
+    [
+     "55\"",
+     "55 ?(\"|pol|polegadas|'')|tv 55|tv led 55"
+    ],
+    [
+     "58\"",
+     "58 ?(\"|pol|polegadas|'')|tv 58|tv led 58"
+    ],
+    [
+     "60\"",
+     "60 ?(\"|pol|polegadas|'')|tv 60|tv led 60"
+    ],
+    [
+     "65\"",
+     "65 ?(\"|pol|polegadas|'')|tv 65|tv led 65"
+    ],
+    [
+     "70\"",
+     "70 ?(\"|pol|polegadas|'')|tv 70|tv led 70"
+    ],
+    [
+     "75\"",
+     "75 ?(\"|pol|polegadas|'')|tv 75|tv led 75"
+    ],
+    [
+     "85\"",
+     "85 ?(\"|pol|polegadas|'')|tv 85|tv led 85"
+    ],
+    [
+     "98\"",
+     "98 ?(\"|pol|polegadas|'')|tv 98|tv led 98"
+    ]
+   ]
+  },
+  {
+   "key": "tipo_tela",
+   "label": "Tecnologia",
+   "categories": [
+    "tvs"
+   ],
+   "options": [
+    [
+     "OLED",
+     "oled"
+    ],
+    [
+     "QLED",
+     "qled|neo qled"
+    ],
+    [
+     "Mini LED",
+     "mini ?led"
+    ],
+    [
+     "LED",
+     "led"
+    ]
+   ]
+  },
+  {
+   "key": "btus",
+   "label": "Capacidade (BTUs)",
+   "categories": [
+    "ar-ventilacao"
+   ],
+   "options": [
+    [
+     "7.000 BTUs",
+     "7[.]?000 ?btus?|7 ?k ?btus?"
+    ],
+    [
+     "9.000 BTUs",
+     "9[.]?000 ?btus?|9 ?k ?btus?"
+    ],
+    [
+     "12.000 BTUs",
+     "12[.]?000 ?btus?|12 ?k ?btus?"
+    ],
+    [
+     "18.000 BTUs",
+     "18[.]?000 ?btus?|18 ?k ?btus?"
+    ],
+    [
+     "22.000 BTUs",
+     "22[.]?000 ?btus?|22 ?k ?btus?"
+    ],
+    [
+     "24.000 BTUs",
+     "24[.]?000 ?btus?|24 ?k ?btus?"
+    ],
+    [
+     "30.000 BTUs",
+     "30[.]?000 ?btus?|30 ?k ?btus?"
+    ],
+    [
+     "36.000 BTUs",
+     "36[.]?000 ?btus?|36 ?k ?btus?"
+    ],
+    [
+     "48.000 BTUs",
+     "48[.]?000 ?btus?|48 ?k ?btus?"
+    ],
+    [
+     "60.000 BTUs",
+     "60[.]?000 ?btus?|60 ?k ?btus?"
+    ]
+   ]
+  },
+  {
+   "key": "capacidade_geladeira",
+   "label": "Capacidade",
+   "categories": [
+    "geladeiras"
+   ],
+   "options": [
+    [
+     "Até 299 L",
+     "([0-9]{2}|[12][0-9]{2}) ?(l|litros)"
+    ],
+    [
+     "300 a 449 L",
+     "(3[0-9]{2}|4[0-4][0-9]) ?(l|litros)"
+    ],
+    [
+     "450 L ou mais",
+     "(4[5-9][0-9]|[5-9][0-9]{2}) ?(l|litros)"
+    ]
+   ]
+  },
+  {
+   "key": "frost_free",
+   "label": "Frost free",
+   "categories": [
+    "geladeiras"
+   ],
+   "options": [
+    [
+     "Sim",
+     "frost ?free|no frost|degelo automatico"
+    ]
+   ]
+  },
+  {
+   "key": "capacidade_lavadora",
+   "label": "Capacidade",
+   "categories": [
+    "lavadoras"
+   ],
+   "options": [
+    [
+     "Até 10 kg",
+     "([0-9]|10)([.,][0-9])? ?kg"
+    ],
+    [
+     "11 a 13 kg",
+     "1[1-3]([.,][0-9])? ?kg"
+    ],
+    [
+     "14 kg ou mais",
+     "(1[4-9]|2[0-9])([.,][0-9])? ?kg"
+    ]
+   ]
+  },
+  {
+   "key": "bocas",
+   "label": "Bocas",
+   "categories": [
+    "fogoes-fornos"
+   ],
+   "options": [
+    [
+     "1 bocas",
+     "1 bocas?|1 queimadores"
+    ],
+    [
+     "2 bocas",
+     "2 bocas?|2 queimadores"
+    ],
+    [
+     "4 bocas",
+     "4 bocas?|4 queimadores"
+    ],
+    [
+     "5 bocas",
+     "5 bocas?|5 queimadores"
+    ],
+    [
+     "6 bocas",
+     "6 bocas?|6 queimadores"
+    ]
+   ]
+  },
+  {
+   "key": "voltagem",
+   "label": "Voltagem",
+   "categories": [
+    "eletrodomesticos",
+    "eletroportateis",
+    "ferramentas-eletricas",
+    "iluminacao",
+    "aspiradores"
+   ],
+   "options": [
+    [
+     "Bivolt",
+     "bivolt|110[ /-]?220 ?v?|127[ /-]?220 ?v?"
+    ],
+    [
+     "127V (110V)",
+     "110 ?v|127 ?v|110 volts|127 volts"
+    ],
+    [
+     "220V",
+     "220 ?v|230 ?v|220 volts"
+    ],
+    [
+     "A bateria",
+     "a bateria|sem fio|bateria [0-9]+ ?v|[0-9]+ ?v (max|lithium|li-?ion)|li-?ion"
+    ]
+   ]
+  },
+  {
+   "key": "marca",
+   "label": "Marca",
+   "categories": [
+    "eletrodomesticos",
+    "eletroportateis"
+   ],
+   "options": [
+    [
+     "Brastemp",
+     "brastemp"
+    ],
+    [
+     "Consul",
+     "consul"
+    ],
+    [
+     "Electrolux",
+     "electrolux"
+    ],
+    [
+     "Samsung",
+     "samsung"
+    ],
+    [
+     "LG",
+     "lg"
+    ],
+    [
+     "Midea",
+     "midea"
+    ],
+    [
+     "Philco",
+     "philco"
+    ],
+    [
+     "Panasonic",
+     "panasonic"
+    ],
+    [
+     "Fischer",
+     "fischer"
+    ],
+    [
+     "Atlas",
+     "atlas"
+    ],
+    [
+     "Dako",
+     "dako"
+    ],
+    [
+     "Esmaltec",
+     "esmaltec"
+    ],
+    [
+     "Continental",
+     "continental"
+    ],
+    [
+     "Gree",
+     "gree"
+    ],
+    [
+     "Elgin",
+     "elgin"
+    ],
+    [
+     "Springer",
+     "springer"
+    ],
+    [
+     "Komeco",
+     "komeco"
+    ],
+    [
+     "Agratto",
+     "agratto"
+    ],
+    [
+     "TCL",
+     "tcl"
+    ],
+    [
+     "Britânia",
+     "britania"
+    ],
+    [
+     "Mondial",
+     "mondial"
+    ],
+    [
+     "Arno",
+     "arno"
+    ],
+    [
+     "Oster",
+     "oster"
+    ],
+    [
+     "Philips Walita",
+     "philips walita"
+    ],
+    [
+     "Black+Decker",
+     "black ?(and|&|[+])? ?decker"
+    ],
+    [
+     "Cadence",
+     "cadence"
+    ],
+    [
+     "Nutribullet",
+     "nutribullet"
+    ],
+    [
+     "Dyson",
+     "dyson"
+    ],
+    [
+     "iRobot",
+     "irobot"
+    ],
+    [
+     "WAP",
+     "wap"
+    ],
+    [
+     "Ventisol",
+     "ventisol"
+    ],
+    [
+     "Hunter",
+     "hunter"
+    ],
+    [
+     "Tramontina",
+     "tramontina"
+    ],
+    [
+     "Electrolux",
+     "electrolux"
+    ]
+   ]
+  },
+  {
+   "key": "tipo_medicao",
+   "label": "Tipo",
+   "categories": [
+    "medicao"
+   ],
+   "options": [
+    [
+     "Digital",
+     "digital|eletronic[oa]|laser"
+    ],
+    [
+     "Analógico",
+     "analogic[oa]|universal|mecanic[oa]|relogio"
+    ]
+   ]
+  },
+  {
+   "key": "marca",
+   "label": "Marca",
+   "categories": [
+    "ferramentas"
+   ],
+   "options": [
+    [
+     "Bosch",
+     "bosch"
+    ],
+    [
+     "Makita",
+     "makita"
+    ],
+    [
+     "DeWalt",
+     "dewalt"
+    ],
+    [
+     "Stanley",
+     "stanley"
+    ],
+    [
+     "Black+Decker",
+     "black ?(and|&|[+])? ?decker"
+    ],
+    [
+     "Vonder",
+     "vonder"
+    ],
+    [
+     "Tramontina",
+     "tramontina"
+    ],
+    [
+     "WAP",
+     "wap"
+    ],
+    [
+     "Worker",
+     "worker"
+    ],
+    [
+     "Starrett",
+     "starrett"
+    ],
+    [
+     "Mitutoyo",
+     "mitutoyo"
+    ],
+    [
+     "Digimess",
+     "digimess"
+    ],
+    [
+     "Beta",
+     "beta"
+    ],
+    [
+     "Gedore",
+     "gedore"
+    ],
+    [
+     "Sparta",
+     "sparta"
+    ],
+    [
+     "Irwin",
+     "irwin"
+    ],
+    [
+     "Skil",
+     "skil"
+    ],
+    [
+     "Einhell",
+     "einhell"
+    ],
+    [
+     "MTX",
+     "mtx"
+    ],
+    [
+     "Kala",
+     "kala"
+    ],
+    [
+     "Tramontina Pro",
+     "tramontina pro"
+    ],
+    [
+     "Testo",
+     "testo"
+    ],
+    [
+     "Fluke",
+     "fluke"
+    ],
+    [
+     "Minipa",
+     "minipa"
+    ],
+    [
+     "Insize",
+     "insize"
+    ],
+    [
+     "Belzer",
+     "belzer"
+    ],
+    [
+     "Robust",
+     "robust"
+    ],
+    [
+     "Schulz",
+     "schulz"
+    ],
+    [
+     "Tekna",
+     "tekna"
+    ],
+    [
+     "Truper",
+     "truper"
+    ],
+    [
+     "Vulcan",
+     "vulcan"
+    ],
+    [
+     "Lynus",
+     "lynus"
+    ],
+    [
+     "SKF",
+     "skf"
+    ]
+   ]
+  },
+  {
+   "key": "tipo_capacete",
+   "label": "Tipo de capacete",
+   "categories": [
+    "motos-equipamentos"
+   ],
+   "options": [
+    [
+     "Articulado/escamoteável",
+     "articulado|escamoteavel|robocop|modular"
+    ],
+    [
+     "Off-road / cross",
+     "off[- ]?road|cross|motocross|trilha|enduro"
+    ],
+    [
+     "Aberto",
+     "aberto|jet|coquinho"
+    ],
+    [
+     "Fechado",
+     "fechado|integral|capacete"
+    ]
+   ]
+  },
+  {
+   "key": "tamanho_capacete",
+   "label": "Tamanho",
+   "categories": [
+    "motos-equipamentos"
+   ],
+   "options": [
+    [
+     "54",
+     "54$|tam(anho)? 54|54 ?cm"
+    ],
+    [
+     "56",
+     "56$|tam(anho)? 56|56 ?cm"
+    ],
+    [
+     "58",
+     "58$|tam(anho)? 58|58 ?cm"
+    ],
+    [
+     "60",
+     "60$|tam(anho)? 60|60 ?cm"
+    ],
+    [
+     "62",
+     "62$|tam(anho)? 62|62 ?cm"
+    ],
+    [
+     "64",
+     "64$|tam(anho)? 64|64 ?cm"
+    ],
+    [
+     "PP",
+     "pp$|tam(anho)? pp|xs$"
+    ],
+    [
+     "P",
+     "p$|tam(anho)? p|s$|pequeno$"
+    ],
+    [
+     "M",
+     "m$|tam(anho)? m|medio$"
+    ],
+    [
+     "G",
+     "g$|tam(anho)? g|l$|grande$"
+    ],
+    [
+     "GG",
+     "gg$|tam(anho)? gg|xl$"
+    ],
+    [
+     "XG",
+     "xg$|eg$|xxl$|g1$|tam(anho)? xg"
+    ],
+    [
+     "XGG",
+     "xgg$|egg$|xxg$|g2$|xxxl$|3xl$"
+    ],
+    [
+     "G3+",
+     "g3$|g4$|g5$|exg$|exgg$|4xl$|5xl$|plus size"
+    ]
+   ]
+  },
+  {
+   "key": "marca",
+   "label": "Marca",
+   "categories": [
+    "automotivo"
+   ],
+   "options": [
+    [
+     "LS2",
+     "ls2"
+    ],
+    [
+     "Norisk",
+     "norisk"
+    ],
+    [
+     "Pro Tork",
+     "pro tork"
+    ],
+    [
+     "X11",
+     "x11"
+    ],
+    [
+     "Texx",
+     "texx"
+    ],
+    [
+     "Shoei",
+     "shoei"
+    ],
+    [
+     "AGV",
+     "agv"
+    ],
+    [
+     "MT",
+     "mt"
+    ],
+    [
+     "Bieffe",
+     "bieffe"
+    ],
+    [
+     "EBF",
+     "ebf"
+    ],
+    [
+     "Alpinestars",
+     "alpinestars"
+    ],
+    [
+     "ASW",
+     "asw"
+    ],
+    [
+     "HJC",
+     "hjc"
+    ],
+    [
+     "KYT",
+     "kyt"
+    ],
+    [
+     "Givi",
+     "givi"
+    ],
+    [
+     "Fly",
+     "fly"
+    ],
+    [
+     "Peels",
+     "peels"
+    ],
+    [
+     "Sol",
+     "sol"
+    ],
+    [
+     "Race Tech",
+     "race tech"
+    ],
+    [
+     "Riffel",
+     "riffel"
+    ],
+    [
+     "Tutto",
+     "tutto"
+    ],
+    [
+     "HLX",
+     "hlx"
+    ],
+    [
+     "Forza",
+     "forza"
+    ],
+    [
+     "Smart",
+     "smart"
+    ],
+    [
+     "Tomate",
+     "tomate"
+    ]
+   ]
+  },
+  {
+   "key": "tamanho",
+   "label": "Tamanho",
+   "categories": [
+    "moda"
+   ],
+   "options": [
+    [
+     "PP",
+     "pp$|tam(anho)? pp|xs$"
+    ],
+    [
+     "P",
+     "p$|tam(anho)? p|s$|pequeno$"
+    ],
+    [
+     "M",
+     "m$|tam(anho)? m|medio$"
+    ],
+    [
+     "G",
+     "g$|tam(anho)? g|l$|grande$"
+    ],
+    [
+     "GG",
+     "gg$|tam(anho)? gg|xl$"
+    ],
+    [
+     "XG",
+     "xg$|eg$|xxl$|g1$|tam(anho)? xg"
+    ],
+    [
+     "XGG",
+     "xgg$|egg$|xxg$|g2$|xxxl$|3xl$"
+    ],
+    [
+     "G3+",
+     "g3$|g4$|g5$|exg$|exgg$|4xl$|5xl$|plus size"
+    ],
+    [
+     "Tamanho único",
+     "tamanho unico|tam unico|unico$|u$"
+    ],
+    [
+     "34",
+     "34$"
+    ],
+    [
+     "36",
+     "36$"
+    ],
+    [
+     "38",
+     "38$"
+    ],
+    [
+     "40",
+     "40$"
+    ],
+    [
+     "42",
+     "42$"
+    ],
+    [
+     "44",
+     "44$"
+    ],
+    [
+     "46",
+     "46$"
+    ],
+    [
+     "48",
+     "48$"
+    ],
+    [
+     "50+",
+     "5[0-6]$"
+    ]
+   ]
+  },
+  {
+   "key": "tamanho",
+   "label": "Tamanho",
+   "categories": [
+    "moda-infantil"
+   ],
+   "options": [
+    [
+     "RN",
+     "rn$|recem[- ]nascido"
+    ],
+    [
+     "P (bebê)",
+     "p$|0[- ]3 meses|3 meses"
+    ],
+    [
+     "M (bebê)",
+     "m$|3[- ]6 meses|6 meses"
+    ],
+    [
+     "G (bebê)",
+     "g$|6[- ]9 meses|9 meses|gg$|12 meses"
+    ],
+    [
+     "1",
+     "0?1$|1 anos$|tam(anho)? 0?1"
+    ],
+    [
+     "2",
+     "0?2$|2 anos$|tam(anho)? 0?2"
+    ],
+    [
+     "3",
+     "0?3$|3 anos$|tam(anho)? 0?3"
+    ],
+    [
+     "4",
+     "0?4$|4 anos$|tam(anho)? 0?4"
+    ],
+    [
+     "5",
+     "0?5$|5 anos$|tam(anho)? 0?5"
+    ],
+    [
+     "6",
+     "0?6$|6 anos$|tam(anho)? 0?6"
+    ],
+    [
+     "7",
+     "0?7$|7 anos$|tam(anho)? 0?7"
+    ],
+    [
+     "8",
+     "0?8$|8 anos$|tam(anho)? 0?8"
+    ],
+    [
+     "9",
+     "0?9$|9 anos$|tam(anho)? 0?9"
+    ],
+    [
+     "10",
+     "0?10$|10 anos$|tam(anho)? 0?10"
+    ],
+    [
+     "11",
+     "0?11$|11 anos$|tam(anho)? 0?11"
+    ],
+    [
+     "12",
+     "0?12$|12 anos$|tam(anho)? 0?12"
+    ],
+    [
+     "13",
+     "0?13$|13 anos$|tam(anho)? 0?13"
+    ],
+    [
+     "14",
+     "0?14$|14 anos$|tam(anho)? 0?14"
+    ],
+    [
+     "16",
+     "0?16$|16 anos$|tam(anho)? 0?16"
+    ]
+   ]
+  },
+  {
+   "key": "cor",
+   "label": "Cor",
+   "categories": [
+    "moda",
+    "calcados",
+    "moveis",
+    "cama-mesa-banho",
+    "acessorios-moda"
+   ],
+   "options": [
+    [
+     "Preto",
+     "pret[oa]s?|black|onix"
+    ],
+    [
+     "Branco",
+     "branc[oa]s?|white"
+    ],
+    [
+     "Off-white",
+     "off[- ]?white|cru|creme|marfim|perola|gelo"
+    ],
+    [
+     "Cinza",
+     "cinza|chumbo|grafite|mescla|cinza claro|cinza escuro|prata velho"
+    ],
+    [
+     "Azul",
+     "azul|marinho|navy|jeans|indigo|turquesa|petroleo"
+    ],
+    [
+     "Verde",
+     "verde|militar|oliva|menta|musgo|esmeralda"
+    ],
+    [
+     "Vermelho",
+     "vermelh[oa]s?|red"
+    ],
+    [
+     "Rosa",
+     "rosa|pink|rose|salmao|fucsia|pessego"
+    ],
+    [
+     "Roxo",
+     "roxo|roxa|lilas|violeta|uva|lavanda"
+    ],
+    [
+     "Amarelo",
+     "amarel[oa]s?|mostarda"
+    ],
+    [
+     "Laranja",
+     "laranja|coral|terracota|ferrugem|tangerina"
+    ],
+    [
+     "Bege",
+     "bege|nude|areia|kaki|caqui|camel|fendi|palha"
+    ],
+    [
+     "Marrom",
+     "marrom|cafe|chocolate|tabaco|conhaque|caramelo|castanho|whisky|nogal|avela|freijo|carvalho|imbuia|amendoa|cumaru|nature"
+    ],
+    [
+     "Vinho",
+     "vinho|bordo|marsala"
+    ],
+    [
+     "Dourado",
+     "dourad[oa]|ouro|gold|bronze|cobre"
+    ],
+    [
+     "Prata",
+     "prata|prateado|silver|inox|cromado"
+    ],
+    [
+     "Estampado",
+     "estampad[oa]s?|floral|xadrez|listrad[oa]|poa|animal print|tie dye|camuflad[oa]"
+    ],
+    [
+     "Colorido",
+     "colorid[oa]s?|multicolor|sortid[oa]s?|arco[- ]iris"
+    ]
+   ]
+  },
+  {
+   "key": "genero",
+   "label": "Gênero",
+   "categories": [
+    "moda",
+    "calcados",
+    "esporte-fitness",
+    "perfumes",
+    "acessorios-moda"
+   ],
+   "options": [
+    [
+     "Feminino",
+     "feminin[oa]s?|mulher|women|ladies|fem"
+    ],
+    [
+     "Masculino",
+     "masculin[oa]s?|homem|men|masc"
+    ],
+    [
+     "Unissex",
+     "unissex|unisex"
+    ],
+    [
+     "Infantil",
+     "infantil|infantis|menin[oa]s?|kids|juvenil|bebe|baby"
+    ]
+   ]
+  },
+  {
+   "key": "genero",
+   "label": "Gênero",
+   "categories": [
+    "moda-infantil",
+    "calcados-infantis"
+   ],
+   "options": [
+    [
+     "Menina",
+     "menina|feminin[oa]|girl"
+    ],
+    [
+     "Menino",
+     "menino|masculin[oa]|boy"
+    ],
+    [
+     "Unissex",
+     "unissex|unisex"
+    ]
+   ]
+  },
+  {
+   "key": "marca",
+   "label": "Marca",
+   "categories": [
+    "moda"
+   ],
+   "options": [
+    [
+     "Malwee",
+     "malwee"
+    ],
+    [
+     "Rovitex",
+     "rovitex"
+    ],
+    [
+     "Up Baby",
+     "up baby"
+    ],
+    [
+     "Três e Já",
+     "tres e ja"
+    ],
+    [
+     "Select",
+     "select"
+    ],
+    [
+     "Aeropostale",
+     "aeropostale"
+    ],
+    [
+     "Hering",
+     "hering"
+    ],
+    [
+     "Colcci",
+     "colcci"
+    ],
+    [
+     "Lacoste",
+     "lacoste"
+    ],
+    [
+     "Tommy Hilfiger",
+     "tommy hilfiger"
+    ],
+    [
+     "Calvin Klein",
+     "calvin klein"
+    ],
+    [
+     "Levi's",
+     "levi'?s"
+    ],
+    [
+     "Nike",
+     "nike"
+    ],
+    [
+     "Adidas",
+     "adidas"
+    ],
+    [
+     "Puma",
+     "puma"
+    ],
+    [
+     "Fila",
+     "fila"
+    ],
+    [
+     "Under Armour",
+     "under armour"
+    ],
+    [
+     "Kyly",
+     "kyly"
+    ],
+    [
+     "Brandili",
+     "brandili"
+    ],
+    [
+     "Marisol",
+     "marisol"
+    ],
+    [
+     "Tip Top",
+     "tip top"
+    ],
+    [
+     "Carter's",
+     "carter'?s"
+    ],
+    [
+     "Lilica Ripilica",
+     "lilica ripilica"
+    ],
+    [
+     "Tigor",
+     "tigor"
+    ],
+    [
+     "Hering Kids",
+     "hering kids"
+    ],
+    [
+     "Liquido",
+     "liquido"
+    ],
+    [
+     "Esbelt",
+     "esbelt"
+    ],
+    [
+     "Camisaria Colombo",
+     "camisaria colombo"
+    ],
+    [
+     "Iodice",
+     "iodice"
+    ],
+    [
+     "Lupo",
+     "lupo"
+    ],
+    [
+     "Mash",
+     "mash"
+    ],
+    [
+     "Zorba",
+     "zorba"
+    ],
+    [
+     "Scala",
+     "scala"
+    ],
+    [
+     "Trifil",
+     "trifil"
+    ],
+    [
+     "Hope",
+     "hope"
+    ],
+    [
+     "Duloren",
+     "duloren"
+    ],
+    [
+     "Valisere",
+     "valisere"
+    ]
+   ]
+  },
+  {
+   "key": "numeracao",
+   "label": "Numeração",
+   "categories": [
+    "calcados"
+   ],
+   "options": [
+    [
+     "16",
+     "16( - [a-z ]+)?$|tam(anho)? 16|numero 16|n 16|16/16"
+    ],
+    [
+     "17",
+     "17( - [a-z ]+)?$|tam(anho)? 17|numero 17|n 17|17/17"
+    ],
+    [
+     "18",
+     "18( - [a-z ]+)?$|tam(anho)? 18|numero 18|n 18|18/18"
+    ],
+    [
+     "19",
+     "19( - [a-z ]+)?$|tam(anho)? 19|numero 19|n 19|19/19"
+    ],
+    [
+     "20",
+     "20( - [a-z ]+)?$|tam(anho)? 20|numero 20|n 20|20/20"
+    ],
+    [
+     "21",
+     "21( - [a-z ]+)?$|tam(anho)? 21|numero 21|n 21|21/21"
+    ],
+    [
+     "22",
+     "22( - [a-z ]+)?$|tam(anho)? 22|numero 22|n 22|22/22"
+    ],
+    [
+     "23",
+     "23( - [a-z ]+)?$|tam(anho)? 23|numero 23|n 23|23/23"
+    ],
+    [
+     "24",
+     "24( - [a-z ]+)?$|tam(anho)? 24|numero 24|n 24|24/24"
+    ],
+    [
+     "25",
+     "25( - [a-z ]+)?$|tam(anho)? 25|numero 25|n 25|25/25"
+    ],
+    [
+     "26",
+     "26( - [a-z ]+)?$|tam(anho)? 26|numero 26|n 26|26/26"
+    ],
+    [
+     "27",
+     "27( - [a-z ]+)?$|tam(anho)? 27|numero 27|n 27|27/27"
+    ],
+    [
+     "28",
+     "28( - [a-z ]+)?$|tam(anho)? 28|numero 28|n 28|28/28"
+    ],
+    [
+     "29",
+     "29( - [a-z ]+)?$|tam(anho)? 29|numero 29|n 29|29/29"
+    ],
+    [
+     "30",
+     "30( - [a-z ]+)?$|tam(anho)? 30|numero 30|n 30|30/30"
+    ],
+    [
+     "31",
+     "31( - [a-z ]+)?$|tam(anho)? 31|numero 31|n 31|31/31"
+    ],
+    [
+     "32",
+     "32( - [a-z ]+)?$|tam(anho)? 32|numero 32|n 32|32/32"
+    ],
+    [
+     "33",
+     "33( - [a-z ]+)?$|tam(anho)? 33|numero 33|n 33|33/33"
+    ],
+    [
+     "34",
+     "34( - [a-z ]+)?$|tam(anho)? 34|numero 34|n 34|34/34"
+    ],
+    [
+     "35",
+     "35( - [a-z ]+)?$|tam(anho)? 35|numero 35|n 35|35/35"
+    ],
+    [
+     "36",
+     "36( - [a-z ]+)?$|tam(anho)? 36|numero 36|n 36|36/36"
+    ],
+    [
+     "37",
+     "37( - [a-z ]+)?$|tam(anho)? 37|numero 37|n 37|37/37"
+    ],
+    [
+     "38",
+     "38( - [a-z ]+)?$|tam(anho)? 38|numero 38|n 38|38/38"
+    ],
+    [
+     "39",
+     "39( - [a-z ]+)?$|tam(anho)? 39|numero 39|n 39|39/39"
+    ],
+    [
+     "40",
+     "40( - [a-z ]+)?$|tam(anho)? 40|numero 40|n 40|40/40"
+    ],
+    [
+     "41",
+     "41( - [a-z ]+)?$|tam(anho)? 41|numero 41|n 41|41/41"
+    ],
+    [
+     "42",
+     "42( - [a-z ]+)?$|tam(anho)? 42|numero 42|n 42|42/42"
+    ],
+    [
+     "43",
+     "43( - [a-z ]+)?$|tam(anho)? 43|numero 43|n 43|43/43"
+    ],
+    [
+     "44",
+     "44( - [a-z ]+)?$|tam(anho)? 44|numero 44|n 44|44/44"
+    ],
+    [
+     "45",
+     "45( - [a-z ]+)?$|tam(anho)? 45|numero 45|n 45|45/45"
+    ],
+    [
+     "46",
+     "46( - [a-z ]+)?$|tam(anho)? 46|numero 46|n 46|46/46"
+    ]
+   ]
+  },
+  {
+   "key": "marca",
+   "label": "Marca",
+   "categories": [
+    "calcados"
+   ],
+   "options": [
+    [
+     "Nike",
+     "nike"
+    ],
+    [
+     "Adidas",
+     "adidas"
+    ],
+    [
+     "Olympikus",
+     "olympikus"
+    ],
+    [
+     "Mizuno",
+     "mizuno"
+    ],
+    [
+     "Asics",
+     "asics"
+    ],
+    [
+     "Fila",
+     "fila"
+    ],
+    [
+     "Puma",
+     "puma"
+    ],
+    [
+     "Vans",
+     "vans"
+    ],
+    [
+     "Converse",
+     "converse"
+    ],
+    [
+     "New Balance",
+     "new balance"
+    ],
+    [
+     "Under Armour",
+     "under armour"
+    ],
+    [
+     "Penalty",
+     "penalty"
+    ],
+    [
+     "Umbro",
+     "umbro"
+    ],
+    [
+     "Topper",
+     "topper"
+    ],
+    [
+     "Vizzano",
+     "vizzano"
+    ],
+    [
+     "Moleca",
+     "moleca"
+    ],
+    [
+     "Beira Rio",
+     "beira rio"
+    ],
+    [
+     "Modare",
+     "modare"
+    ],
+    [
+     "Usaflex",
+     "usaflex"
+    ],
+    [
+     "Piccadilly",
+     "piccadilly"
+    ],
+    [
+     "Ramarim",
+     "ramarim"
+    ],
+    [
+     "Dakota",
+     "dakota"
+    ],
+    [
+     "Azaleia",
+     "azaleia"
+    ],
+    [
+     "Pegada",
+     "pegada"
+    ],
+    [
+     "Ferracini",
+     "ferracini"
+    ],
+    [
+     "Democrata",
+     "democrata"
+    ],
+    [
+     "Kidy",
+     "kidy"
+    ],
+    [
+     "Bibi",
+     "bibi"
+    ],
+    [
+     "Klin",
+     "klin"
+    ],
+    [
+     "Pampili",
+     "pampili"
+    ],
+    [
+     "On Running",
+     "on running"
+    ],
+    [
+     "Hoka",
+     "hoka"
+    ],
+    [
+     "Havaianas",
+     "havaianas"
+    ],
+    [
+     "Ipanema",
+     "ipanema"
+    ],
+    [
+     "Grendene",
+     "grendene"
+    ],
+    [
+     "Rider",
+     "rider"
+    ],
+    [
+     "Crocs",
+     "crocs"
+    ],
+    [
+     "Boaonda",
+     "boaonda"
+    ],
+    [
+     "Molekinha",
+     "molekinha"
+    ],
+    [
+     "Molekinho",
+     "molekinho"
+    ],
+    [
+     "Actvitta",
+     "actvitta"
+    ],
+    [
+     "Bottero",
+     "bottero"
+    ],
+    [
+     "Kildare",
+     "kildare"
+    ],
+    [
+     "Mississipi",
+     "mississipi"
+    ],
+    [
+     "Comfortflex",
+     "comfortflex"
+    ]
+   ]
+  },
+  {
+   "key": "tamanho_cama",
+   "label": "Tamanho",
+   "categories": [
+    "cama-mesa-banho"
+   ],
+   "options": [
+    [
+     "King",
+     "king|super king"
+    ],
+    [
+     "Queen",
+     "queen"
+    ],
+    [
+     "Casal",
+     "casal|duplo"
+    ],
+    [
+     "Solteiro",
+     "solteiro|solteirao|individual"
+    ],
+    [
+     "Berço / infantil",
+     "berco|mini cama|infantil"
+    ]
+   ]
+  },
+  {
+   "key": "fios",
+   "label": "Fios",
+   "categories": [
+    "cama-mesa-banho"
+   ],
+   "options": [
+    [
+     "Até 200 fios",
+     "([0-9]{2}|1[0-9]{2}|200) fios"
+    ],
+    [
+     "250 a 400 fios",
+     "(2[5-9][0-9]|3[0-9]{2}|400) fios"
+    ],
+    [
+     "Acima de 400 fios",
+     "(4[0-9][1-9]|4[1-9][0-9]|[5-9][0-9]{2}|1[0-9]{3}) fios"
+    ]
+   ]
+  },
+  {
+   "key": "material_movel",
+   "label": "Material",
+   "categories": [
+    "moveis"
+   ],
+   "options": [
+    [
+     "Estofado",
+     "estofad[oa]|tecido|veludo|linho|suede|courino|couro|boucle"
+    ],
+    [
+     "MDF / MDP",
+     "mdf|mdp"
+    ],
+    [
+     "Madeira maciça",
+     "madeira|macic[oa]|pinus|eucalipto|teca"
+    ],
+    [
+     "Metal",
+     "aco|ferro|metal|aluminio"
+    ],
+    [
+     "Vidro",
+     "vidro|espelhad[oa]"
+    ]
+   ]
+  },
+  {
+   "key": "material",
+   "label": "Material",
+   "categories": [
+    "cozinha-utilidades"
+   ],
+   "options": [
+    [
+     "Inox",
+     "inox|aco inoxidavel"
+    ],
+    [
+     "Antiaderente",
+     "antiaderente|teflon|ceramic[oa] antiaderente"
+    ],
+    [
+     "Ferro fundido",
+     "ferro fundido"
+    ],
+    [
+     "Vidro",
+     "vidro|borossilicato"
+    ],
+    [
+     "Cerâmica / porcelana",
+     "ceramica|porcelana|stoneware|faianca"
+    ],
+    [
+     "Alumínio",
+     "aluminio"
+    ],
+    [
+     "Plástico",
+     "plastico|polipropileno|policarbonato|acrilico"
+    ],
+    [
+     "Madeira / bambu",
+     "madeira|bambu"
+    ],
+    [
+     "Silicone",
+     "silicone"
+    ]
+   ]
+  },
+  {
+   "key": "cor_luz",
+   "label": "Cor da luz",
+   "categories": [
+    "iluminacao"
+   ],
+   "options": [
+    [
+     "Branco frio",
+     "branco frio|branca fria|6[0-9]00 ?k|5[0-9]00 ?k|luz branca|branca"
+    ],
+    [
+     "Branco neutro",
+     "branco neutro|4[0-9]00 ?k"
+    ],
+    [
+     "Branco quente",
+     "branco quente|amarela|3[0-9]00 ?k|2[0-9]00 ?k|quente"
+    ],
+    [
+     "RGB / colorida",
+     "rgb|colorid[ao]|multicor"
+    ]
+   ]
+  },
+  {
+   "key": "marca",
+   "label": "Marca",
+   "categories": [
+    "casa-decoracao"
+   ],
+   "options": [
+    [
+     "Tramontina",
+     "tramontina"
+    ],
+    [
+     "Brinox",
+     "brinox"
+    ],
+    [
+     "Oxford",
+     "oxford"
+    ],
+    [
+     "Rochedo",
+     "rochedo"
+    ],
+    [
+     "Panelux",
+     "panelux"
+    ],
+    [
+     "MTA",
+     "mta"
+    ],
+    [
+     "Coza",
+     "coza"
+    ],
+    [
+     "Le Creuset",
+     "le creuset"
+    ],
+    [
+     "Ceraflame",
+     "ceraflame"
+    ],
+    [
+     "Electrolux",
+     "electrolux"
+    ],
+    [
+     "Germer",
+     "germer"
+    ],
+    [
+     "Nadir",
+     "nadir"
+    ],
+    [
+     "Ruvolo",
+     "ruvolo"
+    ],
+    [
+     "Haus Concept",
+     "haus concept"
+    ],
+    [
+     "Wolff",
+     "wolff"
+    ],
+    [
+     "Lyor",
+     "lyor"
+    ],
+    [
+     "Buddemeyer",
+     "buddemeyer"
+    ],
+    [
+     "Santista",
+     "santista"
+    ],
+    [
+     "Artex",
+     "artex"
+    ],
+    [
+     "Altenburg",
+     "altenburg"
+    ],
+    [
+     "Teka",
+     "teka"
+    ],
+    [
+     "Karsten",
+     "karsten"
+    ],
+    [
+     "Döhler",
+     "dohler"
+    ],
+    [
+     "Trussardi",
+     "trussardi"
+    ],
+    [
+     "Sultan",
+     "sultan"
+    ],
+    [
+     "Camesa",
+     "camesa"
+    ],
+    [
+     "Carraro",
+     "carraro"
+    ],
+    [
+     "Kappesberg",
+     "kappesberg"
+    ],
+    [
+     "Madesa",
+     "madesa"
+    ],
+    [
+     "Poliman",
+     "poliman"
+    ],
+    [
+     "Henn",
+     "henn"
+    ],
+    [
+     "Itatiaia",
+     "itatiaia"
+    ],
+    [
+     "Bertolini",
+     "bertolini"
+    ],
+    [
+     "Politorno",
+     "politorno"
+    ],
+    [
+     "Lenny Niemeyer",
+     "lenny niemeyer"
+    ]
+   ]
+  },
+  {
+   "key": "franquia",
+   "label": "Personagem / franquia",
+   "categories": [
+    "bebes-brinquedos",
+    "livros"
+   ],
+   "options": [
+    [
+     "Marvel",
+     "marvel|homem[- ]aranha|spider[- ]?man|vingadores|avengers|x[- ]men|wolverine|deadpool|hulk|thor|homem de ferro|iron man|capitao america|pantera negra"
+    ],
+    [
+     "DC",
+     "dc comics|batman|superman|mulher[- ]maravilha|flash|coringa|liga da justica|aquaman"
+    ],
+    [
+     "Star Wars",
+     "star wars|mandalorian|grogu|darth|stormtrooper"
+    ],
+    [
+     "Disney",
+     "disney|mickey|minnie|frozen|stitch|toy story|princesa|moana|pixar|encanto"
+    ],
+    [
+     "Harry Potter",
+     "harry potter|hogwarts"
+    ],
+    [
+     "Pokémon",
+     "pokemon|pikachu"
+    ],
+    [
+     "Dragon Ball",
+     "dragon ball|goku"
+    ],
+    [
+     "One Piece",
+     "one piece|luffy"
+    ],
+    [
+     "Naruto",
+     "naruto|boruto"
+    ],
+    [
+     "Animes",
+     "jujutsu|demon slayer|attack on titan|ataque dos titas|my hero|chainsaw|bleach|hunter x hunter|spy x family|jojo"
+    ],
+    [
+     "Super Mario",
+     "super mario|mario bros|mario galaxy|yoshi|luigi"
+    ],
+    [
+     "Sonic",
+     "sonic"
+    ],
+    [
+     "Minecraft",
+     "minecraft"
+    ],
+    [
+     "Barbie",
+     "barbie"
+    ],
+    [
+     "Hot Wheels",
+     "hot wheels"
+    ],
+    [
+     "Patrulha Canina",
+     "patrulha canina|paw patrol"
+    ],
+    [
+     "Peppa Pig",
+     "peppa"
+    ],
+    [
+     "Stranger Things",
+     "stranger things"
+    ]
+   ]
+  },
+  {
+   "key": "tipo_colecionavel",
+   "label": "Tipo",
+   "categories": [
+    "colecionaveis"
+   ],
+   "options": [
+    [
+     "Funko Pop!",
+     "funko|pop"
+    ],
+    [
+     "Cards / TCG",
+     "cards?|tcg|booster|deck"
+    ],
+    [
+     "Estátua / busto",
+     "estatuas?|estatuetas?|busto|diorama"
+    ],
+    [
+     "Action figure",
+     "action figure|figura|figure|boneco articulado"
+    ]
+   ]
+  },
+  {
+   "key": "marca",
+   "label": "Marca",
+   "categories": [
+    "bebes-brinquedos"
+   ],
+   "options": [
+    [
+     "Mattel",
+     "mattel"
+    ],
+    [
+     "Hasbro",
+     "hasbro"
+    ],
+    [
+     "Estrela",
+     "estrela"
+    ],
+    [
+     "Candide",
+     "candide"
+    ],
+    [
+     "Fun",
+     "fun"
+    ],
+    [
+     "Sunny",
+     "sunny"
+    ],
+    [
+     "Toyng",
+     "toyng"
+    ],
+    [
+     "Multikids",
+     "multikids"
+    ],
+    [
+     "Lego",
+     "lego"
+    ],
+    [
+     "Spin Master",
+     "spin master"
+    ],
+    [
+     "Funko",
+     "funko"
+    ],
+    [
+     "Bandai",
+     "bandai"
+    ],
+    [
+     "Fisher-Price",
+     "fisher[- ]?price"
+    ],
+    [
+     "Hot Wheels",
+     "hot wheels"
+    ],
+    [
+     "Barbie",
+     "barbie"
+    ],
+    [
+     "Our Generation",
+     "our generation"
+    ],
+    [
+     "Magic Mixies",
+     "magic mixies"
+    ],
+    [
+     "Baby Alive",
+     "baby alive"
+    ],
+    [
+     "Nerf",
+     "nerf"
+    ],
+    [
+     "Polly",
+     "polly"
+    ],
+    [
+     "Monster High",
+     "monster high"
+    ],
+    [
+     "Pura Diversão",
+     "pura diversao"
+    ],
+    [
+     "Cotiplás",
+     "cotiplas"
+    ],
+    [
+     "Bandeirante",
+     "bandeirante"
+    ],
+    [
+     "Xalingo",
+     "xalingo"
+    ],
+    [
+     "Homeplay",
+     "homeplay"
+    ],
+    [
+     "Elka",
+     "elka"
+    ],
+    [
+     "Roma",
+     "roma"
+    ]
+   ]
+  },
+  {
+   "key": "formato",
+   "label": "Formato",
+   "categories": [
+    "livros"
+   ],
+   "options": [
+    [
+     "Box / coleção",
+     "box|colecao|kit [0-9]+ livros"
+    ],
+    [
+     "Capa dura",
+     "capa dura"
+    ],
+    [
+     "Edição de bolso",
+     "bolso|pocket"
+    ],
+    [
+     "Volume de série",
+     "vol(ume)? ?[0-9]+|[a-z] [0-9]{1,3}$"
+    ]
+   ]
+  },
+  {
+   "key": "tipo_perfume",
+   "label": "Concentração",
+   "categories": [
+    "perfumes"
+   ],
+   "options": [
+    [
+     "Eau de Parfum",
+     "eau de parfum|edp|parfum|extrait"
+    ],
+    [
+     "Eau de Toilette",
+     "eau de toilette|edt"
+    ],
+    [
+     "Colônia",
+     "colonia|deo[- ]?colonia|cologne"
+    ],
+    [
+     "Body splash",
+     "body splash|body mist"
+    ]
+   ]
+  },
+  {
+   "key": "volume_ml",
+   "label": "Volume",
+   "categories": [
+    "perfumes",
+    "cabelos",
+    "pele-corpo"
+   ],
+   "options": [
+    [
+     "Até 50 ml",
+     "([0-9]|[1-4][0-9]|50) ?ml"
+    ],
+    [
+     "51 a 100 ml",
+     "(5[1-9]|[6-9][0-9]|100) ?ml"
+    ],
+    [
+     "101 a 250 ml",
+     "(1[0-9][1-9]|1[1-9][0-9]|2[0-4][0-9]|250) ?ml"
+    ],
+    [
+     "Acima de 250 ml",
+     "(2[5-9][1-9]|[3-9][0-9]{2}|[0-9]{4}) ?ml|[0-9]+ ?l(itros?)?"
+    ]
+   ]
+  },
+  {
+   "key": "marca",
+   "label": "Marca",
+   "categories": [
+    "beleza",
+    "saude"
+   ],
+   "options": [
+    [
+     "Natura",
+     "natura"
+    ],
+    [
+     "O Boticário",
+     "o boticario"
+    ],
+    [
+     "Eudora",
+     "eudora"
+    ],
+    [
+     "Avon",
+     "avon"
+    ],
+    [
+     "L'Oréal",
+     "l'?oreal"
+    ],
+    [
+     "Nivea",
+     "nivea"
+    ],
+    [
+     "Dove",
+     "dove"
+    ],
+    [
+     "Neutrogena",
+     "neutrogena"
+    ],
+    [
+     "La Roche-Posay",
+     "la roche[- ]?posay"
+    ],
+    [
+     "Vichy",
+     "vichy"
+    ],
+    [
+     "CeraVe",
+     "cerave"
+    ],
+    [
+     "Eucerin",
+     "eucerin"
+    ],
+    [
+     "Johnson's",
+     "johnson'?s"
+    ],
+    [
+     "Granado",
+     "granado"
+    ],
+    [
+     "Pantene",
+     "pantene"
+    ],
+    [
+     "Elseve",
+     "elseve"
+    ],
+    [
+     "Seda",
+     "seda"
+    ],
+    [
+     "TRESemmé",
+     "tresemme"
+    ],
+    [
+     "Kérastase",
+     "kerastase"
+    ],
+    [
+     "Wella",
+     "wella"
+    ],
+    [
+     "Amakha Paris",
+     "amakha paris"
+    ],
+    [
+     "Adidas",
+     "adidas"
+    ],
+    [
+     "Rexona",
+     "rexona"
+    ],
+    [
+     "Monange",
+     "monange"
+    ],
+    [
+     "Garnier",
+     "garnier"
+    ],
+    [
+     "Bioderma",
+     "bioderma"
+    ],
+    [
+     "Avène",
+     "avene"
+    ],
+    [
+     "Dermacyd",
+     "dermacyd"
+    ],
+    [
+     "Episol",
+     "episol"
+    ],
+    [
+     "Sundown",
+     "sundown"
+    ],
+    [
+     "Colgate",
+     "colgate"
+    ],
+    [
+     "Oral-B",
+     "oral[- ]?b"
+    ],
+    [
+     "Sensodyne",
+     "sensodyne"
+    ],
+    [
+     "Gillette",
+     "gillette"
+    ],
+    [
+     "Always",
+     "always"
+    ],
+    [
+     "Intimus",
+     "intimus"
+    ],
+    [
+     "Carolina Herrera",
+     "carolina herrera"
+    ],
+    [
+     "Paco Rabanne",
+     "paco rabanne"
+    ],
+    [
+     "Calvin Klein",
+     "calvin klein"
+    ],
+    [
+     "Lancôme",
+     "lancome"
+    ],
+    [
+     "Dior",
+     "dior"
+    ],
+    [
+     "Chanel",
+     "chanel"
+    ],
+    [
+     "Antonio Banderas",
+     "antonio banderas"
+    ],
+    [
+     "Azzaro",
+     "azzaro"
+    ],
+    [
+     "Hugo Boss",
+     "hugo boss"
+    ],
+    [
+     "Jean Paul Gaultier",
+     "jean paul gaultier"
+    ],
+    [
+     "Ralph Lauren",
+     "ralph lauren"
+    ],
+    [
+     "Mahogany",
+     "mahogany"
+    ],
+    [
+     "Jequiti",
+     "jequiti"
+    ],
+    [
+     "Phebo",
+     "phebo"
+    ]
+   ]
+  },
+  {
+   "key": "forma",
+   "label": "Apresentação",
+   "categories": [
+    "medicamentos",
+    "vitaminas"
+   ],
+   "options": [
+    [
+     "Comprimidos",
+     "comprimidos?|cpr|comp rev|drageas?|mastigave(l|is)"
+    ],
+    [
+     "Cápsulas",
+     "capsulas?|caps|cps"
+    ],
+    [
+     "Gotas",
+     "gotas|gts"
+    ],
+    [
+     "Xarope / solução",
+     "xarope|solucao|suspensao|frasco"
+    ],
+    [
+     "Spray",
+     "spray|aerossol|jato"
+    ],
+    [
+     "Pomada / creme / gel",
+     "pomada|creme|gel|unguento"
+    ],
+    [
+     "Sachê / pó",
+     "saches?|sache|po |em po|efervescente"
+    ]
+   ]
+  },
+  {
+   "key": "generico",
+   "label": "Tipo",
+   "categories": [
+    "medicamentos"
+   ],
+   "options": [
+    [
+     "Genérico",
+     "generico"
+    ]
+   ]
+  },
+  {
+   "key": "tipo_bola",
+   "label": "Modalidade",
+   "categories": [
+    "futebol-coletivos"
+   ],
+   "options": [
+    [
+     "Futsal",
+     "futsal|salao"
+    ],
+    [
+     "Society",
+     "society|futebol 7"
+    ],
+    [
+     "Campo",
+     "campo"
+    ],
+    [
+     "Vôlei",
+     "volei"
+    ],
+    [
+     "Basquete",
+     "basquete"
+    ],
+    [
+     "Handebol",
+     "handebol"
+    ],
+    [
+     "Beach soccer",
+     "beach soccer|futebol de areia|areia"
+    ]
+   ]
+  },
+  {
+   "key": "marca",
+   "label": "Marca",
+   "categories": [
+    "esporte-fitness"
+   ],
+   "options": [
+    [
+     "Penalty",
+     "penalty"
+    ],
+    [
+     "Umbro",
+     "umbro"
+    ],
+    [
+     "Topper",
+     "topper"
+    ],
+    [
+     "Nike",
+     "nike"
+    ],
+    [
+     "Adidas",
+     "adidas"
+    ],
+    [
+     "Kanxa",
+     "kanxa"
+    ],
+    [
+     "Mikasa",
+     "mikasa"
+    ],
+    [
+     "Wilson",
+     "wilson"
+    ],
+    [
+     "Spalding",
+     "spalding"
+    ],
+    [
+     "Puma",
+     "puma"
+    ],
+    [
+     "Speedo",
+     "speedo"
+    ],
+    [
+     "Hammerhead",
+     "hammerhead"
+    ],
+    [
+     "Mormaii",
+     "mormaii"
+    ],
+    [
+     "Realtex",
+     "realtex"
+    ],
+    [
+     "Poker",
+     "poker"
+    ],
+    [
+     "Vollo",
+     "vollo"
+    ],
+    [
+     "Yins",
+     "yins"
+    ],
+    [
+     "Lance Livre",
+     "lance livre"
+    ],
+    [
+     "Pangue",
+     "pangue"
+    ],
+    [
+     "Convoy",
+     "convoy"
+    ],
+    [
+     "MB Fit",
+     "mb fit"
+    ],
+    [
+     "Growth",
+     "growth"
+    ],
+    [
+     "Max Titanium",
+     "max titanium"
+    ],
+    [
+     "Integralmedica",
+     "integralmedica"
+    ],
+    [
+     "Probiótica",
+     "probiotica"
+    ],
+    [
+     "Dux Nutrition",
+     "dux nutrition"
+    ],
+    [
+     "Black Skull",
+     "black skull"
+    ]
+   ]
+  },
+  {
+   "key": "porte",
+   "label": "Porte",
+   "categories": [
+    "pet"
+   ],
+   "options": [
+    [
+     "Pequeno",
+     "porte pequeno|pequeno porte|raca pequena|racas pequenas|mini"
+    ],
+    [
+     "Médio",
+     "porte medio|medio porte|raca media|racas medias"
+    ],
+    [
+     "Grande",
+     "porte grande|grande porte|raca grande|racas grandes|gigante"
+    ]
+   ]
+  },
+  {
+   "key": "tipo_vinho",
+   "label": "Tipo",
+   "categories": [
+    "bebidas"
+   ],
+   "options": [
+    [
+     "Espumante",
+     "espumante|prosecco|champagne|cava|lambrusco"
+    ],
+    [
+     "Tinto",
+     "tinto"
+    ],
+    [
+     "Branco",
+     "branco"
+    ],
+    [
+     "Rosé",
+     "rose"
+    ],
+    [
+     "Licoroso / sobremesa",
+     "porto|licoroso|moscatel|sobremesa"
+    ]
+   ]
+  },
+  {
+   "key": "uva",
+   "label": "Uva",
+   "categories": [
+    "bebidas"
+   ],
+   "options": [
+    [
+     "Cabernet Sauvignon",
+     "cabernet sauvignon|cabernet"
+    ],
+    [
+     "Merlot",
+     "merlot"
+    ],
+    [
+     "Malbec",
+     "malbec"
+    ],
+    [
+     "Carménère",
+     "carmenere"
+    ],
+    [
+     "Pinot Noir",
+     "pinot noir"
+    ],
+    [
+     "Chardonnay",
+     "chardonnay"
+    ],
+    [
+     "Sauvignon Blanc",
+     "sauvignon blanc"
+    ],
+    [
+     "Tannat",
+     "tannat"
+    ],
+    [
+     "Syrah",
+     "syrah|shiraz"
+    ],
+    [
+     "Tempranillo",
+     "tempranillo"
+    ],
+    [
+     "Moscato",
+     "moscato|moscatel"
+    ]
+   ]
+  }
+ ]
+}
