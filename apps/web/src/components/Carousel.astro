@@ -1,0 +1,35 @@
+---
+/**
+ * Carrossel horizontal em uma linha (desktop e mobile).
+ * Rolagem nativa com scroll-snap; setas no desktop; bordas com fade.
+ * O comportamento (setas, estados) fica no script global do layout ([data-carousel]).
+ */
+interface Props {
+  /** Rótulo acessível da lista. */
+  label: string;
+  /** Classes da lista (gap etc.). */
+  class?: string;
+  /** Tema das setas: claro (fundo branco) ou escuro (sobre fundo azul). */
+  tone?: "light" | "dark";
+  /** Tamanho das setas. */
+  size?: "sm" | "md";
+}
+const { label, class: cls = "gap-3", tone = "light", size = "md" } = Astro.props;
+const btn =
+  tone === "dark"
+    ? "bg-brand-600 text-white hover:bg-accent-500 hover:text-brand-900"
+    : "bg-white text-brand-900 border border-brand-100 shadow-md hover:border-brand-600";
+const dim = size === "sm" ? "h-7 w-7" : "h-10 w-10";
+---
+
+<div class="relative" data-carousel>
+  <button type="button" data-prev aria-label="Anterior" class={`absolute left-0 top-1/2 z-10 hidden -translate-y-1/2 items-center justify-center rounded-full ${dim} ${btn} transition disabled:pointer-events-none disabled:opacity-0 md:flex`}>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+  </button>
+  <ul data-track aria-label={label} class={`flex snap-x snap-mandatory overflow-x-auto scroll-smooth overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${cls}`}>
+    <slot />
+  </ul>
+  <button type="button" data-next aria-label="Próximo" class={`absolute right-0 top-1/2 z-10 hidden -translate-y-1/2 items-center justify-center rounded-full ${dim} ${btn} transition disabled:pointer-events-none disabled:opacity-0 md:flex`}>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+  </button>
+</div>
