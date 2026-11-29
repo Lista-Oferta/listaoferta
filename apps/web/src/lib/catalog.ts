@@ -38,7 +38,7 @@ export async function getCategories(): Promise<Category[]> {
     return catCache?.data ?? [];
   }
   const list = (data ?? []) as unknown as Category[];
-  catCache = { at: Date.now(), data: list };
+  if (list.length) catCache = { at: Date.now(), data: list };
   return list;
 }
 

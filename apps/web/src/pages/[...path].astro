@@ -6,6 +6,7 @@
  * packages/db/taxonomy/reserved.json.
  */
 import Base from "../layouts/Base.astro";
+import { toJsonLd } from "../lib/jsonld";
 import Carousel from "../components/Carousel.astro";
 import SearchListing from "../components/SearchListing.astro";
 import { hasActiveFilters, parseSearchParams, searchProducts } from "../lib/search";
@@ -59,7 +60,7 @@ if (error) Astro.response.headers.set("Cache-Control", "no-store");
 ---
 
 <Base title={title} description={description} noindex={filtered} canonical={canonical}>
-  <script type="application/ld+json" slot="head" set:html={JSON.stringify(breadcrumb)} />
+  <script type="application/ld+json" slot="head" set:html={toJsonLd(breadcrumb)} />
 
   <section class="hero-grid relative overflow-hidden text-white">
     {cat.image_url && (

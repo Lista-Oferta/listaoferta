@@ -4,6 +4,7 @@
  * comparação entre lojas, histórico de preço, cupons das lojas e produtos parecidos.
  */
 import Base from "../../layouts/Base.astro";
+import { toJsonLd } from "../../lib/jsonld";
 import CouponCard from "../../components/CouponCard.astro";
 import CouponModal from "../../components/CouponModal.astro";
 import ProductCard from "../../components/ProductCard.astro";
@@ -192,7 +193,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=120, s-maxage=600, 
 ---
 
 <Base title={title} description={description}>
-  <script type="application/ld+json" slot="head" set:html={JSON.stringify(jsonLd)} />
+  <script type="application/ld+json" slot="head" set:html={toJsonLd(jsonLd)} />
 
   <div class="bg-paper">
     <div class="mx-auto max-w-7xl px-4 pb-10 pt-5">
