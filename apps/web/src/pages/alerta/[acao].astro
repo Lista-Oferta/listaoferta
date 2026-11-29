@@ -1,0 +1,42 @@
+---
+/** Confirmar ou cancelar um alerta de preço pelo link do e-mail: /alerta/confirmar?t=… · /alerta/cancelar?t=… */
+import Base from "../../layouts/Base.astro";
+import { serviceDb } from "../../lib/db";
+
+const acao = Astro.params.acao;
+const token = Astro.url.searchParams.get("t") ?? "";
+if (acao !== "confirmar" && acao !== "cancelar") return new Response(null, { status: 404 });
+const valid = /^[0-9a-f-]{36}$/i.test(token);
+
+let ok = false;
+let product: { slug: string; title: string } | null = null;
+const db = serviceDb();
+if (valid && db) {
+  const changes = acao === "confirmar" ? { confirmed: true, confirmed_at: new Date().toISOString(), active: true } : { active: false };
+  const { data } = await db.from("price_alerts").update(changes).eq("token", token).select("products(slug, title)").maybeSingle();
+  ok = !!data;
+  product = (data as { products?: { slug: string; title: string } } | null)?.products ?? null;
+}
+Astro.response.headers.set("Cache-Control", "no-store");
+Astro.response.headers.set("X-Robots-Tag", "noindex");
+const title = !ok ? "Link inválido ou expirado" : acao === "confirmar" ? "Alerta confirmado" : "Alerta cancelado";
+---
+
+<Base title={`${title} | ListaOferta`} noindex>
+  <section class="hero-grid text-white">
+    <div class="mx-auto max-w-3xl px-4 py-14 text-center md:py-20">
+      <h1 class="text-[1.9rem] font-bold md:text-[2.6rem]">{title}</h1>
+      <p class="mt-3 text-brand-100">
+        {!ok
+          ? "Não encontramos este alerta. Crie um novo na página do produto."
+          : acao === "confirmar"
+            ? `Vamos avisar por e-mail quando o preço baixar${product ? `: ${product.title}` : ""}.`
+            : "Você não vai mais receber avisos deste produto."}
+      </p>
+      <div class="mt-8 flex flex-wrap justify-center gap-3">
+        {product && <a href={`/produto/${product.slug}`} class="btn-cta press rounded-2xl px-6 py-3">Ver o produto</a>}
+        <a href="/" class="press rounded-2xl border border-white/20 px-6 py-3 font-semibold hover:border-white/50">Ir para a página inicial</a>
+      </div>
+    </div>
+  </section>
+</Base>
