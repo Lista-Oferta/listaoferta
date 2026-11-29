@@ -4,21 +4,24 @@ import DealsGrid from "../components/DealsGrid.astro";
 import CouponCard from "../components/CouponCard.astro";
 import CouponModal from "../components/CouponModal.astro";
 import Carousel from "../components/Carousel.astro";
-import { categoryUrl, getMenuCategories, getCoupons, getFeaturedStores, getStats } from "../lib/catalog";
-import { getDeals } from "../lib/deals";
+import StoreTiles from "../components/StoreTiles.astro";
+import { categoryUrl, getMenuCategories, getFeaturedStores, getStats } from "../lib/catalog";
+import { getHomeCuration, getSection } from "../lib/home";
 
-const selected = Astro.url.searchParams.get("categoria");
-
-const [categories, deals, coupons, stats, stores] = await Promise.all([
+const [categories, curation, stats, stores] = await Promise.all([
   getMenuCategories(),
-  getDeals(selected),
-  getCoupons({ limit: 6 }),
+  getHomeCuration(),
   getStats(),
   getFeaturedStores(18),
 ]);
 
 const withProducts = categories;
-const chips = [...withProducts].sort((a, b) => b.products - a.products).slice(0, 7);
+// Vitrines curadas (public.home_sections): a escolhida pela URL ou a primeira
+const sections = curation.sections;
+const selected = Astro.url.searchParams.get("secao");
+const current = sections.find((x) => x.key === selected) ?? sections[0] ?? null;
+const dealProducts = await getSection(current?.key);
+const coupons = curation.coupons.slice(0, 6);
 const fmt = (n: number) => n.toLocaleString("pt-BR");
 const site = Astro.site!;
 
@@ -99,6 +102,9 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=600, s
     </div>
   </section>
 
+  <!-- Lojas com cupons -->
+  <StoreTiles stores={curation.stores} />
+
   <!-- Categorias (carrossel em uma linha) -->
   {withProducts.length > 0 && (
     <section class="mx-auto max-w-7xl px-4 pt-8 md:pt-10" aria-labelledby="h-cats">
@@ -129,17 +135,19 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=600, s
   <section class="mx-auto grid max-w-7xl gap-8 px-4 py-8 md:py-10 lg:grid-cols-[1fr_360px]">
     <div id="destaques" class="min-w-0" aria-labelledby="h-deals">
       <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 id="h-deals" class="text-xl font-extrabold text-brand-900 md:text-2xl">Ofertas em destaque</h2>
-        <a href={deals.category ? `${categoryUrl(deals.category)}?ordem=desconto` : "/busca?ordem=desconto"} class="text-sm font-semibold text-brand-600 hover:underline" id="deals-more">Ver todas ›</a>
+        <div>
+          <h2 id="h-deals" class="text-xl font-extrabold text-brand-900 md:text-2xl">Ofertas em destaque</h2>
+          <p id="deals-sub" class="text-sm text-muted">{current?.subtitle ?? ""}</p>
+        </div>
+        <a href="/busca?ordem=desconto" class="text-sm font-semibold text-brand-600 hover:underline">Ver todas ›</a>
       </div>
-      <nav class="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 text-sm md:mx-0 md:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Filtrar destaques por categoria" id="deal-chips">
-        <a href="/#destaques" data-cat="" class={`shrink-0 rounded-full border px-3 py-1.5 font-medium ${!selected ? "border-brand-900 bg-brand-900 text-white" : "border-brand-100 bg-white text-brand-900 hover:border-brand-600"}`}>Todas</a>
-        {chips.map((c) => (
-          <a href={`/?categoria=${c.slug}#destaques`} data-cat={c.slug} class={`shrink-0 rounded-full border px-3 py-1.5 font-medium ${selected === c.slug ? "border-brand-900 bg-brand-900 text-white" : "border-brand-100 bg-white text-brand-900 hover:border-brand-600"}`}>{c.name}</a>
+      <nav class="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 text-sm md:mx-0 md:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Vitrines" id="deal-chips">
+        {sections.map((x) => (
+          <a href={`/?secao=${x.key}#destaques`} data-sec={x.key} data-sub={x.subtitle ?? ""} class={`shrink-0 rounded-full border px-3.5 py-1.5 font-semibold ${current?.key === x.key ? "border-brand-900 bg-brand-900 text-white" : "border-brand-100 bg-white text-brand-900 hover:border-brand-600"}`}>{x.title}</a>
         ))}
       </nav>
       <div id="deals-grid" class="transition-opacity max-sm:[&_.grid>*:nth-child(n+9)]:hidden" aria-live="polite">
-        <DealsGrid products={deals.products} />
+        <DealsGrid products={dealProducts} />
       </div>
     </div>
 
@@ -208,15 +216,16 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=600, s
   <CouponModal />
 
   <script>
-    // Filtro de categorias dos destaques: troca a grade sem recarregar a página
+    // Vitrines dos destaques: troca a grade sem recarregar a página
     const chips = document.getElementById("deal-chips");
     const grid = document.getElementById("deals-grid");
-    const more = document.getElementById("deals-more") as HTMLAnchorElement | null;
+    const sub = document.getElementById("deals-sub");
     chips?.addEventListener("click", async (e) => {
-      const a = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[data-cat]");
+      const a = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[data-sec]");
       if (!a || !grid) return;
       e.preventDefault();
-      const cat = a.dataset.cat ?? "";
+      const sec = a.dataset.sec ?? "";
+      if (sub) sub.textContent = a.dataset.sub ?? "";
       chips.querySelectorAll("a").forEach((x) => {
         const on = x === a;
         x.classList.toggle("bg-brand-900", on); x.classList.toggle("text-white", on); x.classList.toggle("border-brand-900", on);
@@ -224,10 +233,9 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=600, s
       });
       grid.style.opacity = "0.4";
       try {
-        const res = await fetch(`/partials/destaques${cat ? `?categoria=${encodeURIComponent(cat)}` : ""}`);
+        const res = await fetch(`/partials/destaques?secao=${encodeURIComponent(sec)}`);
         grid.innerHTML = await res.text();
-        if (more) more.href = cat ? `/${cat}?ordem=desconto` : "/busca?ordem=desconto";
-        history.replaceState(null, "", cat ? `/?categoria=${cat}#destaques` : "/#destaques");
+        history.replaceState(null, "", `/?secao=${sec}#destaques`);
       } catch {
         location.href = a.href;
       } finally {
