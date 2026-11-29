@@ -1,0 +1,28 @@
+---
+/**
+ * Cupons ativos de uma loja dentro do post.
+ * <CuponsDaLoja loja="netshoes" limite={4} />
+ */
+import CouponCard from "../CouponCard.astro";
+import { getCoupons } from "../../lib/catalog";
+
+interface Props {
+  loja: string;
+  limite?: number;
+}
+const { loja, limite = 4 } = Astro.props;
+const coupons = await getCoupons({ storeSlug: loja, limit: Math.min(limite, 12) }).catch(() => []);
+---
+
+{coupons.length > 0 ? (
+  <div class="not-prose my-8">
+    <div class="grid gap-3 sm:grid-cols-2">
+      {coupons.map((c) => <CouponCard coupon={c} />)}
+    </div>
+    <a href={`/loja/${loja}`} class="mt-3 inline-block text-sm font-semibold text-brand-600 hover:underline">Ver todos os cupons e ofertas da loja</a>
+  </div>
+) : (
+  <p class="not-prose my-6 rounded-2xl bg-brand-50 p-4 text-sm text-muted">
+    Nenhum cupom ativo desta loja agora. <a href={`/loja/${loja}`} class="font-semibold text-brand-600 hover:underline">Veja as ofertas da loja</a>.
+  </p>
+)}

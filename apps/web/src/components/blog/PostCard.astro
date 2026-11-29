@@ -1,0 +1,28 @@
+---
+import { BLOG_CATEGORIES, formatDate, postUrl, readingMinutes, type Post } from "../../lib/blog";
+
+interface Props {
+  post: Post;
+  big?: boolean;
+}
+const { post, big = false } = Astro.props;
+const d = post.data;
+---
+
+<a href={postUrl(post)} class={`lift press group flex flex-col overflow-hidden rounded-3xl border border-brand-100/70 bg-white ${big ? "md:flex-row" : ""}`}>
+  <div class={`relative overflow-hidden bg-brand-900 ${big ? "aspect-[16/9] md:aspect-auto md:w-3/5" : "aspect-[16/9]"}`}>
+    {d.cover ? (
+      <img src={d.cover} alt={d.coverAlt ?? ""} width="800" height="450" loading={big ? "eager" : "lazy"} decoding="async" class="zoom-img h-full w-full object-cover" />
+    ) : (
+      <div class="hero-grid flex h-full w-full items-end p-5">
+        <span class="font-display text-2xl font-bold leading-tight text-white/90">{d.title}</span>
+      </div>
+    )}
+  </div>
+  <div class={`flex flex-1 flex-col p-5 ${big ? "md:justify-center md:p-8" : ""}`}>
+    <p class="text-xs font-semibold uppercase tracking-wide text-brand-600">{BLOG_CATEGORIES[d.category].name}</p>
+    <h3 class={`mt-2 font-display font-bold leading-snug text-brand-900 group-hover:text-brand-600 ${big ? "text-2xl md:text-3xl" : "text-lg"}`}>{d.title}</h3>
+    <p class={`mt-2 text-sm text-muted ${big ? "" : "line-clamp-2"}`}>{d.description}</p>
+    <p class="mt-auto pt-4 text-xs text-muted">{formatDate(d.updated ?? d.date)} · {readingMinutes(post.body)} min de leitura</p>
+  </div>
+</a>

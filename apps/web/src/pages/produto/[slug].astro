@@ -5,6 +5,7 @@
  */
 import Base from "../../layouts/Base.astro";
 import { toJsonLd } from "../../lib/jsonld";
+import { productLd } from "../../lib/schema";
 import CouponCard from "../../components/CouponCard.astro";
 import CouponModal from "../../components/CouponModal.astro";
 import ProductCard from "../../components/ProductCard.astro";
@@ -167,28 +168,28 @@ const alertsOn = emailEnabled() && !!best;
 const suggestedTarget = best ? Math.max(1, Math.floor(Number(best.price) * 0.9)) : 0;
 const similarProducts = (similar?.hits ?? []).filter((p) => p.slug !== product.slug).slice(0, 8);
 
-const jsonLd = {
-  "@context": "https://schema.org",
-  "@type": "Product",
-  name: product.title,
-  image: product.image_url ?? undefined,
-  description: product.description ?? undefined,
-  gtin: product.gtin ?? undefined,
-  brand: brand ? { "@type": "Brand", name: brand } : undefined,
-  offers: inStock.length
-    ? {
-        "@type": "AggregateOffer",
-        priceCurrency: "BRL",
-        lowPrice: Number(product.min_price ?? best?.price),
-        highPrice: Number(product.max_price ?? best?.price),
-        offerCount: inStock.length,
-        availability: "https://schema.org/InStock",
-        url: new URL(`/produto/${product.slug}`, Astro.site).href,
-      }
-    : undefined,
-  url: new URL(`/produto/${product.slug}`, Astro.site).href,
-  category: product.categories?.name ?? undefined,
-};
+const jsonLd = productLd(
+  {
+    slug: product.slug,
+    title: product.title,
+    description: product.description,
+    image: product.image_url,
+    gtin: product.gtin,
+    brand,
+    category: product.categories?.name,
+    attrs: product.attrs,
+    attrLabel: (k) => attrLabel(k, product.categories?.slug),
+    offers: offers.map((o) => ({
+      price: Number(o.price),
+      store: o.stores?.name ?? "Loja",
+      url: `/produto/${product.slug}`,
+      inStock: !!o.in_stock,
+      listPrice: o.list_price,
+      shipping: o.shipping_price == null ? null : Number(o.shipping_price),
+    })),
+  },
+  Astro.site!,
+);
 const productCrumbs = [
   { name: "Início", url: "/" },
   ...(parentCat ? [{ name: parentCat.name, url: categoryUrl(parentCat) }] : []),

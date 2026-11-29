@@ -1,0 +1,14 @@
+---
+/** Caixa de destaque: <Dica titulo="Fique de olho">texto</Dica> · tipo: dica | atencao */
+interface Props {
+  titulo?: string;
+  tipo?: "dica" | "atencao";
+}
+const { titulo = "Dica", tipo = "dica" } = Astro.props;
+const tone = tipo === "atencao" ? "border-amber-300 bg-amber-50" : "border-emerald-300 bg-emerald-50";
+---
+
+<aside class={`not-prose my-6 rounded-2xl border-l-4 p-4 ${tone}`}>
+  <p class="font-display font-bold text-brand-900">{titulo}</p>
+  <div class="mt-1 text-[0.95rem] leading-relaxed text-brand-900/85"><slot /></div>
+</aside>

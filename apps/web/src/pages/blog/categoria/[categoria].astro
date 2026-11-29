@@ -1,0 +1,39 @@
+---
+import Base from "../../../layouts/Base.astro";
+import PostCard from "../../../components/blog/PostCard.astro";
+import { BLOG_CATEGORIES, getPosts, postUrl, type Post } from "../../../lib/blog";
+import { toJsonLd } from "../../../lib/jsonld";
+import { breadcrumbLd, collectionLd } from "../../../lib/schema";
+
+const key = Astro.params.categoria as Post["data"]["category"];
+const cat = BLOG_CATEGORIES[key];
+if (!cat) return new Response(null, { status: 404 });
+const posts = (await getPosts()).filter((p) => p.data.category === key);
+const url = `/blog/categoria/${key}`;
+const title = `${cat.name} | Blog ListaOferta`;
+const pageLd = collectionLd({ name: cat.name, description: cat.description, url, items: posts.map((p) => ({ name: p.data.title, url: postUrl(p), image: p.data.cover })) }, Astro.site!);
+const crumbs = breadcrumbLd([{ name: "Início", url: "/" }, { name: "Blog", url: "/blog" }, { name: cat.name, url }], Astro.site!);
+
+Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=1800, stale-while-revalidate=86400");
+---
+
+<Base title={title} description={cat.description} canonical={new URL(url, Astro.site).href} noindex={posts.length === 0}>
+  <script type="application/ld+json" slot="head" set:html={toJsonLd(crumbs)} />
+  <script type="application/ld+json" slot="head" set:html={toJsonLd(pageLd)} />
+
+  <section class="hero-grid text-white">
+    <div class="mx-auto max-w-7xl px-4 py-10 md:py-12">
+      <nav class="text-xs text-brand-100" aria-label="Breadcrumb"><a href="/" class="hover:underline">Início</a> › <a href="/blog" class="hover:underline">Blog</a> › <span aria-current="page">{cat.name}</span></nav>
+      <h1 class="mt-2 text-[1.9rem] font-bold leading-tight md:text-[2.6rem]">{cat.name}</h1>
+      <p class="mt-2 max-w-2xl text-brand-100">{cat.description}</p>
+    </div>
+  </section>
+
+  <div class="mx-auto max-w-7xl px-4 py-10">
+    {posts.length === 0 ? (
+      <p class="text-muted">Ainda não há posts nesta categoria. <a href="/blog" class="font-semibold text-brand-600 hover:underline">Ver todos</a>.</p>
+    ) : (
+      <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{posts.map((p) => <PostCard post={p} />)}</div>
+    )}
+  </div>
+</Base>

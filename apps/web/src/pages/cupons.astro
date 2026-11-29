@@ -3,6 +3,8 @@ import Base from "../layouts/Base.astro";
 import CouponCard from "../components/CouponCard.astro";
 import CouponModal from "../components/CouponModal.astro";
 import { getCoupons } from "../lib/catalog";
+import { toJsonLd } from "../lib/jsonld";
+import { breadcrumbLd, collectionLd } from "../lib/schema";
 
 const storeSlug = Astro.url.searchParams.get("loja") ?? undefined;
 const type = Astro.url.searchParams.get("tipo"); // "codigo" | "oferta" | null
@@ -34,11 +36,18 @@ const href = (changes: Record<string, string | null>) => {
   return u.pathname + u.search;
 };
 const activeFilters = (storeSlug ? 1 : 0) + (type ? 1 : 0);
+const couponsLd = collectionLd(
+  { name: "Cupons de desconto", description, url: "/cupons", items: stores.map((s) => ({ name: `Cupons ${s.name}`, url: `/loja/${s.slug}` })) },
+  Astro.site!,
+);
+const couponsCrumbs = breadcrumbLd([{ name: "Início", url: "/" }, { name: "Cupons", url: "/cupons" }], Astro.site!);
 
 Astro.response.headers.set("Cache-Control", "public, max-age=120, s-maxage=600, stale-while-revalidate=3600");
 ---
 
 <Base title={title} description={description} canonical={new URL(storeSlug ? `/cupons?loja=${storeSlug}` : "/cupons", Astro.site).href} noindex={!!type}>
+  <script type="application/ld+json" slot="head" set:html={toJsonLd(couponsCrumbs)} />
+  {!storeSlug && !type && <script type="application/ld+json" slot="head" set:html={toJsonLd(couponsLd)} />}
   <section class="hero-grid text-white">
     <div class="mx-auto max-w-7xl px-4 py-8 md:py-12">
       <h1 class="text-[1.75rem] font-bold leading-tight md:text-[2.6rem]">{current ? `Cupons ${current.name}` : "Cupons de desconto"}</h1>

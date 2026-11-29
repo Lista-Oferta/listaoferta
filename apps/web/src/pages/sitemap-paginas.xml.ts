@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { categoryUrl, getCategories } from "../lib/catalog";
 import { publicDb } from "../lib/db";
 import { urlset, xmlResponse } from "../lib/sitemap";
+import { BLOG_CATEGORIES, getPosts, postUrl } from "../lib/blog";
 
 export const GET: APIRoute = async ({ site }) => {
   const urls = [
@@ -25,6 +26,14 @@ export const GET: APIRoute = async ({ site }) => {
     for (const s of (stores.data ?? []) as { id: number; name: string; slug: string }[]) {
       if (withCoupons.has(s.id) || withProducts.has(s.name)) urls.push({ loc: new URL(`/loja/${s.slug}`, site).href, priority: "0.7" });
     }
+  }
+  // Blog
+  const posts = await getPosts();
+  if (posts.length) {
+    urls.push({ loc: new URL("/blog", site).href, priority: "0.7" });
+    const cats = new Set(posts.map((p) => p.data.category));
+    for (const k of Object.keys(BLOG_CATEGORIES)) if (cats.has(k as never)) urls.push({ loc: new URL(`/blog/categoria/${k}`, site).href, priority: "0.5" });
+    for (const p of posts) urls.push({ loc: new URL(postUrl(p), site).href, lastmod: (p.data.updated ?? p.data.date).toISOString().slice(0, 10), priority: "0.7" } as never);
   }
   return xmlResponse(urlset(urls));
 };

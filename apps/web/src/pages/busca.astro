@@ -4,6 +4,8 @@ import SearchListing from "../components/SearchListing.astro";
 import { waitUntil } from "cloudflare:workers";
 import { hasActiveFilters, parseSearchParams, searchProducts } from "../lib/search";
 import { serviceDb } from "../lib/db";
+import { toJsonLd } from "../lib/jsonld";
+import { collectionLd, productItems } from "../lib/schema";
 
 const params = parseSearchParams(Astro.url);
 let result: Awaited<ReturnType<typeof searchProducts>> = null;
@@ -40,6 +42,9 @@ if (error) Astro.response.headers.set("Cache-Control", "no-store");
   noindex={filtered || !params.q || (result?.totalHits ?? 0) < 8}
   canonical={params.q ? new URL(`/busca?q=${encodeURIComponent(params.q)}`, Astro.site).href : undefined}
 >
+  {params.q && !filtered && (result?.totalHits ?? 0) >= 8 && (
+    <script type="application/ld+json" slot="head" set:html={toJsonLd(collectionLd({ name: `${params.q}: ofertas`, description, url: `/busca?q=${encodeURIComponent(params.q)}`, items: productItems(result?.hits) }, Astro.site!))} />
+  )}
   <section class="hero-grid text-white">
     <div class="mx-auto max-w-7xl px-4 py-7 md:py-9">
       <p class="text-xs font-semibold text-brand-100">{params.q ? "Resultados da busca" : "Catálogo"}</p>
