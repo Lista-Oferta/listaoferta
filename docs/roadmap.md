@@ -348,6 +348,16 @@ Referências: **Farfetch** e **Decathlon**. O dropdown mostra grupos: sugestões
 
 **Para o usuário fazer (painel da Cloudflare, plano gratuito):** criar 1 regra de **Rate limiting** em Security → WAF para `/api/*` (por exemplo 60 requisições a cada 10 s por IP, com bloqueio de 10 s).
 
+## Fase 8 — Studio: criador de posts com IA (29/11/2026)
+
+- [x] App separado `apps/studio` (painel, API, render e banco próprios); detalhes em [apps/studio/README.md](../apps/studio/README.md).
+- [x] Produto por link ou automático (desconto, foto, sem repetir); textos por IA (OpenAI) ou por regras; modelos em 4 estilos e 3 formatos (feed, story, carrossel); editor com prévia; aprovação gera PNG no Storage.
+- [x] Automático configurável (posts por dia, horário, critérios, aprovação ou postar sozinho).
+- [ ] Chave da OpenAI (o usuário cria).
+- [ ] Fundo com IA (opção 2): código pronto, desligado.
+- [ ] Conexão com o Instagram (API da Meta) e o "postar sozinho".
+- [ ] SaaS: login por usuário, várias marcas, cobrança.
+
 ## Fase 7 — Depois
 
 - Juiz de IA no matching, quando houver chave Anthropic. Ver [plano-matching.md](plano-matching.md).

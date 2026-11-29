@@ -1,0 +1,253 @@
+/**
+ * Modelos de arte (Satori: só flexbox e CSS inline; todo <div> com mais de um filho precisa de display:flex).
+ * Mesma regra de design para todos os posts: logo no topo, selo, foto real do produto em cartão,
+ * chamada, nome, preço em destaque e botão. Muda só o estilo/cores escolhidos.
+ */
+import type { ReactNode } from "react";
+import { FORMATS, type Format, type PostCopy, type StyleKey, type Colors } from "../../shared/types";
+import { alpha, theme, type Theme } from "./theme";
+
+export interface RenderInput {
+  format: Format;
+  style: StyleKey;
+  colors: Colors;
+  copy: PostCopy;
+  /** data URL da foto do produto */
+  image: string | null;
+  /** data URL do logo (claro e escuro) */
+  logo: string | null;
+  logoDark: string | null;
+  logoRatio: number; // largura/altura
+  handle: string | null;
+  brandName: string;
+  /** data URL do fundo gerado por IA (opção 2) */
+  background: string | null;
+}
+
+const W_FEED = 1080 - 72 * 2;
+const W_STORY = 1080 - 80 * 2;
+
+const headlineSize = (s: string, big: number) => (s.length <= 16 ? big : s.length <= 24 ? big * 0.84 : big * 0.72);
+
+/** Pad = [topo, laterais, base]. No Satori, padding soma à largura; por isso o conteúdo vai numa área interna com posição e tamanho exatos. */
+function Frame({ t, w, h, bg, children, pad }: { t: Theme; w: number; h: number; bg: string | null; children: ReactNode; pad: [number, number, number] }) {
+  const [pt, px, pb] = pad;
+  return (
+    <div
+      style={{
+        width: w,
+        height: h,
+        display: "flex",
+        backgroundColor: t.bg,
+        backgroundImage: bg ? `linear-gradient(180deg, ${alpha(t.dark ? "#000000" : "#ffffff", 0.15)} 0%, ${alpha(t.dark ? "#000000" : "#ffffff", 0.75)} 100%), url(${bg})` : t.bgImage,
+        backgroundSize: "100% 100%",
+        color: t.text,
+        fontFamily: t.body,
+        position: "relative",
+        overflow: "hidden",
+      }}
+    >
+      {t.frame && <div style={{ position: "absolute", top: 28, left: 28, width: w - 56, height: h - 56, border: `2px solid ${t.frame}`, display: "flex" }} />}
+      <div style={{ position: "absolute", top: pt, left: px, width: w - px * 2, height: h - pt - pb, display: "flex", flexDirection: "column" }}>{children}</div>
+    </div>
+  );
+}
+
+function Logo({ i, t, height }: { i: RenderInput; t: Theme; height: number }) {
+  const src = t.dark ? i.logoDark ?? i.logo : i.logo;
+  if (src) return <img src={src} width={Math.round(height * i.logoRatio)} height={height} style={{ objectFit: "contain" }} />;
+  return <div style={{ display: "flex", fontFamily: "Sora", fontWeight: 800, fontSize: height * 0.8, color: t.text }}>{i.brandName}</div>;
+}
+
+function Badge({ text, t, size = 44 }: { text: string; t: Theme; size?: number }) {
+  if (!text) return null;
+  return (
+    <div style={{ display: "flex", backgroundColor: t.accent, color: t.onAccent, fontFamily: "Sora", fontWeight: 800, fontSize: size, padding: `${size * 0.3}px ${size * 0.6}px`, borderRadius: 999 }}>
+      {text}
+    </div>
+  );
+}
+
+function ProductCard({ i, t, height, width, pad = 48 }: { i: RenderInput; t: Theme; height: number; width: number; pad?: number }) {
+  return (
+    <div style={{ display: "flex", width: width - pad * 2, height: height - pad * 2, backgroundColor: t.card, border: t.cardBorder ? `2px solid ${t.cardBorder}` : undefined, borderRadius: t.radius, alignItems: "center", justifyContent: "center", padding: pad, boxShadow: t.dark ? "0 30px 80px rgba(0,0,0,0.45)" : "0 20px 50px rgba(11,18,32,0.12)" }}>
+      {i.image ? <img src={i.image} width={width - pad * 2} height={height - pad * 2} style={{ objectFit: "contain" }} /> : <div style={{ display: "flex", fontSize: 40, color: "#64748b" }}>Imagem do produto</div>}
+    </div>
+  );
+}
+
+function Price({ c, t, size }: { c: PostCopy; t: Theme; size: number }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column" }}>
+      {c.oldPrice && <div style={{ display: "flex", fontSize: size * 0.36, color: t.muted, textDecoration: "line-through" }}>{`de ${c.oldPrice}`}</div>}
+      <div style={{ display: "flex", fontFamily: "Sora", fontWeight: 800, fontSize: size, color: t.priceColor, lineHeight: 1.05, letterSpacing: -2 }}>{c.price}</div>
+      {c.storeLine && <div style={{ display: "flex", fontSize: size * 0.34, color: t.muted, marginTop: 6 }}>{c.storeLine}</div>}
+    </div>
+  );
+}
+
+function Cta({ text, t, size = 38 }: { text: string; t: Theme; size?: number }) {
+  return (
+    <div style={{ display: "flex", backgroundColor: t.accent, color: t.onAccent, fontFamily: "Sora", fontWeight: 700, fontSize: size, padding: `${size * 0.5}px ${size * 0.9}px`, borderRadius: 999 }}>
+      {text}
+    </div>
+  );
+}
+
+function Headline({ text, t, size, lines = 2 }: { text: string; t: Theme; size: number; lines?: number }) {
+  return (
+    <div style={{ display: "block", fontFamily: t.heading, fontWeight: t.headingWeight, fontSize: size, lineHeight: 1.06, letterSpacing: t.heading === "Playfair Display" ? 0 : -2, lineClamp: lines, overflow: "hidden" }}>
+      {text}
+    </div>
+  );
+}
+
+function Footer({ i, t, size = 26 }: { i: RenderInput; t: Theme; size?: number }) {
+  return (
+    <div style={{ display: "flex", width: "100%", justifyContent: "space-between", fontSize: size, color: t.muted }}>
+      <div style={{ display: "flex" }}>{i.handle ?? ""}</div>
+      <div style={{ display: "flex" }}>Preço sujeito a alteração</div>
+    </div>
+  );
+}
+
+// ---------------- Feed 4:5 ----------------
+function Feed(i: RenderInput, t: Theme) {
+  const { width: w, height: h } = FORMATS.feed;
+  const c = i.copy;
+  return (
+    <Frame t={t} w={w} h={h} bg={i.background} pad={[64, 72, 52]}>
+      <div style={{ display: "flex", width: "100%", justifyContent: "space-between", alignItems: "center" }}>
+        <Logo i={i} t={t} height={54} />
+        <Badge text={c.badge} t={t} />
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 36 }}>
+        <ProductCard i={i} t={t} width={W_FEED} height={540} />
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 36 }}>
+        <Headline text={c.headline} t={t} size={headlineSize(c.headline, 88)} />
+        <div style={{ display: "block", fontSize: 34, color: t.muted, marginTop: 10, lineClamp: 1, overflow: "hidden" }}>{c.subheadline}</div>
+      </div>
+      <div style={{ display: "flex", width: "100%", justifyContent: "space-between", alignItems: "flex-end", marginTop: "auto" }}>
+        <Price c={c} t={t} size={92} />
+        <Cta text={c.cta} t={t} />
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 22 }}>
+        <Footer i={i} t={t} />
+      </div>
+    </Frame>
+  );
+}
+
+// ---------------- Story 9:16 (áreas seguras: ~250px no topo e embaixo) ----------------
+function Story(i: RenderInput, t: Theme) {
+  const { width: w, height: h } = FORMATS.story;
+  const c = i.copy;
+  return (
+    <Frame t={t} w={w} h={h} bg={i.background} pad={[200, 80, 230]}>
+      <div style={{ display: "flex", width: "100%", justifyContent: "space-between", alignItems: "center" }}>
+        <Logo i={i} t={t} height={60} />
+        <Badge text={c.badge} t={t} size={50} />
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 48 }}>
+        <ProductCard i={i} t={t} width={W_STORY} height={700} pad={56} />
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 48 }}>
+        <Headline text={c.headline} t={t} size={headlineSize(c.headline, 100)} />
+        <div style={{ display: "block", fontSize: 38, color: t.muted, marginTop: 12, lineClamp: 2, overflow: "hidden" }}>{c.subheadline}</div>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 40 }}>
+        <Price c={c} t={t} size={110} />
+      </div>
+      <div style={{ display: "flex", justifyContent: "center", marginTop: "auto" }}>
+        <Cta text={c.cta} t={t} size={46} />
+      </div>
+    </Frame>
+  );
+}
+
+// ---------------- Carrossel: capa, destaques, preço ----------------
+function Slide1(i: RenderInput, t: Theme) {
+  const { width: w, height: h } = FORMATS.carrossel;
+  const c = i.copy;
+  return (
+    <Frame t={t} w={w} h={h} bg={i.background} pad={[64, 72, 52]}>
+      <div style={{ display: "flex", width: "100%", justifyContent: "space-between", alignItems: "center" }}>
+        <Logo i={i} t={t} height={54} />
+        <Badge text={c.badge} t={t} />
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 44 }}>
+        <Headline text={c.headline} t={t} size={headlineSize(c.headline, 112)} />
+        <div style={{ display: "block", fontSize: 36, color: t.muted, marginTop: 14, lineClamp: 2, overflow: "hidden" }}>{c.subheadline}</div>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 40 }}>
+        <ProductCard i={i} t={t} width={W_FEED} height={600} />
+      </div>
+      <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "auto", fontFamily: "Sora", fontWeight: 700, fontSize: 32, color: t.muted }}>Arraste para ver o preço »</div>
+    </Frame>
+  );
+}
+
+function Slide2(i: RenderInput, t: Theme) {
+  const { width: w, height: h } = FORMATS.carrossel;
+  const c = i.copy;
+  return (
+    <Frame t={t} w={w} h={h} bg={i.background} pad={[72, 72, 52]}>
+      <div style={{ display: "flex", fontFamily: t.heading, fontWeight: t.headingWeight, fontSize: 76, letterSpacing: -1, lineHeight: 1.05 }}>Por que vale a pena</div>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 48, gap: 30 }}>
+        {c.bullets.map((b, n) => (
+          <div key={n} style={{ display: "flex", alignItems: "center", gap: 28 }}>
+            <div style={{ display: "flex", width: 76, height: 76, borderRadius: 999, backgroundColor: t.accent, color: t.onAccent, alignItems: "center", justifyContent: "center", fontFamily: "Sora", fontWeight: 800, fontSize: 38, flexShrink: 0 }}>{String(n + 1)}</div>
+            <div style={{ display: "block", fontSize: 44, fontWeight: 600, lineHeight: 1.2, lineClamp: 2, overflow: "hidden", flex: 1 }}>{b}</div>
+          </div>
+        ))}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: "auto" }}>
+        <ProductCard i={i} t={t} width={W_FEED} height={430} />
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 22 }}>
+        <Footer i={i} t={t} />
+      </div>
+    </Frame>
+  );
+}
+
+function Slide3(i: RenderInput, t: Theme) {
+  const { width: w, height: h } = FORMATS.carrossel;
+  const c = i.copy;
+  return (
+    <Frame t={t} w={w} h={h} bg={i.background} pad={[72, 72, 52]}>
+      <div style={{ display: "flex", width: "100%", justifyContent: "space-between", alignItems: "center" }}>
+        <Logo i={i} t={t} height={54} />
+        <Badge text={c.badge} t={t} />
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 90 }}>
+        <div style={{ display: "block", fontSize: 44, color: t.muted, lineClamp: 2, overflow: "hidden" }}>{c.subheadline}</div>
+        <div style={{ display: "flex", marginTop: 30 }}>
+          <Price c={c} t={t} size={150} />
+        </div>
+      </div>
+      {c.coupon && (
+        <div style={{ display: "flex", marginTop: 56, border: `4px dashed ${t.accent}`, borderRadius: 28, padding: "28px 36px", alignItems: "center", justifyContent: "space-between" }}>
+          <div style={{ display: "flex", fontSize: 34, color: t.muted }}>Cupom da loja</div>
+          <div style={{ display: "flex", fontFamily: "Sora", fontWeight: 800, fontSize: 54, color: t.text }}>{c.coupon.replace(/^cupom\s*/i, "")}</div>
+        </div>
+      )}
+      <div style={{ display: "flex", flexDirection: "column", marginTop: "auto", alignItems: "center", gap: 22 }}>
+        <Cta text={c.cta} t={t} size={52} />
+        <div style={{ display: "flex", fontSize: 30, color: t.muted }}>Compare o preço em várias lojas antes de comprar</div>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 34 }}>
+        <Footer i={i} t={t} />
+      </div>
+    </Frame>
+  );
+}
+
+/** Lista de artes (1 para feed/story, 3 para carrossel). */
+export function slides(i: RenderInput) {
+  const t = theme(i.style, i.colors);
+  if (i.format === "story") return [Story(i, t)];
+  if (i.format === "carrossel") return [Slide1(i, t), Slide2(i, t), Slide3(i, t)];
+  return [Feed(i, t)];
+}

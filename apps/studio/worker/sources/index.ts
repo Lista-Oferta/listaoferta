@@ -1,0 +1,42 @@
+/**
+ * Fontes de produtos. Hoje: ListaOferta (pela API pública de feed do site).
+ * No SaaS: adicionar outras (link de qualquer loja, planilha, catálogo próprio) implementando ProductSource.
+ */
+import type { Brand, SourceProduct } from "../../shared/types";
+
+export interface ProductSource {
+  /** Produto a partir de um link ou identificador colado pelo usuário. */
+  fromLink(link: string): Promise<SourceProduct | null>;
+  /** Sugestões para o modo automático (bom desconto, com foto), sem repetir os já usados. */
+  suggest(opts: { minDiscount: number; minPrice: number; exclude: string[]; limit: number }): Promise<SourceProduct[]>;
+}
+
+export function listaOferta(baseUrl: string): ProductSource {
+  const base = baseUrl.replace(/\/$/, "");
+  const get = async <T>(path: string) => {
+    const res = await fetch(base + path, { headers: { Accept: "application/json", "User-Agent": "listaoferta-studio" } });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`fonte ${res.status}`);
+    return (await res.json()) as T;
+  };
+  return {
+    async fromLink(link) {
+      const m = link.trim().match(/\/produto\/([a-z0-9-]+)/i) ?? link.trim().match(/^([a-z0-9-]{3,200})$/i);
+      if (!m) return null;
+      return get<SourceProduct>(`/api/feed/produto/${encodeURIComponent(m[1]!.toLowerCase())}`);
+    },
+    async suggest({ minDiscount, minPrice, exclude, limit }) {
+      const qs = new URLSearchParams({ desconto_min: String(minDiscount), preco_min: String(minPrice), limite: String(limit), excluir: exclude.slice(0, 200).join(",") });
+      const r = await get<{ items: SourceProduct[] }>(`/api/feed/ofertas?${qs}`);
+      return r?.items ?? [];
+    },
+  };
+}
+
+export function sourceFor(brand: Brand): ProductSource {
+  switch (brand.source?.type) {
+    case "listaoferta":
+    default:
+      return listaOferta(brand.source?.baseUrl ?? "https://www.listaoferta.com.br");
+  }
+}

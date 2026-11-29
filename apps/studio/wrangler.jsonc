@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "listaoferta-studio",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "observability": { "enabled": true },
+  "keep_vars": true,
+  "workers_dev": true,
+  "preview_urls": false,
+  // Painel (Vite build) servido como SPA; /api/* passa pelo worker
+  "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  "vars": { "SUPABASE_URL": "https://bcavddmyxkodslzhlnzl.supabase.co" },
+  // Automático: confere de hora em hora; cria os posts na hora configurada no painel
+  "triggers": { "crons": ["5 * * * *"] }
+  // Segredos: STUDIO_TOKEN, SUPABASE_SERVICE_ROLE_KEY, OPENAI_API_KEY (opcional)
+}

@@ -5,6 +5,7 @@ Comparador de preços e cupons (Brasil). Monorepo pnpm + Turborepo:
 - `apps/ingest`: Worker de importação de afiliados (Lomadee) com Queues e crons, plano gratuito
 - `packages/db`: migrações Supabase (`supabase db push --remote`; nunca usar a stack local)
 - `packages/affiliates`: adaptadores de redes de afiliados
+- `apps/studio`: criador de posts com IA (`listaoferta-studio`), isolado para virar SaaS. Fala com o site só pela API `/api/feed/*`; ver [apps/studio/README.md](apps/studio/README.md)
 
 ## Idioma: português do Brasil (pt-BR)
 O site é brasileiro. Tudo em **pt-BR**: textos do site, nomes de categorias, SEO, mensagens, docs, commits e a conversa com o usuário. Poucos passos de cada vez.
