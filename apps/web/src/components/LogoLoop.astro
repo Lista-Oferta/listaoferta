@@ -1,0 +1,64 @@
+---
+/**
+ * Lojas parceiras: duas faixas de logos em movimento contínuo (sentidos opostos), sobre a grade tech.
+ * Pausa ao passar o mouse/focar e pelo botão; com "reduzir movimento", vira uma grade parada.
+ */
+interface Store {
+  name: string;
+  slug: string;
+  logo_url: string;
+}
+interface Props {
+  stores: Store[];
+  total?: number;
+}
+const { stores, total } = Astro.props;
+const half = Math.ceil(stores.length / 2);
+const rows = [stores.slice(0, half), stores.slice(half)].filter((r) => r.length > 0);
+---
+
+{stores.length > 0 && (
+  <section id="parceiras" class="hero-grid relative overflow-hidden py-12 text-white md:py-16" aria-labelledby="h-stores">
+    <div class="mx-auto mb-8 flex max-w-7xl flex-wrap items-end justify-between gap-3 px-4">
+      <div>
+        <h2 id="h-stores" class="text-xl font-bold md:text-3xl">Lojas parceiras</h2>
+        {total && <p class="mt-1 text-sm text-brand-100"><span class="tnum font-display font-semibold text-white" data-count={total}>{total}</span> lojas com preços comparados todos os dias</p>}
+      </div>
+      <button type="button" data-loop-toggle aria-pressed="false" class="press rounded-full border border-white/15 px-4 py-2 text-sm font-semibold text-brand-50 hover:border-white/40">
+        <span data-label-on>Pausar</span><span data-label-off hidden>Continuar</span>
+      </button>
+    </div>
+    <div class="space-y-4" data-loop-root>
+      {rows.map((row, i) => (
+        <div class="loop" style={`--dur:${55 + i * 12}s`}>
+          <ul class={`loop-track ${i % 2 ? "rev" : ""}`}>
+            {[...row, ...row].map((s, j) => (
+              <li data-dup={j >= row.length ? "" : undefined} aria-hidden={j >= row.length ? "true" : undefined}>
+                <a
+                  href={`/cupons?loja=${s.slug}`}
+                  tabindex={j >= row.length ? -1 : undefined}
+                  class="lift press flex h-16 w-40 items-center justify-center overflow-hidden rounded-2xl bg-white/95 px-4 ring-1 ring-white/10 transition hover:bg-white md:h-20 md:w-48"
+                  title={s.name}
+                >
+                  <img src={s.logo_url} alt={j >= row.length ? "" : s.name} width="160" height="64" loading="lazy" decoding="async" class="h-20 max-w-full scale-110 object-contain" onerror="this.closest('li').remove()" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  </section>
+)}
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>("[data-loop-toggle]").forEach((btn) => {
+    const root = btn.closest("section")?.querySelector<HTMLElement>("[data-loop-root]");
+    btn.addEventListener("click", () => {
+      const paused = root?.toggleAttribute("data-paused") ?? false;
+      btn.setAttribute("aria-pressed", String(paused));
+      btn.querySelector<HTMLElement>("[data-label-on]")!.hidden = paused;
+      btn.querySelector<HTMLElement>("[data-label-off]")!.hidden = !paused;
+    });
+  });
+</script>
