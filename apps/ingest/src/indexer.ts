@@ -9,7 +9,7 @@ const CHUNK = 500;
  * Sem MEILI_HOST/MEILI_ADMIN_KEY não faz nada: a busca usa o Postgres, que já fica
  * atualizado pelos triggers (refresh_product_stats / products_search_vector).
  */
-export async function reindexProducts(env: Env, db: SupabaseClient, productIds: string[]) {
+export async function reindexProducts(env: Pick<Env, "MEILI_HOST" | "MEILI_ADMIN_KEY">, db: SupabaseClient, productIds: string[]) {
   if (!productIds.length || !env.MEILI_HOST || !env.MEILI_ADMIN_KEY) return { indexed: 0, removed: 0 };
   const meili = createSearchClient(env.MEILI_HOST, env.MEILI_ADMIN_KEY);
   const index = meili.index<ProductDoc>(PRODUCTS_INDEX);

@@ -1,0 +1,42 @@
+# Importa os feeds de produtos da Awin (CSV grandes) para o Supabase.
+# Roda fora da Cloudflare porque o plano gratuito do Worker só permite 10 ms de CPU por execução.
+name: Awin — feeds de produtos
+
+on:
+  schedule:
+    - cron: "0 5 * * *" # todo dia às 05:00 UTC (02:00 em Brasília)
+  workflow_dispatch:
+    inputs:
+      feeds:
+        description: "IDs de feed separados por espaço (vazio = todos os aprovados)"
+        required: false
+        default: ""
+
+concurrency:
+  group: awin-feeds
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Importar feeds
+        env:
+          SUPABASE_URL: https://bcavddmyxkodslzhlnzl.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          AWIN_PUBLISHER_ID: "3170705"
+          AWIN_API_TOKEN: ${{ secrets.AWIN_API_TOKEN }}
+          AWIN_FEED_KEY: ${{ secrets.AWIN_FEED_KEY }}
+          FEEDS: ${{ github.event.inputs.feeds }}
+        run: |
+          ARGS=""
+          for f in $FEEDS; do ARGS="$ARGS --feed=$f"; done
+          pnpm --filter @listaoferta/ingest awin:feeds -- $ARGS

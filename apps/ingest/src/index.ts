@@ -13,7 +13,7 @@
  * No plano pago dá para aumentar PAGE_SIZE e processar várias páginas por tarefa.
  */
 import { createServiceClient } from "@listaoferta/db";
-import { createLomadeeAdapter, type AffiliateAdapter } from "@listaoferta/affiliates";
+import { createAwinAdapter, createLomadeeAdapter, type AffiliateAdapter } from "@listaoferta/affiliates";
 import type { Env, IngestJob } from "./env";
 import { expireStale, syncCoupons, syncStores, upsertOffers } from "./sync";
 import { reindexAll, setupIndex } from "./indexer";
@@ -25,13 +25,18 @@ const DAILY_CRON = "30 6 * * *";
 const clean = (v: string | undefined) => (v ?? "").replace(/[^\x21-\x7E]/g, "");
 
 function adapters(env: Env): Record<string, AffiliateAdapter> {
-  return {
+  const list: Record<string, AffiliateAdapter> = {
     lomadee: createLomadeeAdapter({
       apiKey: clean(env.LOMADEE_API_KEY),
       channel: clean(env.LOMADEE_CHANNEL),
       subId: "listaoferta",
     }),
   };
+  // Awin: lojas e cupons aqui; produtos via feeds no GitHub Actions (scripts/awin-feeds.ts)
+  if (clean(env.AWIN_API_TOKEN) && clean(env.AWIN_PUBLISHER_ID)) {
+    list.awin = createAwinAdapter({ apiToken: clean(env.AWIN_API_TOKEN), publisherId: clean(env.AWIN_PUBLISHER_ID) });
+  }
+  return list;
 }
 
 const db = (env: Env) => createServiceClient(clean(env.SUPABASE_URL), clean(env.SUPABASE_SERVICE_ROLE_KEY));
@@ -56,6 +61,10 @@ async function runJob(env: Env, job: IngestJob) {
   switch (job.type) {
     case "stores": {
       const storeIds = await syncStores(client, adapter);
+      if (adapter.offerPaging === false) {
+        console.log(`[ingest] ${job.network}: ${storeIds.length} lojas sincronizadas (produtos via feed)`);
+        return;
+      }
       // sendBatch aceita até 100 mensagens por chamada
       for (let i = 0; i < storeIds.length; i += 100) {
         await env.INGEST_QUEUE.sendBatch(

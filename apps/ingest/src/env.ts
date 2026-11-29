@@ -12,6 +12,9 @@ export interface Env {
   MEILI_ADMIN_KEY?: string;
   LOMADEE_API_KEY: string;
   LOMADEE_CHANNEL: string;
+  /** Awin (opcional): sem estes valores a rede fica desligada. */
+  AWIN_PUBLISHER_ID?: string;
+  AWIN_API_TOKEN?: string;
   /** Token para disparar tarefas manualmente via HTTP (header Authorization: Bearer ...). */
   ADMIN_TOKEN: string;
   INGEST_QUEUE: Queue<IngestJob>;

@@ -62,10 +62,23 @@ export interface FetchOffersParams {
 
 export interface AffiliateAdapter {
   readonly network: string;
+  /** false = produtos não vêm por páginas da API (ex.: Awin usa feeds); o Worker não enfileira páginas. */
+  readonly offerPaging?: boolean;
   fetchStores(): Promise<NormalizedStore[]>;
   fetchOffers(params: FetchOffersParams): Promise<{ offers: NormalizedOffer[]; hasMore: boolean }>;
   fetchCoupons(): Promise<NormalizedCoupon[]>;
 }
 
 export { createLomadeeAdapter, type LomadeeConfig } from "./lomadee";
-export { normalizeGtin, slugify } from "./util";
+export {
+  createAwinAdapter,
+  fetchAwinFeedList,
+  isJoinedFeed,
+  streamAwinFeed,
+  awinStoreName,
+  type AwinConfig,
+  type AwinFeed,
+  type Gunzip,
+} from "./awin";
+export { parseCsv, csvObjects } from "./csv";
+export { normalizeGtin, parseDiscount, slugify } from "./util";
