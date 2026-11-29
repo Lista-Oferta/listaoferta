@@ -7,7 +7,7 @@
  * as páginas não dependem do motor de busca.
  */
 import type { ProductDoc } from "@listaoferta/search";
-import { publicDb } from "./db";
+import { publicDb, serviceDb } from "./db";
 
 export const PAGE_SIZE = 24;
 
@@ -43,6 +43,8 @@ export interface SearchResult {
   totalPages: number;
   facetDistribution: Record<FacetKey, Record<string, number>>;
   processingTimeMs: number;
+  /** Termo corrigido quando a busca original não encontrou nada (erro de digitação). */
+  corrected?: string;
 }
 
 export function parseSearchParams(url: URL): SearchParams {
@@ -74,6 +76,7 @@ interface RpcSearchResult {
   total: number;
   hits: ProductDoc[];
   facets: Partial<Record<FacetKey, Record<string, number>>>;
+  corrected?: string;
 }
 
 /**
@@ -81,11 +84,13 @@ interface RpcSearchResult {
  * Retorna null se o banco não estiver configurado.
  */
 export async function searchProducts(p: SearchParams): Promise<SearchResult | null> {
-  const db = publicDb();
+  // Roda só no servidor: a chave de serviço tem tempo limite maior que o papel anônimo (3 s),
+  // o que evita erro quando o banco está ocupado (ex.: durante a sincronização com as lojas).
+  const db = serviceDb() ?? publicDb();
   if (!db) return null;
 
   const started = Date.now();
-  const { data, error } = await db.rpc("search_products", {
+  const call = () => db.rpc("search_products", {
     p_q: p.q,
     p_brands: p.facets.brand,
     p_stores: p.facets.stores,
@@ -96,6 +101,8 @@ export async function searchProducts(p: SearchParams): Promise<SearchResult | nu
     p_page: p.page,
     p_page_size: PAGE_SIZE,
   } as never);
+  let { data, error } = await call();
+  if (error) ({ data, error } = await call()); // uma nova tentativa
   if (error) throw new Error(`search_products: ${error.message || error.code}`);
 
   const r = data as unknown as RpcSearchResult;
@@ -109,12 +116,15 @@ export async function searchProducts(p: SearchParams): Promise<SearchResult | nu
       category: r.facets?.category ?? {},
     },
     processingTimeMs: Date.now() - started,
+    corrected: r.corrected && normalize(r.corrected) !== normalize(p.q) ? r.corrected : undefined,
   };
 }
 
+const normalize = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+
 /** Sugestões rápidas para o autocomplete. */
 export async function suggest(q: string) {
-  const db = publicDb();
+  const db = serviceDb() ?? publicDb();
   if (!db || q.trim().length < 2) return [];
   const { data, error } = await db.rpc("suggest_products", { p_q: q, p_limit: 6 } as never);
   if (error) throw new Error(`suggest_products: ${error.message || error.code}`);

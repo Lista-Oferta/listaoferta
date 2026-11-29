@@ -24,6 +24,8 @@ const description = params.q
   : "Busque produtos e compare preços entre lojas.";
 
 Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=600");
+// Erro não vai para o cache da borda
+if (error) Astro.response.headers.set("Cache-Control", "no-store");
 ---
 
 <Base

@@ -39,6 +39,14 @@ export async function getCategories(): Promise<Category[]> {
   return list;
 }
 
+/** Mínimo de produtos para a categoria aparecer no menu e no carrossel (a página continua acessível). */
+export const MIN_CATEGORY_PRODUCTS = 30;
+
+/** Categorias exibidas na navegação. */
+export async function getMenuCategories(): Promise<Category[]> {
+  return (await getCategories()).filter((c) => c.products >= MIN_CATEGORY_PRODUCTS);
+}
+
 export async function getCategory(slug: string) {
   return (await getCategories()).find((c) => c.slug === slug) ?? null;
 }
@@ -95,7 +103,9 @@ export async function getStats() {
   const [stores, coupons, products] = await Promise.all([
     count("stores"),
     count("coupons", (q) => q.or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)),
-    count("products", (q) => q.gt("offer_count", 0)),
+    // Total pré-calculado (contar a tabela de produtos é lento e falha com o banco ocupado)
+    db.from("home_cache").select("data").eq("key", "facets:all").maybeSingle()
+      .then(({ data }) => Number((data as { data?: { total?: number } } | null)?.data?.total ?? 0)),
   ]);
   return { stores, coupons, products };
 }

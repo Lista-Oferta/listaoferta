@@ -1,7 +1,8 @@
 ---
 import "../styles/global.css";
 import SearchBox from "../components/SearchBox";
-import { getCategories } from "../lib/catalog";
+import Carousel from "../components/Carousel.astro";
+import { getMenuCategories } from "../lib/catalog";
 
 interface Props {
   title: string;
@@ -17,7 +18,7 @@ const canonical = Astro.props.canonical ?? new URL(Astro.url.pathname, Astro.sit
 const ogImage = new URL(Astro.props.ogImage ?? "/brand/logo-1200.png", Astro.site).href;
 const q = Astro.url.searchParams.get("q") ?? "";
 
-const categories = (await getCategories()).filter((c) => c.products > 0);
+const categories = await getMenuCategories();
 const currentCat = Astro.url.pathname.startsWith("/c/") ? Astro.url.pathname.split("/")[2] : null;
 ---
 
@@ -50,63 +51,107 @@ const currentCat = Astro.url.pathname.startsWith("/c/") ? Astro.url.pathname.spl
   </head>
   <body class="min-h-screen flex flex-col">
     <a href="#conteudo" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-2">Pular para o conteúdo</a>
-    <header class="sticky top-0 z-30 border-b border-brand-100 bg-white shadow-sm">
-      <div class="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3 md:gap-8">
-        <a href="/" class="shrink-0" aria-label="ListaOferta — página inicial">
+    <header class="sticky top-0 z-30 border-b border-brand-100 bg-white/95 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-white/85">
+      <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 md:flex-nowrap md:gap-6 md:px-4 md:py-3">
+        <button type="button" data-open-dialog="menu-drawer" class="-ml-1 flex h-10 w-10 items-center justify-center rounded-full text-brand-900 hover:bg-brand-50 md:hidden" aria-label="Abrir menu">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+        </button>
+        <a href="/" class="mr-auto shrink-0 md:mr-0" aria-label="ListaOferta — página inicial">
           <picture>
             <source srcset="/brand/logo.webp" type="image/webp" />
             <img src="/brand/logo.png" alt="ListaOferta" width="144" height="48" class="h-8 w-auto md:h-10" />
           </picture>
         </a>
-        <div class="max-w-2xl flex-1">
+        <div class="order-last w-full md:order-none md:mx-auto md:max-w-2xl md:flex-1">
           <SearchBox client:load initialQuery={q} />
         </div>
-        <nav class="hidden gap-5 text-sm font-semibold text-brand-900 md:flex">
-          <a href="/cupons" class="flex items-center gap-1.5 hover:text-brand-600">
+        <nav class="hidden items-center gap-1 text-sm font-semibold text-brand-900 md:flex" aria-label="Principal">
+          <a href="/busca?ordem=desconto" class="flex items-center gap-1.5 rounded-full px-3 py-2 hover:bg-brand-50 hover:text-brand-600">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12.6 2.6 21.4 11.4a2 2 0 0 1 0 2.8l-7.2 7.2a2 2 0 0 1-2.8 0L2.6 12.6A2 2 0 0 1 2 11.2V4a2 2 0 0 1 2-2h7.2a2 2 0 0 1 1.4.6z" /><circle cx="7.5" cy="7.5" r="1.5" /></svg>
+            Ofertas
+          </a>
+          <a href="/cupons" class="flex items-center gap-1.5 rounded-full bg-accent-500 px-4 py-2 text-brand-900 hover:bg-accent-600">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9a3 3 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a3 3 0 0 1 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1z" /><path d="m9 15 6-6" /></svg>
             Cupons
           </a>
         </nav>
+        <a href="/cupons" class="flex h-10 items-center gap-1 rounded-full bg-accent-500 px-3 text-xs font-bold text-brand-900 md:hidden" aria-label="Cupons de desconto">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 9a3 3 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a3 3 0 0 1 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1z" /><path d="m9 15 6-6" /></svg>
+          Cupons
+        </a>
       </div>
-
-      {categories.length > 0 && (
-        <nav class="relative border-t border-brand-50 bg-brand-900 text-sm" aria-label="Categorias">
-          <div class="mx-auto flex max-w-7xl items-center px-4">
-            <details class="group shrink-0" id="all-cats">
-              <summary class="flex cursor-pointer list-none items-center gap-2 py-2.5 pr-4 font-semibold text-white hover:text-accent-200 [&::-webkit-details-marker]:hidden">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
-                Categorias
-                <svg class="transition group-open:rotate-180" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-              </summary>
-              <div class="absolute left-0 right-0 top-full z-40 border-b border-brand-100 bg-white shadow-xl">
-                <ul class="mx-auto grid max-w-7xl grid-cols-2 gap-1 px-4 py-4 sm:grid-cols-3 lg:grid-cols-4">
-                  {categories.map((c) => (
-                    <li>
-                      <a href={`/c/${c.slug}`} class="flex items-center gap-3 rounded-lg p-2 hover:bg-brand-50">
-                        {c.image_url && <img src={c.image_url} alt="" width="48" height="32" loading="lazy" class="h-8 w-12 rounded object-cover" />}
-                        <span class="flex-1">
-                          <span class="block font-semibold text-brand-900">{c.name}</span>
-                          <span class="text-xs text-muted">{c.products.toLocaleString("pt-BR")} produtos</span>
-                        </span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </details>
-            <ul class="flex gap-1 overflow-x-auto whitespace-nowrap [scrollbar-width:none]">
-              {categories.map((c) => (
-                <li>
-                  <a href={`/c/${c.slug}`} class={`block rounded-md px-3 py-2.5 ${c.slug === currentCat ? "font-semibold text-accent-500" : "text-brand-50 hover:text-accent-200"}`}>{c.name}</a>
-                </li>
-              ))}
-              <li class="md:hidden"><a href="/cupons" class="block px-3 py-2.5 font-semibold text-accent-500">Cupons</a></li>
-            </ul>
-          </div>
-        </nav>
-      )}
     </header>
 
+    {categories.length > 0 && (
+      <nav class="relative z-20 bg-brand-900 text-sm" aria-label="Categorias">
+        <div class="mx-auto flex max-w-7xl items-center gap-2 px-3 md:px-4">
+          <details class="group hidden shrink-0 md:block" id="all-cats">
+            <summary class="flex cursor-pointer list-none items-center gap-2 rounded-md py-2.5 pr-3 font-semibold text-white hover:text-accent-200 [&::-webkit-details-marker]:hidden">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+              Todas as categorias
+              <svg class="transition group-open:rotate-180" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </summary>
+            <div class="absolute left-0 right-0 top-full z-40 border-b border-brand-100 bg-white shadow-xl">
+              <ul class="mx-auto grid max-w-7xl grid-cols-3 gap-1 px-4 py-4 lg:grid-cols-4">
+                {categories.map((c) => (
+                  <li>
+                    <a href={`/c/${c.slug}`} class="flex items-center gap-3 rounded-lg p-2 hover:bg-brand-50">
+                      {c.image_url && <img src={c.image_url} alt="" width="48" height="32" loading="lazy" class="h-8 w-12 rounded object-cover" />}
+                      <span class="flex-1">
+                        <span class="block font-semibold text-brand-900">{c.name}</span>
+                        <span class="text-xs text-muted">{c.products.toLocaleString("pt-BR")} produtos</span>
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </details>
+          <span class="hidden h-5 w-px shrink-0 bg-white/20 md:block" aria-hidden="true"></span>
+          <div class="min-w-0 flex-1">
+            <Carousel label="Categorias" tone="dark" size="sm" class="gap-1 py-1.5">
+              {categories.map((c) => (
+                <li class="shrink-0 snap-start">
+                  <a
+                    href={`/c/${c.slug}`}
+                    aria-current={c.slug === currentCat ? "page" : undefined}
+                    class={`block whitespace-nowrap rounded-full px-3 py-1.5 transition ${c.slug === currentCat ? "bg-accent-500 font-semibold text-brand-900" : "text-brand-50 hover:bg-white/10 hover:text-white"}`}
+                  >{c.name}</a>
+                </li>
+              ))}
+            </Carousel>
+          </div>
+        </div>
+      </nav>
+    )}
+
+    <!-- Menu mobile -->
+    <dialog id="menu-drawer" class="drawer bg-white" aria-label="Menu">
+      <div class="flex h-full flex-col">
+        <div class="flex items-center justify-between border-b border-brand-100 px-4 py-3">
+          <img src="/brand/logo.png" alt="ListaOferta" width="120" height="40" class="h-7 w-auto" />
+          <button type="button" data-close-dialog class="flex h-10 w-10 items-center justify-center rounded-full hover:bg-brand-50" aria-label="Fechar menu">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+          </button>
+        </div>
+        <div class="flex gap-2 px-4 py-3">
+          <a href="/cupons" class="flex-1 rounded-full bg-accent-500 py-2.5 text-center text-sm font-bold text-brand-900">Cupons</a>
+          <a href="/busca?ordem=desconto" class="flex-1 rounded-full border-2 border-brand-900 py-2 text-center text-sm font-bold text-brand-900">Ofertas</a>
+        </div>
+        <p class="px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted">Categorias</p>
+        <ul class="flex-1 overflow-y-auto px-2 pb-6">
+          {categories.map((c) => (
+            <li>
+              <a href={`/c/${c.slug}`} class={`flex items-center gap-3 rounded-lg px-2 py-2 ${c.slug === currentCat ? "bg-brand-50" : "active:bg-brand-50"}`}>
+                {c.image_url ? <img src={c.image_url} alt="" width="40" height="40" loading="lazy" class="h-10 w-10 rounded-lg object-cover" /> : <span class="h-10 w-10 rounded-lg bg-brand-50" />}
+                <span class="flex-1 text-sm font-semibold text-brand-900">{c.name}</span>
+                <span class="text-xs text-muted">{c.products.toLocaleString("pt-BR")}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </dialog>
     <main id="conteudo" class="flex-1">
       <slot />
     </main>
@@ -136,12 +181,47 @@ const currentCat = Astro.url.pathname.startsWith("/c/") ? Astro.url.pathname.spl
     </footer>
 
     <script>
-      // Fecha o painel de categorias ao clicar fora ou pressionar Esc
+      // Painel "Todas as categorias": fecha ao clicar fora ou com Esc
       const d = document.getElementById("all-cats") as HTMLDetailsElement | null;
       if (d) {
         document.addEventListener("click", (e) => { if (d.open && !d.contains(e.target as Node)) d.open = false; });
         document.addEventListener("keydown", (e) => { if (e.key === "Escape") d.open = false; });
       }
+
+      // Drawers (<dialog>): abrir por [data-open-dialog], fechar por [data-close-dialog] ou clique no fundo
+      document.addEventListener("click", (e) => {
+        const t = e.target as HTMLElement;
+        const opener = t.closest<HTMLElement>("[data-open-dialog]");
+        if (opener) {
+          (document.getElementById(opener.dataset.openDialog!) as HTMLDialogElement | null)?.showModal();
+          return;
+        }
+        if (t.closest("[data-close-dialog]")) t.closest("dialog")?.close();
+        else if (t instanceof HTMLDialogElement && t.open) t.close();
+      });
+
+      // Carrosséis: setas, estado das bordas e item atual visível
+      document.querySelectorAll<HTMLElement>("[data-carousel]").forEach((root) => {
+        const track = root.querySelector<HTMLElement>("[data-track]")!;
+        const prev = root.querySelector<HTMLButtonElement>("[data-prev]")!;
+        const next = root.querySelector<HTMLButtonElement>("[data-next]")!;
+        const update = () => {
+          const start = track.scrollLeft <= 4;
+          const end = track.scrollLeft + track.clientWidth >= track.scrollWidth - 4;
+          root.toggleAttribute("data-at-start", start);
+          root.toggleAttribute("data-at-end", end);
+          prev.disabled = start;
+          next.disabled = end;
+        };
+        const step = () => Math.max(160, track.clientWidth * 0.8);
+        prev.addEventListener("click", () => track.scrollBy({ left: -step(), behavior: "smooth" }));
+        next.addEventListener("click", () => track.scrollBy({ left: step(), behavior: "smooth" }));
+        track.addEventListener("scroll", update, { passive: true });
+        new ResizeObserver(update).observe(track);
+        const cur = track.querySelector<HTMLElement>("[aria-current='page']");
+        if (cur) track.scrollLeft = cur.offsetLeft - (track.clientWidth - cur.offsetWidth) / 2;
+        update();
+      });
     </script>
   </body>
 </html>

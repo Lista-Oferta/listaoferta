@@ -30,3 +30,41 @@ html {
 @utility btn-cta {
   @apply inline-block rounded-full bg-accent-500 font-semibold text-brand-900 transition-colors hover:bg-accent-600;
 }
+
+/* Carrossel: fade nas bordas conforme a posição da rolagem */
+[data-carousel] > [data-track] {
+  --fade: 40px;
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--fade), #000 calc(100% - var(--fade)), transparent 100%);
+}
+[data-carousel][data-at-start] > [data-track] {
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent 100%);
+}
+[data-carousel][data-at-end] > [data-track] {
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--fade));
+}
+[data-carousel][data-at-start][data-at-end] > [data-track] {
+  mask-image: none;
+}
+
+/* Drawer (menu mobile e filtros) */
+dialog.drawer {
+  margin: 0;
+  height: 100dvh;
+  max-height: none;
+  width: min(88vw, 380px);
+  max-width: none;
+  padding: 0;
+  border: 0;
+}
+dialog.drawer::backdrop {
+  background: rgb(3 24 58 / 0.6);
+}
+dialog.drawer[open] {
+  animation: drawer-in 0.2s ease-out;
+}
+@keyframes drawer-in {
+  from { transform: translateX(-100%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog.drawer[open] { animation: none; }
+}

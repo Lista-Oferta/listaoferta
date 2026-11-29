@@ -44,24 +44,30 @@ Ou seja, o catálogo é concentrado. O menu não deve exibir categorias vazias o
 
 ---
 
-## Fase 1 — Ajustes rápidos de design (P0)
+## Fase 1 — Ajustes rápidos de design (P0) — feito em 29/11/2026
 
-- [ ] **Navegação por categoria em uma linha, em carrossel**, no desktop e no mobile.
+Também corrigido nesta fase: erro "Não foi possível buscar agora". A busca estourava o tempo limite do banco quando ele estava ocupado (sync das 9h/21h UTC). Correções:
+- `search_products` reescrita com índices, facetas pré-calculadas e no máximo 4000 candidatos.
+- Correção de erro de digitação via `search_words`.
+- Chamada via chave de serviço, com uma nova tentativa.
+- Página de erro fora do cache.
+
+- [x] **Navegação por categoria em uma linha, em carrossel**, no desktop e no mobile.
   - Rolagem horizontal com scroll-snap, setas no desktop e fade nas bordas.
   - Ícone ou miniatura e nome de cada categoria.
   - Substitui a barra atual e a grade da home. A grade grande fica só na página `/categorias`.
-- [ ] **Header novo.**
+- [x] **Header novo.**
   - Desktop: logo · busca larga central · links "Cupons" e "Lojas" · botão "Categorias", que abre o mega menu com subcategorias (o mega menu fica pronto na Fase 2).
   - Mobile: header compacto e fixo no scroll, com logo, ícone de busca (abre busca em tela cheia) e menu hambúrguer (drawer com as categorias).
-- [ ] **Revisão do mobile.**
+- [x] **Revisão do mobile.**
   - Grid de produtos em 2 colunas.
   - Cards de cupom em largura total.
   - Na home, as duas colunas viram uma: destaques e depois cupons, com abas.
   - Filtros da busca num drawer ("Filtrar" e "Ordenar" fixos no rodapé).
   - Áreas de toque com pelo menos 44 px e fontes legíveis.
   - Sem scroll horizontal acidental.
-- [ ] **Esconder categorias com menos de N produtos** (ex.: 30) no menu e no carrossel. A página continua acessível pelo link direto.
-- [ ] Testar em 360 px, 390 px, 768 px e 1280 px, e rodar o Lighthouse mobile (meta: performance ≥ 90 e CLS < 0,05).
+- [x] **Esconder categorias com menos de N produtos** (ex.: 30) no menu e no carrossel. A página continua acessível pelo link direto.
+- [~] Testar em 360 px, 390 px, 768 px e 1280 px, e rodar o Lighthouse mobile (meta: performance ≥ 90 e CLS < 0,05).
 
 ## Fase 2 — Categorização própria com subcategorias (P1)
 
@@ -178,9 +184,10 @@ Referências: **Farfetch** e **Decathlon**. O dropdown mostra grupos: sugestões
 
 ## Fase 5 — Redesign profundo, moderno e high tech (P3)
 
-- **Ferramentas:**
-  - Skills de design do *taste design*: instalar antes de começar, procurando com a skill `find-skills`.
-  - Skills `design:design-critique` e `design:accessibility-review` para revisar.
+- **Skills de design: usar todas, uma a uma, em cada entrega.**
+  - **A principal é a taste skill.** Instalar antes de começar, procurando com a skill `find-skills`.
+  - **As demais são secundárias:** `design:design-critique`, `design:design-system`, `design:accessibility-review`, `design:ux-copy`, `artifact-design` e as que estiverem disponíveis.
+  - **Em conflito, decidir caso a caso, quase sempre a favor da taste skill.** A exceção é acessibilidade com impacto real (contraste, teclado, leitor de tela). Registrar a decisão no PR ou no commit.
 - **Referências:**
   - **Categorias:** estilo [Chroma Grid](https://reactbits.dev/components/chroma-grid). Cards com imagem que ganham cor e brilho seguindo o cursor, com gradiente por categoria. No mobile, sem hover: cor fixa e leve animação ao entrar na tela.
   - **Marcas e lojas:** [Expanding Grid](https://pro.reactbits.dev/docs/components/expanding-grid), com menos itens (6–8 marcas ou lojas em destaque). O card expande e mostra o logo, o cupom ativo e as melhores ofertas.
