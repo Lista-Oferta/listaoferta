@@ -33,7 +33,8 @@ const currentCat = Astro.url.pathname.startsWith("/c/") ? Astro.url.pathname.spl
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="theme-color" content="#03183A" />
     <!-- Verificação de propriedade do site na Lomadee -->
-    <meta name="lomadee" content="2324685" />
+    <!-- HTML literal: o validador da Lomadee compara o texto exato (com " />") -->
+    <Fragment set:html={'<meta name="lomadee" content="2324685" />'} />
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
