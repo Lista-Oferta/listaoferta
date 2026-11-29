@@ -2,7 +2,10 @@
   "name": "@listaoferta/db",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
+  "exports": {
+    ".": "./src/index.ts",
+    "./taxonomy/reserved.json": "./taxonomy/reserved.json"
+  },
   "scripts": {
     "types": "supabase gen types typescript --linked > src/database.types.ts",
     "migrate": "supabase db push",

@@ -6,7 +6,19 @@ Comparador de preços e cupons (Brasil). Monorepo pnpm + Turborepo:
 - `packages/db`: migrações Supabase (`supabase db push --remote`; nunca usar a stack local)
 - `packages/affiliates`: adaptadores de redes de afiliados
 
-Comunicação com o usuário em português. Poucos passos de cada vez.
+## Idioma: português do Brasil (pt-BR)
+O site é brasileiro. Tudo em **pt-BR**: textos do site, nomes de categorias, SEO, mensagens, docs, commits e a conversa com o usuário. Poucos passos de cada vez.
+Evite termos de Portugal:
+- freio (não travão), celular (não telemóvel), tela (não ecrã), usuário (não utilizador)
+- compartilhar (não partilhar), cadastro (não registo), contato (não contacto), arquivo (não ficheiro)
+- banheiro (não casa de banho), geladeira (não frigorífico), ônibus (não autocarro)
+- moletom ou blusa (não camisola), tênis (não sapatilhas desportivas), esporte (não desporto)
+- time (não equipa), goleiro (não guarda-redes), café da manhã (não pequeno-almoço)
+- "talvez" (não "se calhar"), "baixar" (não "transferir" um arquivo)
+Valores em R$ (1.234,56), datas dd/mm/aaaa, lang="pt-BR".
+
+## URLs
+Categorias ficam na raiz: /{principal}/{sub}. Nomes reservados (páginas do sistema) em packages/db/taxonomy/reserved.json; ao criar uma página nova, adicione o nome lá.
 
 ## Planejamento
 - **Roadmap e prioridades:** [docs/roadmap.md](docs/roadmap.md). Seguir a ordem das fases e marcar o status nos checkboxes.

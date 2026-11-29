@@ -4,7 +4,7 @@ import DealsGrid from "../components/DealsGrid.astro";
 import CouponCard from "../components/CouponCard.astro";
 import CouponModal from "../components/CouponModal.astro";
 import Carousel from "../components/Carousel.astro";
-import { getMenuCategories, getCoupons, getFeaturedStores, getStats } from "../lib/catalog";
+import { categoryUrl, getMenuCategories, getCoupons, getFeaturedStores, getStats } from "../lib/catalog";
 import { getDeals } from "../lib/deals";
 
 const selected = Astro.url.searchParams.get("categoria");
@@ -109,7 +109,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=600, s
       <Carousel label="Categorias" class="-mx-4 gap-3 px-4 scroll-px-4 md:mx-0 md:px-0 md:scroll-px-0">
         {withProducts.map((c) => (
           <li class="w-36 shrink-0 snap-start sm:w-44 lg:w-48">
-            <a href={`/c/${c.slug}`} class="group relative block aspect-[4/5] overflow-hidden rounded-2xl bg-brand-900">
+            <a href={categoryUrl(c)} class="group relative block aspect-[4/5] overflow-hidden rounded-2xl bg-brand-900">
               {c.image_url && (
                 <img src={c.image_url} alt="" width="600" height="400" loading="lazy" decoding="async" class="h-full w-full object-cover opacity-85 transition duration-500 group-hover:scale-110 group-hover:opacity-70" />
               )}
@@ -130,7 +130,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=600, s
     <div id="destaques" class="min-w-0" aria-labelledby="h-deals">
       <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 id="h-deals" class="text-xl font-extrabold text-brand-900 md:text-2xl">Ofertas em destaque</h2>
-        <a href={deals.category ? `/c/${deals.category.slug}?ordem=desconto` : "/busca?ordem=desconto"} class="text-sm font-semibold text-brand-600 hover:underline" id="deals-more">Ver todas ›</a>
+        <a href={deals.category ? `${categoryUrl(deals.category)}?ordem=desconto` : "/busca?ordem=desconto"} class="text-sm font-semibold text-brand-600 hover:underline" id="deals-more">Ver todas ›</a>
       </div>
       <nav class="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 text-sm md:mx-0 md:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Filtrar destaques por categoria" id="deal-chips">
         <a href="/#destaques" data-cat="" class={`shrink-0 rounded-full border px-3 py-1.5 font-medium ${!selected ? "border-brand-900 bg-brand-900 text-white" : "border-brand-100 bg-white text-brand-900 hover:border-brand-600"}`}>Todas</a>
@@ -226,7 +226,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=600, s
       try {
         const res = await fetch(`/partials/destaques${cat ? `?categoria=${encodeURIComponent(cat)}` : ""}`);
         grid.innerHTML = await res.text();
-        if (more) more.href = cat ? `/c/${cat}?ordem=desconto` : "/busca?ordem=desconto";
+        if (more) more.href = cat ? `/${cat}?ordem=desconto` : "/busca?ordem=desconto";
         history.replaceState(null, "", cat ? `/?categoria=${cat}#destaques` : "/#destaques");
       } catch {
         location.href = a.href;

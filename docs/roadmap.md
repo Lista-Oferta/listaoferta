@@ -91,7 +91,10 @@ Também corrigido nesta fase: erro "Não foi possível buscar agora". A busca es
   - `products.root_category_id` é a principal, mantida por gatilho.
   - A contagem da principal soma as subcategorias.
   - Vitrine e filtros são pré-calculados também por subcategoria.
-- **URLs:** `/c/{principal}` e `/c/{principal}/{sub}`. O endereço antigo `/c/{sub}` redireciona com 301.
+- **URLs na raiz:** `/{principal}` e `/{principal}/{sub}`.
+  - `/c/...` (formato anterior) redireciona com 301.
+  - `/{sub}` sem a principal também redireciona.
+  - Nomes reservados ficam em `packages/db/taxonomy/reserved.json` e são checados pelo `build.mjs`.
 - **Navegação:**
   - O mega menu mostra as subcategorias.
   - No mobile, o menu tem as principais expansíveis.
@@ -106,7 +109,7 @@ Também corrigido nesta fase: erro "Não foi possível buscar agora". A busca es
 A taxonomia é **nossa**, independente da Lomadee: as redes de afiliados mandam categorias inconsistentes, ou nenhuma. Referências de organização:
 
 - **KaBuM:** departamentos → categorias → subcategorias, com filtros técnicos por subcategoria.
-- **Norauto (peças auto):** organização por sistema do carro (travões, filtros, suspensão…).
+- **Norauto (peças auto):** organização por sistema do carro (freios, filtros, suspensão…).
 - **A Sua Farmácia Online:** organização por necessidade (dor e febre, digestão, pele…).
 - **Cecotec:** poucos departamentos, bem visuais, com imagem por subcategoria.
 
