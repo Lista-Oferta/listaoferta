@@ -1,0 +1,100 @@
+---
+/**
+ * Página da loja: cabeçalho com a marca, cupons ativos e produtos (com filtros).
+ * /loja/{slug}
+ */
+import Base from "../../layouts/Base.astro";
+import CouponCard from "../../components/CouponCard.astro";
+import CouponModal from "../../components/CouponModal.astro";
+import SearchListing from "../../components/SearchListing.astro";
+import { getCoupons } from "../../lib/catalog";
+import { publicDb } from "../../lib/db";
+import { isLight } from "../../lib/home";
+import { hasActiveFilters, parseSearchParams, searchProducts } from "../../lib/search";
+
+const db = publicDb();
+if (!db) return new Response("Banco não configurado", { status: 503 });
+
+const { data: store } = await db
+  .from("stores")
+  .select("id, name, slug, logo_url, website_url, brand_color, logo_mode, segment")
+  .eq("slug", Astro.params.slug!)
+  .maybeSingle();
+if (!store) return new Response(null, { status: 404 });
+const s = store as { id: number; name: string; slug: string; logo_url: string | null; website_url: string | null; brand_color: string | null; logo_mode: string | null };
+
+const params = parseSearchParams(Astro.url);
+params.facets.stores = [s.name]; // loja fixa
+const [coupons, result] = await Promise.all([
+  getCoupons({ storeSlug: s.slug, limit: 30 }),
+  searchProducts(params).catch((e) => {
+    console.error("[loja]", e);
+    return null;
+  }),
+]);
+const error = result === null;
+const products = result?.totalHits ?? 0;
+if (!coupons.length && !products && !hasActiveFilters(params, "stores") && !params.q) {
+  // loja sem nada para mostrar: manda para a lista de cupons
+  return Astro.redirect("/cupons", 302);
+}
+
+const color = s.brand_color ?? "#164e86";
+const light = isLight(color);
+const filtered = !!params.q || hasActiveFilters(params, "stores") || params.sort !== "relevancia" || params.page > 1;
+const url = `/loja/${s.slug}`;
+const title = `${s.name}: cupons de desconto e ofertas | ListaOferta`;
+const description = `${coupons.length ? `${coupons.length} cupons ativos e ` : ""}${products.toLocaleString("pt-BR")} produtos da ${s.name} com preços comparados. Veja os códigos e economize.`;
+const breadcrumb = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "Início", item: new URL("/", Astro.site).href },
+    { "@type": "ListItem", position: 2, name: "Cupons", item: new URL("/cupons", Astro.site).href },
+    { "@type": "ListItem", position: 3, name: s.name, item: new URL(url, Astro.site).href },
+  ],
+};
+
+Astro.response.headers.set("Cache-Control", error ? "no-store" : "public, max-age=120, s-maxage=600, stale-while-revalidate=3600");
+---
+
+<Base title={title} description={description} noindex={filtered} canonical={new URL(url, Astro.site).href}>
+  <script type="application/ld+json" slot="head" set:html={JSON.stringify(breadcrumb)} />
+
+  <section class="hero-grid relative overflow-hidden text-white">
+    <div class="pointer-events-none absolute inset-y-0 right-0 w-1/2 opacity-40" style={`background: radial-gradient(500px circle at 80% 50%, ${color}, transparent 70%)`} aria-hidden="true"></div>
+    <div class="relative mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 md:flex-row md:items-center md:py-12">
+      <span class="flex h-24 w-44 shrink-0 items-center justify-center overflow-hidden rounded-2xl shadow-xl" style={`background-color:${s.logo_mode === "white" ? "#fff" : color}`}>
+        {s.logo_url && <img src={s.logo_url} alt={s.name} width="176" height="96" class={`h-28 max-w-full scale-110 object-contain ${s.logo_mode === "transparent" ? (light ? "brightness-0" : "brightness-0 invert") : ""}`} />}
+      </span>
+      <div>
+        <nav class="mb-1 text-xs text-brand-100" aria-label="Breadcrumb"><a href="/" class="hover:underline">Início</a> › <a href="/cupons" class="hover:underline">Cupons</a> › <span aria-current="page">{s.name}</span></nav>
+        <h1 class="text-[1.75rem] font-bold leading-tight md:text-[2.6rem]">Cupons e ofertas {s.name}</h1>
+        <p class="mt-2 text-sm text-brand-100">
+          <span class="tnum font-display font-semibold text-accent-500">{coupons.length}</span> {coupons.length === 1 ? "cupom ativo" : "cupons ativos"} ·
+          <span class="tnum font-display font-semibold text-white">{products.toLocaleString("pt-BR")}</span> produtos com preço comparado
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <div class="mx-auto max-w-7xl px-4 py-8">
+    {coupons.length > 0 && (
+      <section class="mb-10" aria-labelledby="h-store-coupons">
+        <h2 id="h-store-coupons" class="mb-4 text-xl font-bold md:text-2xl">Cupons {s.name}</h2>
+        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {coupons.map((c) => <CouponCard coupon={c} />)}
+        </div>
+      </section>
+    )}
+
+    {(products > 0 || filtered) && (
+      <section aria-labelledby="h-store-products">
+        <h2 id="h-store-products" class="mb-4 text-xl font-bold md:text-2xl">Produtos {s.name}</h2>
+        <SearchListing params={params} result={result} error={error} action={url} hiddenFacet="stores" />
+      </section>
+    )}
+  </div>
+
+  <CouponModal />
+</Base>

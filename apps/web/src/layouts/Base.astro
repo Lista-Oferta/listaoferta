@@ -3,6 +3,7 @@ import "../styles/global.css";
 import SearchBox from "../components/SearchBox";
 import Carousel from "../components/Carousel.astro";
 import { categoryUrl, getMenuCategories } from "../lib/catalog";
+import { getTrending } from "../lib/home";
 
 interface Props {
   title: string;
@@ -18,7 +19,7 @@ const canonical = Astro.props.canonical ?? new URL(Astro.url.pathname, Astro.sit
 const ogImage = new URL(Astro.props.ogImage ?? "/brand/logo-1200.png", Astro.site).href;
 const q = Astro.url.searchParams.get("q") ?? "";
 
-const categories = await getMenuCategories();
+const [categories, trending] = await Promise.all([getMenuCategories(), getTrending().catch(() => [] as string[])]);
 const firstSegment = Astro.url.pathname.split("/")[1] ?? "";
 const currentCat = categories.some((c) => c.slug === firstSegment) ? firstSegment : null;
 ---
@@ -65,7 +66,7 @@ const currentCat = categories.some((c) => c.slug === firstSegment) ? firstSegmen
           </picture>
         </a>
         <div class="order-last w-full md:order-none md:mx-auto md:max-w-2xl md:flex-1">
-          <SearchBox client:load initialQuery={q} popular={categories.slice(0, 8).map((c) => ({ name: c.name, path: c.path }))} />
+          <SearchBox client:load initialQuery={q} trending={trending} popular={categories.slice(0, 8).map((c) => ({ name: c.name, path: c.path }))} />
         </div>
         <nav class="hidden items-center gap-1 text-sm font-semibold text-brand-900 md:flex" aria-label="Principal">
           <a href="/busca?ordem=desconto" class="flex items-center gap-1.5 rounded-full px-3 py-2 hover:bg-brand-50 hover:text-brand-600">

@@ -72,10 +72,13 @@ function Hl({ text, q }: { text: string; q: string }) {
 export default function SearchBox({
   initialQuery = "",
   popular = [],
+  trending = [],
   variant = "header",
 }: {
   initialQuery?: string;
   popular?: Popular[];
+  /** Buscas em alta (7 dias) */
+  trending?: string[];
   /** header: compacta (topo); hero: grande, no banner da home */
   variant?: "header" | "hero";
 }) {
@@ -133,16 +136,17 @@ export default function SearchBox({
     const out: Item[] = [];
     if (!typing) {
       recent.forEach((r, i) => out.push({ id: `r${i}`, href: `/busca?q=${encodeURIComponent(r)}`, label: r }));
+      trending.forEach((r, i) => out.push({ id: `h${i}`, href: `/busca?q=${encodeURIComponent(r)}`, label: r }));
       popular.forEach((c, i) => out.push({ id: `p${i}`, href: `/${c.path}`, label: c.name }));
       return out;
     }
     (data.terms ?? []).forEach((t, i) => out.push({ id: `t${i}`, href: `/busca?q=${encodeURIComponent(t)}`, label: t }));
     (data.categories ?? []).forEach((c, i) => out.push({ id: `c${i}`, href: `/${c.path}`, label: c.name }));
     (data.brands ?? []).forEach((b, i) => out.push({ id: `b${i}`, href: `/busca?marca=${encodeURIComponent(b.name)}`, label: b.name }));
-    (data.stores ?? []).forEach((s, i) => out.push({ id: `s${i}`, href: s.coupons > 0 ? `/cupons?loja=${s.slug}` : `/busca?loja=${encodeURIComponent(s.name)}`, label: s.name }));
+    (data.stores ?? []).forEach((s, i) => out.push({ id: `s${i}`, href: `/loja/${s.slug}`, label: s.name }));
     (data.products ?? []).forEach((p, i) => out.push({ id: `x${i}`, href: `/produto/${p.slug}`, label: p.title }));
     return out;
-  }, [typing, data, recent, popular]);
+  }, [typing, data, recent, popular, trending]);
   const idx = (id: string) => items.findIndex((it) => it.id === id);
   const optId = (id: string) => `${listId}-${id}`;
   const isActive = (id: string) => active >= 0 && items[active]?.id === id;
@@ -172,7 +176,7 @@ export default function SearchBox({
   }
 
   const hasResults = typing && ((data.terms?.length ?? 0) + (data.categories?.length ?? 0) + (data.brands?.length ?? 0) + (data.stores?.length ?? 0) + (data.products?.length ?? 0)) > 0;
-  const showPanel = open && (typing ? hasResults || !loading : recent.length > 0 || popular.length > 0);
+  const showPanel = open && (typing ? hasResults || !loading : recent.length > 0 || popular.length > 0 || trending.length > 0);
 
   const row = (id: string, children: React.ReactNode, href: string, label?: string, cls = "") => (
     <li role="option" id={optId(id)} aria-selected={isActive(id)}>
@@ -271,6 +275,14 @@ export default function SearchBox({
                   </button>
                 </div>
               )}
+              {trending.length > 0 && (
+                <div>
+                  {title("Buscas em alta")}
+                  <ul>
+                    {trending.map((r, i) => row(`h${i}`, <>{icon("M3 17l6-6 4 4 8-8M14 7h7v7")}<span className="flex-1 line-clamp-1">{r}</span></>, `/busca?q=${encodeURIComponent(r)}`, r))}
+                  </ul>
+                </div>
+              )}
               {popular.length > 0 && (
                 <div>
                   {title("Categorias populares")}
@@ -332,7 +344,7 @@ export default function SearchBox({
                               <span className="flex-1"><Hl text={s.name} q={term} /></span>
                               {s.coupons > 0 && <span className="rounded-full bg-accent-500 px-2 py-0.5 text-[11px] font-bold text-brand-900">{s.coupons} {s.coupons === 1 ? "cupom" : "cupons"}</span>}
                             </>,
-                            s.coupons > 0 ? `/cupons?loja=${s.slug}` : `/busca?loja=${encodeURIComponent(s.name)}`,
+                            `/loja/${s.slug}`,
                           ),
                         )}
                       </ul>
