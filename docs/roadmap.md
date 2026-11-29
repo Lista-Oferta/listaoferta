@@ -10,7 +10,8 @@ Status: `[ ]` pendente · `[~]` em andamento · `[x]` feito.
 | **P1** | 3. Filtros melhores | Depende da nova taxonomia (filtros por subcategoria e atributo) | 3–4 dias |
 | **P2** | 4. Busca com dropdown de multirresultados | Depende da taxonomia (sugerir categorias e subcategorias) | 2–3 dias |
 | **P3** | 5. Redesign profundo, moderno e high tech | Melhor fazer com a estrutura de navegação já definida | 5–8 dias |
-| **P4** | 6. Deduplicação e matching ([plano-matching.md](plano-matching.md)) | Reduz variações repetidas (moda e livros inflam o catálogo) | separado |
+| **P4** | 6. Deduplicação, alertas, lojas, segurança e SEO | Catálogo limpo e base para crescer | feito |
+| **P5** | 7. Blog de conteúdo ([blog.md](blog.md)) | Tráfego orgânico de cauda longa e conversão | 2–3 dias |
 
 ---
 
@@ -318,8 +319,38 @@ Referências: **Farfetch** e **Decathlon**. O dropdown mostra grupos: sugestões
   4. Página de produto (comparação de preços entre lojas e histórico de preço em gráfico).
   5. Cupons e lojas.
 
-## Fase 6 — Depois (P4)
+## Fase 6 — Deduplicação, lojas, alertas, segurança e SEO (P4) — feito em 29/11/2026
 
-- Deduplicação e matching de produtos, e juiz de IA, quando houver chave Anthropic. Ver [plano-matching.md](plano-matching.md).
+- [x] **Deduplicação** (ver [plano-matching.md](plano-matching.md))
+  - Variações de tamanho, cor e voltagem e o mesmo item em lojas diferentes viram 1 produto: 107 mil → cerca de 51 mil.
+  - `product_group_key` e `match_offers` (GTIN → chave de grupo → novo).
+  - Os slugs antigos dão 301 (`product_redirects`).
+  - Atributos guardados em lista ("cores disponíveis").
+  - Ofertas agrupadas por loja na página do produto.
+- [x] **Filtro "só lojas com cupom" rápido:** `products.has_coupon`, atualizado a cada 30 min. Moda com cupom: de 5 s para menos de 1 s.
+- [x] **Registro de buscas** (`search_log`: só o termo e o total, sem dado pessoal)
+  - "Buscas em alta" no dropdown.
+  - `home_cache[search:misses]`: o que procuram e não acham (bom para decidir afiliações). Leitura só com a chave de serviço.
+- [x] **Página da loja** `/loja/{slug}`: cupons e produtos com filtros, no sitemap. As faixas de lojas e as sugestões apontam para ela.
+- [x] **Alertas de preço por e-mail** (Resend): dupla confirmação e disparo pelo worker de importação. Ativação em [alertas-de-preco.md](alertas-de-preco.md). **Falta:** criar a conta e a chave do Resend.
+- [x] **Segurança**
+  - RLS em todas as tabelas.
+  - Funções SECURITY DEFINER só com a chave de serviço; as de leitura do site ficam numa lista branca (`public_rpc`); um gatilho aplica a regra a funções novas.
+  - Cabeçalhos: CSP, HSTS, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy.
+  - JSON-LD escapado contra `</script>`.
+  - `/go/` só redireciona para URLs do banco.
+  - A API de alertas aceita só a origem do site, tem campo-isca e limite de 30 alertas por e-mail.
+- [x] **SEO**
+  - Produto: BreadcrumbList, Offer com disponibilidade e URL, og:image do produto, descrição melhor e noindex sem oferta.
+  - Busca: indexa só termos com 8 ou mais resultados.
+  - robots.txt bloqueia `/alerta/`.
+  - Sitemap com lojas.
+
+**Para o usuário fazer (painel da Cloudflare, plano gratuito):** criar 1 regra de **Rate limiting** em Security → WAF para `/api/*` (por exemplo 60 requisições a cada 10 s por IP, com bloqueio de 10 s).
+
+## Fase 7 — Depois
+
+- Juiz de IA no matching, quando houver chave Anthropic. Ver [plano-matching.md](plano-matching.md).
 - Meilisearch, se houver retorno financeiro (decisão já tomada: busca no Postgres por enquanto).
-- Alertas de preço por e-mail e página de lojas.
+- Blog: ver [blog.md](blog.md).
+- Trocar `unsafe-inline` da CSP por nonces quando o Astro suportar isso no adaptador da Cloudflare.

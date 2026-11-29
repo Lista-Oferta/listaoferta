@@ -2,5 +2,6 @@ User-agent: *
 Disallow: /go/
 Disallow: /api/
 Disallow: /partials/
+Disallow: /alerta/
 
 Sitemap: https://www.listaoferta.com.br/sitemap.xml
