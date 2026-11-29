@@ -1,0 +1,12 @@
+{
+  "_doc": "Primeiros segmentos de URL que NÃO podem ser slug de categoria (categorias ficam na raiz: /{principal}/{sub}). Ao criar uma página ou pasta pública nova, adicione o nome aqui. Usado por packages/db/taxonomy/build.mjs (barra categorias com esses nomes) e por apps/web.",
+  "reserved": [
+    "busca", "cupons", "cupom", "produto", "produtos", "go", "api", "partials", "c",
+    "images", "brand", "_astro", "_image", "_server-islands", "favicon.ico", "favicon-32.png", "apple-touch-icon.png",
+    "icon-192.png", "icon-512.png", "robots.txt", "site.webmanifest", "sitemap.xml", "sitemap-paginas.xml",
+    "lojas", "loja", "marcas", "marca", "ofertas", "oferta", "categorias", "categoria", "sobre", "contato", "blog",
+    "ajuda", "faq", "privacidade", "termos", "politica-de-privacidade", "termos-de-uso", "conta", "login", "entrar",
+    "cadastro", "admin", "painel", "alertas", "favoritos", "comparar", "imprensa", "parceiros", "anuncie"
+  ],
+  "reservedPrefixes": ["sitemap-", "_", "."]
+}

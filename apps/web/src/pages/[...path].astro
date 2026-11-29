@@ -1,18 +1,20 @@
 ---
 /**
- * Página de categoria: /c/{principal} ou /c/{principal}/{subcategoria}.
- * Uma subcategoria acessada sem a principal (/c/{sub}) redireciona para o endereço completo.
+ * Página de categoria na raiz: /{principal} ou /{principal}/{subcategoria}.
+ * Uma subcategoria acessada sem a principal (/{sub}) redireciona para o endereço completo.
+ * Páginas com rota própria (busca, cupons, produto...) têm prioridade; nomes reservados ficam em
+ * packages/db/taxonomy/reserved.json.
  */
-import Base from "../../layouts/Base.astro";
-import Carousel from "../../components/Carousel.astro";
-import SearchListing from "../../components/SearchListing.astro";
-import { parseSearchParams, searchProducts } from "../../lib/search";
-import { categoryUrl, getCategory, getCategoryByPath } from "../../lib/catalog";
+import Base from "../layouts/Base.astro";
+import Carousel from "../components/Carousel.astro";
+import SearchListing from "../components/SearchListing.astro";
+import { parseSearchParams, searchProducts } from "../lib/search";
+import { categoryUrl, getCategory, getCategoryByPath } from "../lib/catalog";
 
 const path = (Astro.params.path ?? "").replace(/\/+$/, "");
 let found = await getCategoryByPath(path);
 if (!found) {
-  // endereço antigo /c/{subcategoria}
+  // subcategoria sem a principal: /{sub} → /{principal}/{sub}
   const legacy = !path.includes("/") ? await getCategory(path) : null;
   if (legacy && legacy.path !== path) return Astro.redirect(categoryUrl(legacy) + Astro.url.search, 301);
   return new Response(null, { status: 404 });

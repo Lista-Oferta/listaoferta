@@ -4,7 +4,7 @@ export interface Category {
   id: number;
   parent_id: number | null;
   slug: string;
-  /** "moda" ou "moda/vestidos-macacoes" — usado na URL /c/{path} */
+  /** "moda" ou "moda/vestidos-macacoes" — a URL da categoria é /{path} */
   path: string;
   name: string;
   image_url: string | null;
@@ -68,13 +68,13 @@ export async function getMenuCategories(): Promise<CategoryNode[]> {
   return (await getCategoryTree()).filter((c) => c.products >= MIN_CATEGORY_PRODUCTS);
 }
 
-export const categoryUrl = (c: Pick<Category, "path">) => `/c/${c.path}`;
+export const categoryUrl = (c: Pick<Category, "path">) => `/${c.path}`;
 
 export async function getCategory(slug: string) {
   return (await getCategories()).find((c) => c.slug === slug) ?? null;
 }
 
-/** Resolve /c/{principal} ou /c/{principal}/{sub}. */
+/** Resolve /{principal} ou /{principal}/{sub}. */
 export async function getCategoryByPath(path: string) {
   const all = await getCategories();
   const cat = all.find((c) => c.path === path) ?? null;

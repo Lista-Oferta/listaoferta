@@ -1,7 +1,7 @@
 ---
 /**
  * Listagem de produtos com filtros (facetas), faixa de preço, ordenação e paginação.
- * Usada em /busca e em /c/[slug] (categoria fixa: a faceta de categoria fica oculta).
+ * Usada em /busca e nas páginas de categoria (categoria fixa: a faceta de categoria fica oculta).
  */
 import ProductCard from "./ProductCard.astro";
 import { FACETS, FACET_PARAM, SORTS, type FacetKey, type SearchParams, type SearchResult } from "../lib/search";
@@ -10,7 +10,7 @@ interface Props {
   params: SearchParams;
   result: SearchResult | null;
   error: boolean;
-  /** Caminho do formulário (ex.: "/busca" ou "/c/moda"). */
+  /** Caminho do formulário (ex.: "/busca" ou "/moda"). */
   action: string;
   /** Faceta fixada pela página (não aparece na lateral). */
   hiddenFacet?: FacetKey;

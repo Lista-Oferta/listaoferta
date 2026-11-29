@@ -15,7 +15,14 @@ const out = path.join(here, "..", "supabase", "migrations", process.argv[2] ?? `
 
 const q = (s) => (s === null || s === undefined ? "null" : `'${String(s).replace(/'/g, "''")}'`);
 const arr = (a) => (a && a.length ? `array[${a.map(q).join(", ")}]::text[]` : "'{}'::text[]");
-const allWords = tax.categories.flatMap((p) => [p, ...p.children]).flatMap((c) => [...(c.kw ?? []), ...(c.neg ?? []), ...(c.req ?? []), ...(c.store ?? [])]);
+// Categorias ficam na raiz do site: nenhum slug pode coincidir com página/arquivo do sistema
+const { reserved, reservedPrefixes } = JSON.parse(fs.readFileSync(path.join(here, "reserved.json"), "utf8"));
+const clash = tax.categories
+  .flatMap((p) => [p.slug, ...p.children.map((c) => c.slug)])
+  .filter((s) => reserved.includes(s) || reservedPrefixes.some((pre) => s.startsWith(pre)));
+if (clash.length) throw new Error(`slug(s) de categoria reservado(s) pelo site: ${clash.join(", ")} (veja reserved.json)`);
+
+const allWords =tax.categories.flatMap((p) => [p, ...p.children]).flatMap((c) => [...(c.kw ?? []), ...(c.neg ?? []), ...(c.req ?? []), ...(c.store ?? [])]);
 const bad = allWords.filter((w) => w.includes("\\"));
 if (bad.length) throw new Error(`taxonomy.json não pode ter barra invertida: ${bad.join(", ")}`);
 

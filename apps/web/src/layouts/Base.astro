@@ -19,7 +19,8 @@ const ogImage = new URL(Astro.props.ogImage ?? "/brand/logo-1200.png", Astro.sit
 const q = Astro.url.searchParams.get("q") ?? "";
 
 const categories = await getMenuCategories();
-const currentCat = Astro.url.pathname.startsWith("/c/") ? Astro.url.pathname.split("/")[2] : null;
+const firstSegment = Astro.url.pathname.split("/")[1] ?? "";
+const currentCat = categories.some((c) => c.slug === firstSegment) ? firstSegment : null;
 ---
 
 <!doctype html>

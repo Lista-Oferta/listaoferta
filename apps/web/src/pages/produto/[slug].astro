@@ -91,7 +91,7 @@ const parentCat = parentPath ? await getCategory(parentPath) : null;
         <nav class="mb-4 text-xs text-muted" aria-label="Breadcrumb">
           <a href="/" class="hover:underline">Início</a>
           {parentCat && <> › <a href={categoryUrl(parentCat)} class="hover:underline">{parentCat.name}</a></>}
-          {" › "}<a href={`/c/${product.categories.path}`} class="hover:underline">{product.categories.name}</a>
+          {" › "}<a href={`/${product.categories.path}`} class="hover:underline">{product.categories.name}</a>
         </nav>
       )
     }
