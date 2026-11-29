@@ -37,7 +37,7 @@ if (error) Astro.response.headers.set("Cache-Control", "no-store");
 <Base
   title={title}
   description={description}
-  noindex={filtered || !params.q}
+  noindex={filtered || !params.q || (result?.totalHits ?? 0) < 8}
   canonical={params.q ? new URL(`/busca?q=${encodeURIComponent(params.q)}`, Astro.site).href : undefined}
 >
   <section class="hero-grid text-white">

@@ -182,17 +182,35 @@ const jsonLd = {
         lowPrice: Number(product.min_price ?? best?.price),
         highPrice: Number(product.max_price ?? best?.price),
         offerCount: inStock.length,
+        availability: "https://schema.org/InStock",
+        url: new URL(`/produto/${product.slug}`, Astro.site).href,
       }
     : undefined,
+  url: new URL(`/produto/${product.slug}`, Astro.site).href,
+  category: product.categories?.name ?? undefined,
+};
+const productCrumbs = [
+  { name: "Início", url: "/" },
+  ...(parentCat ? [{ name: parentCat.name, url: categoryUrl(parentCat) }] : []),
+  ...(product.categories ? [{ name: product.categories.name, url: `/${product.categories.path}` }] : []),
+  { name: product.title, url: `/produto/${product.slug}` },
+];
+const breadcrumbLd = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: productCrumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, item: new URL(c.url, Astro.site).href })),
 };
 
 const title = `${product.title}${best ? ` a partir de ${formatPrice(best.price)}` : ""} | ListaOferta`;
-const description = `Compare preços de ${product.title} em ${inStock.length} loja(s). Menor preço: ${formatPrice(best?.price)}.`;
+const description = best
+  ? `${product.title}: menor preço ${formatPrice(best.price)} em ${storeCount} ${storeCount === 1 ? "loja" : "lojas"}. Compare ofertas, veja o histórico de preço e cupons de desconto.`.slice(0, 300)
+  : `${product.title}: sem ofertas no momento. Veja o histórico de preço e produtos parecidos.`;
 
 Astro.response.headers.set("Cache-Control", "public, max-age=120, s-maxage=600, stale-while-revalidate=3600");
 ---
 
-<Base title={title} description={description}>
+<Base title={title} description={description} ogImage={product.image_url?.startsWith("https://") ? product.image_url : undefined} canonical={new URL(`/produto/${product.slug}`, Astro.site).href} noindex={!inStock.length}>
+  <script type="application/ld+json" slot="head" set:html={toJsonLd(breadcrumbLd)} />
   <script type="application/ld+json" slot="head" set:html={toJsonLd(jsonLd)} />
 
   <div class="bg-paper">
