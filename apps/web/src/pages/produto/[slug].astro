@@ -36,7 +36,7 @@ interface Product {
   max_price: number | null;
   offer_count: number;
   discount_pct: number | null;
-  attrs: Record<string, string> | null;
+  attrs: Record<string, string | string[]> | null;
   brands: { name: string; slug: string } | null;
   categories: { name: string; path: string; slug: string } | null;
   offers: Offer[];
@@ -57,17 +57,36 @@ const { data, error, status } = await db
   .maybeSingle();
 
 if (error) console.error("[produto]", status, JSON.stringify(error));
-if (!data) return new Response(null, { status: 404 });
+if (!data) {
+  // produto fundido em outro (deduplicação): 301 para o que ficou
+  const { data: red } = await db.from("product_redirects").select("products(slug)").eq("slug", Astro.params.slug!).maybeSingle();
+  const to = (red as { products?: { slug: string } } | null)?.products?.slug;
+  if (to) return Astro.redirect(`/produto/${to}`, 301);
+  return new Response(null, { status: 404 });
+}
 
 const product = data as unknown as Product;
 const offers = [...product.offers].sort(
   (a, b) => Number(b.in_stock) - Number(a.in_stock) || Number(a.price) - Number(b.price),
 );
 const inStock = offers.filter((o) => o.in_stock);
+// uma linha por loja (a oferta mais barata), com o número de opções
+const storeRows = (() => {
+  const by = new Map<string, { offer: Offer; options: number }>();
+  for (const o of offers) {
+    const k = o.stores?.slug ?? o.id;
+    const cur = by.get(k);
+    if (!cur) by.set(k, { offer: o, options: 1 });
+    else cur.options++;
+  }
+  return [...by.values()];
+})();
+const storeCount = new Set(inStock.map((o) => o.stores?.slug)).size;
 const best = inStock[0];
 const bestList = best?.list_price && Number(best.list_price) > Number(best.price) ? Number(best.list_price) : null;
 const bestDiscount = bestList ? Math.round((1 - Number(best!.price) / bestList) * 100) : 0;
-const brand = product.attrs?.marca ?? product.brands?.name ?? null;
+const brandAttr = product.attrs?.marca;
+const brand = (Array.isArray(brandAttr) ? brandAttr[0] : brandAttr) ?? product.brands?.name ?? null;
 
 const parentPath = product.categories?.path.includes("/") ? product.categories.path.split("/")[0] : null;
 const parentCat = parentPath ? await getCategory(parentPath) : null;
@@ -77,7 +96,8 @@ const order = categoryFilters(product.categories?.slug).map((f) => f.key);
 const specs = Object.entries(product.attrs ?? {})
   .filter(([k]) => k !== "marca")
   .sort((a, b) => (order.indexOf(a[0]) + 99) % 999 - (order.indexOf(b[0]) + 99) % 999)
-  .map(([k, v]) => ({ label: attrLabel(k, product.categories?.slug), value: v, key: k }));
+  .map(([k, v]) => ({ label: attrLabel(k, product.categories?.slug), value: Array.isArray(v) ? v.join(", ") : String(v), list: Array.isArray(v) ? (v as string[]) : null, key: k }));
+const variants = specs.filter((s) => s.list && s.list.length > 1);
 
 // ---------- Histórico de preço (menor preço por dia entre as ofertas) ----------
 const offerIds = offers.map((o) => o.id);
@@ -197,9 +217,17 @@ Astro.response.headers.set("Cache-Control", "public, max-age=120, s-maxage=600, 
           {brand && <p class="text-sm font-semibold text-brand-600">{brand}</p>}
           <h1 class="mt-1 text-2xl font-semibold leading-tight md:text-[2rem]">{product.title}</h1>
 
-          {specs.length > 0 && (
+          {variants.map((v) => (
+            <div class="mt-4">
+              <p class="text-sm text-muted">{v.label} disponíveis</p>
+              <ul class="mt-1.5 flex flex-wrap gap-1.5">
+                {v.list!.map((x) => <li class="tnum min-w-10 rounded-lg border border-brand-100 bg-white px-2.5 py-1 text-center text-sm font-semibold">{x}</li>)}
+              </ul>
+            </div>
+          ))}
+          {specs.filter((s) => !s.list || s.list.length === 1).length > 0 && (
             <ul class="mt-4 flex flex-wrap gap-2 text-sm" aria-label="Características">
-              {specs.slice(0, 6).map((s) => (
+              {specs.filter((s) => !s.list || s.list.length === 1).slice(0, 6).map((s) => (
                 <li class="rounded-full border border-brand-100 bg-white px-3 py-1"><span class="text-muted">{s.label}:</span> <span class="font-semibold">{s.value}</span></li>
               ))}
             </ul>
@@ -209,7 +237,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=120, s-maxage=600, 
             <div class="mt-6 overflow-hidden rounded-3xl border border-brand-100/70 bg-white">
               <div class="p-5 md:p-6">
                 <p class="text-sm text-muted">
-                  {inStock.length > 1 ? `Menor preço entre ${inStock.length} lojas` : "Preço na loja"}
+                  {storeCount > 1 ? `Menor preço entre ${storeCount} lojas` : "Preço na loja"}
                 </p>
                 <div class="mt-1 flex flex-wrap items-end gap-x-3 gap-y-1">
                   <span class="tnum font-display text-4xl font-bold text-brand-900 md:text-5xl">{formatPrice(best.price)}</span>
@@ -249,11 +277,11 @@ Astro.response.headers.set("Cache-Control", "public, max-age=120, s-maxage=600, 
       <div class="min-w-0 space-y-10">
         {/* Comparação */}
         <section aria-labelledby="h-offers">
-          <h2 id="h-offers" class="text-xl font-bold md:text-2xl">Compare os preços <span class="tnum text-muted">({offers.length})</span></h2>
+          <h2 id="h-offers" class="text-xl font-bold md:text-2xl">Compare os preços <span class="tnum text-muted">({storeRows.length} {storeRows.length === 1 ? "loja" : "lojas"})</span></h2>
           <ul class="mt-4 space-y-3">
-            {offers.map((o, i) => {
+            {storeRows.map(({ offer: o, options }, i) => {
               const discount = o.list_price && Number(o.list_price) > Number(o.price) ? Math.round((1 - Number(o.price) / Number(o.list_price)) * 100) : 0;
-              const isBest = o.in_stock && i === 0 && inStock.length > 1;
+              const isBest = o.in_stock && i === 0 && storeCount > 1;
               return (
                 <li class={`flex flex-wrap items-center gap-4 rounded-2xl border bg-white p-4 ${isBest ? "border-accent-500 ring-1 ring-accent-500/40" : "border-brand-100/70"} ${o.in_stock ? "" : "opacity-50"}`}>
                   <span class="flex h-12 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-paper">
@@ -261,7 +289,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=120, s-maxage=600, 
                   </span>
                   <div class="min-w-0 flex-1">
                     <p class="font-semibold">{o.stores?.name ?? "Loja"}{isBest && <span class="ml-2 rounded-md bg-accent-500 px-1.5 py-0.5 text-[11px] font-bold text-brand-900">Menor preço</span>}</p>
-                    <p class="line-clamp-1 text-xs text-muted">{o.title}</p>
+                    <p class="line-clamp-1 text-xs text-muted">{options > 1 ? `${options} opções (tamanhos/cores) · a partir deste preço` : o.title}</p>
                   </div>
                   <div class="text-right">
                     {discount > 0 && <div class="tnum text-xs text-muted line-through">{formatPrice(o.list_price)}</div>}
@@ -270,7 +298,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=120, s-maxage=600, 
                     {o.shipping_price === 0 && <div class="text-xs font-semibold text-brand-700">Frete grátis</div>}
                   </div>
                   {o.in_stock ? (
-                    <a href={`/go/o/${o.id}`} rel="sponsored nofollow" target="_blank" class={`press rounded-xl px-5 py-2.5 text-sm font-bold ${isBest || offers.length === 1 ? "btn-cta" : "border border-brand-900 text-brand-900 hover:bg-brand-900 hover:text-white"}`}>Ver oferta</a>
+                    <a href={`/go/o/${o.id}`} rel="sponsored nofollow" target="_blank" class={`press rounded-xl px-5 py-2.5 text-sm font-bold ${isBest || storeRows.length === 1 ? "btn-cta" : "border border-brand-900 text-brand-900 hover:bg-brand-900 hover:text-white"}`}>Ver oferta</a>
                   ) : (
                     <span class="text-sm text-muted">Indisponível</span>
                   )}
