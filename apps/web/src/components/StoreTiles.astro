@@ -1,0 +1,55 @@
+---
+/** Faixa "Cupons das suas lojas favoritas": blocos com a cor da marca e o logo, em carrossel. */
+import Carousel from "./Carousel.astro";
+import { couponBadge } from "../lib/catalog";
+import { isLight, type FeaturedStore } from "../lib/home";
+
+interface Props {
+  stores: FeaturedStore[];
+}
+const { stores } = Astro.props;
+---
+
+{stores.length > 0 && (
+  <section class="mx-auto max-w-7xl px-4 pt-6 md:pt-8" aria-labelledby="h-store-tiles">
+    <div class="mb-3 flex items-end justify-between">
+      <h2 id="h-store-tiles" class="text-base font-bold text-brand-900 md:text-lg">Cupons das suas lojas favoritas</h2>
+      <a href="/cupons" class="text-sm font-semibold text-brand-600 hover:underline">Ver todos</a>
+    </div>
+    <Carousel label="Lojas com cupons" class="-mx-4 gap-3 px-4 scroll-px-4 md:mx-0 md:px-0 md:scroll-px-0">
+      {stores.map((s) => {
+        const light = isLight(s.color);
+        const badge = s.best ? couponBadge(s.best) : null;
+        return (
+          <li class="w-40 shrink-0 snap-start sm:w-44">
+            <a
+              href={`/cupons?loja=${s.slug}`}
+              class="group relative flex h-16 items-center justify-center overflow-hidden rounded-xl px-2 shadow-sm ring-1 ring-black/5 transition duration-200 hover:-translate-y-0.5 hover:shadow-md"
+              style={`background-color:${s.color}`}
+              title={`Cupons ${s.name}`}
+            >
+              {s.mode === "white" ? (
+                <span class="flex h-12 w-full items-center justify-center overflow-hidden rounded-lg bg-white">
+                  <img src={s.logo_url} alt={s.name} width="120" height="48" loading="lazy" decoding="async" class="h-16 max-w-[90%] scale-125 object-contain" />
+                </span>
+              ) : (
+                <img
+                  src={s.logo_url}
+                  alt={s.name}
+                  width="140"
+                  height="48"
+                  loading="lazy"
+                  decoding="async"
+                  class={`h-16 max-w-full scale-125 object-contain ${s.mode === "transparent" ? (light ? "brightness-0" : "brightness-0 invert") : ""}`}
+                />
+              )}
+              {badge && (
+                <span class="absolute right-1.5 top-1.5 rounded-full bg-accent-500 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-brand-900 shadow">{badge}</span>
+              )}
+            </a>
+          </li>
+        );
+      })}
+    </Carousel>
+  </section>
+)}

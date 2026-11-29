@@ -95,7 +95,7 @@ export async function getCoupons(opts: { limit?: number; storeSlug?: string } = 
     .from("coupons")
     .select("id, code, title, description, discount_type, discount_value, expires_at, stores!inner(name, slug, logo_url, website_url)")
     .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
-    .order("discount_value", { ascending: false, nullsFirst: false })
+    .order("score", { ascending: false, nullsFirst: false })
     .order("expires_at", { ascending: true, nullsFirst: false })
     .limit(opts.limit ?? 60);
   if (opts.storeSlug) q = q.eq("stores.slug", opts.storeSlug);
@@ -104,10 +104,8 @@ export async function getCoupons(opts: { limit?: number; storeSlug?: string } = 
     console.error("[coupons]", error.message || error.code);
     return [];
   }
-  const list = (data ?? []) as unknown as Coupon[];
-  // Percentuais na frente (são os mais atraentes), depois fixos, frete e outros
-  const rank = { percent: 0, fixed: 1, free_shipping: 2, other: 3 } as const;
-  return list.sort((a, b) => rank[a.discount_type] - rank[b.discount_type] || (b.discount_value ?? 0) - (a.discount_value ?? 0));
+  // Ordem pela nota de qualidade (coupons.score: desconto real, compra mínima, peso da loja)
+  return (data ?? []) as unknown as Coupon[];
 }
 
 export function couponBadge(c: Pick<Coupon, "discount_type" | "discount_value">): string {

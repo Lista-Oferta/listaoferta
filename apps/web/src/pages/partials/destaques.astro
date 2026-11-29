@@ -1,10 +1,10 @@
 ---
-// Fragmento HTML usado pelo filtro de categorias da home (troca a grade sem recarregar a página).
+// Fragmento HTML usado pelas vitrines da home (troca a grade sem recarregar a página).
 export const partial = true;
 import DealsGrid from "../../components/DealsGrid.astro";
-import { getDeals } from "../../lib/deals";
+import { getSection } from "../../lib/home";
 
-const { products } = await getDeals(Astro.url.searchParams.get("categoria"));
+const products = await getSection(Astro.url.searchParams.get("secao"));
 Astro.response.headers.set("Cache-Control", "public, max-age=120, s-maxage=600, stale-while-revalidate=3600");
 Astro.response.headers.set("X-Robots-Tag", "noindex");
 ---

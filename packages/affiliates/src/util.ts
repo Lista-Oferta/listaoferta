@@ -31,8 +31,9 @@ export function normalizeGtin(value: string | null | undefined): string | undefi
 export function parseDiscount(text: string): Pick<NormalizedCoupon, "discountType" | "discountValue"> {
   const pct = text.match(/(\d{1,2})\s*%/);
   if (pct) return { discountType: "percent", discountValue: Number(pct[1]) };
-  const brl = text.match(/R\$\s*(\d+(?:[.,]\d{2})?)/i);
-  if (brl) return { discountType: "fixed", discountValue: Number(brl[1]!.replace(",", ".")) };
+  // "R$ X" que não seja a compra mínima ("acima de R$ 299,90")
+  const brl = [...text.matchAll(/(acima de\s*|a partir de\s*|m[ií]nim[oa] de\s*)?R\$\s*(\d{1,3}(?:\.\d{3})*|\d+)(?:,(\d{2}))?/gi)].find((m) => !m[1]);
+  if (brl) return { discountType: "fixed", discountValue: Number(`${brl[2]!.replace(/\./g, "")}.${brl[3] ?? "00"}`) };
   if (/frete\s+gr[aá]tis/i.test(text)) return { discountType: "free_shipping" };
   return { discountType: "other" };
 }
