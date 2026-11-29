@@ -1,0 +1,205 @@
+# Roadmap ListaOferta — melhorias (planejado em 29/11/2026)
+
+Ordem de execução por prioridade. Cada fase deve ir para produção antes de começar a próxima.
+Status: `[ ]` pendente · `[~]` em andamento · `[x]` feito.
+
+| Prioridade | Fase | Por quê | Esforço |
+|---|---|---|---|
+| **P0** | 1. Ajustes rápidos de design: mobile, header, carrossel de categorias | Ganho visível imediato, sem depender de dados | 1–2 dias |
+| **P1** | 2. Categorização própria com categorias e subcategorias | Hoje é o maior problema de qualidade (ex.: `/c/celulares` sem celular nenhum) | 4–6 dias |
+| **P1** | 3. Filtros melhores | Depende da nova taxonomia (filtros por subcategoria e atributo) | 3–4 dias |
+| **P2** | 4. Busca com dropdown de multirresultados | Depende da taxonomia (sugerir categorias e subcategorias) | 2–3 dias |
+| **P3** | 5. Redesign profundo, moderno e high tech | Melhor fazer com a estrutura de navegação já definida | 5–8 dias |
+| **P4** | 6. Deduplicação e matching ([plano-matching.md](plano-matching.md)) | Reduz variações repetidas (moda e livros inflam o catálogo) | separado |
+
+---
+
+## Diagnóstico (29/11/2026)
+
+**Por que `/c/celulares` não tem celulares:**
+1. **Faltam dados, não só classificação.**
+   - Nenhuma loja do catálogo atual vende smartphones em volume.
+   - As lojas de tecnologia que existem (Honor, Lenovo, Dyson) têm **0 ofertas importadas**. Elas não retornam produtos em `/affiliate/products`, ou não estão aprovadas para o canal. Isso precisa ser investigado na Lomadee.
+2. **A classificação por palavra-chave gera falsos positivos.** Os 21 itens em Celulares são, entre outros:
+   - "Fisher-Price Celular dos Animais" (brinquedo).
+   - Mousepads que "carregam smartphone".
+   - Livros ("Nação Smartphone", "O Poço do Visconde", que casa com "poco").
+   - Hot Wheels "Mario Galaxy", que casa com "galaxy".
+
+**Distribuição atual:**
+
+| Categoria | Produtos |
+|---|---|
+| Moda | 42,5 mil |
+| Livros | 25,6 mil |
+| Ferramentas | 7,4 mil |
+| Casa | 5,2 mil |
+| Calçados | 4,2 mil |
+| … | … |
+| TV e Áudio | 84 |
+| Acessórios de celular | 58 |
+| Celulares | 21 |
+
+Ou seja, o catálogo é concentrado. O menu não deve exibir categorias vazias ou quase vazias.
+
+---
+
+## Fase 1 — Ajustes rápidos de design (P0)
+
+- [ ] **Navegação por categoria em uma linha, em carrossel**, no desktop e no mobile.
+  - Rolagem horizontal com scroll-snap, setas no desktop e fade nas bordas.
+  - Ícone ou miniatura e nome de cada categoria.
+  - Substitui a barra atual e a grade da home. A grade grande fica só na página `/categorias`.
+- [ ] **Header novo.**
+  - Desktop: logo · busca larga central · links "Cupons" e "Lojas" · botão "Categorias", que abre o mega menu com subcategorias (o mega menu fica pronto na Fase 2).
+  - Mobile: header compacto e fixo no scroll, com logo, ícone de busca (abre busca em tela cheia) e menu hambúrguer (drawer com as categorias).
+- [ ] **Revisão do mobile.**
+  - Grid de produtos em 2 colunas.
+  - Cards de cupom em largura total.
+  - Na home, as duas colunas viram uma: destaques e depois cupons, com abas.
+  - Filtros da busca num drawer ("Filtrar" e "Ordenar" fixos no rodapé).
+  - Áreas de toque com pelo menos 44 px e fontes legíveis.
+  - Sem scroll horizontal acidental.
+- [ ] **Esconder categorias com menos de N produtos** (ex.: 30) no menu e no carrossel. A página continua acessível pelo link direto.
+- [ ] Testar em 360 px, 390 px, 768 px e 1280 px, e rodar o Lighthouse mobile (meta: performance ≥ 90 e CLS < 0,05).
+
+## Fase 2 — Categorização própria com subcategorias (P1)
+
+### 2.1 Taxonomia própria, em 2 níveis (3 quando fizer sentido)
+
+A taxonomia é **nossa**, independente da Lomadee: as redes de afiliados mandam categorias inconsistentes, ou nenhuma. Referências de organização:
+
+- **KaBuM:** departamentos → categorias → subcategorias, com filtros técnicos por subcategoria.
+- **Norauto (peças auto):** organização por sistema do carro (travões, filtros, suspensão…).
+- **A Sua Farmácia Online:** organização por necessidade (dor e febre, digestão, pele…).
+- **Cecotec:** poucos departamentos, bem visuais, com imagem por subcategoria.
+
+Proposta inicial, a ajustar com os dados reais:
+
+| Principal | Subcategorias |
+|---|---|
+| Celulares e Smartphones | Smartphones · Capas e películas · Carregadores e cabos · Fones de ouvido · Smartwatches |
+| Informática | Notebooks · Monitores · Periféricos (mouse, teclado, mousepad) · Armazenamento · Componentes · Impressoras |
+| Games | Consoles · Jogos · Acessórios gamer · Cadeiras gamer |
+| TV, Áudio e Vídeo | TVs · Soundbars e caixas de som · Fones · Streaming |
+| Eletrodomésticos | Geladeiras · Fogões e cooktops · Lavadoras · Ar-condicionado e ventilação · Aspiradores e robôs |
+| Eletroportáteis | Cozinha (airfryer, liquidificador, cafeteira) · Cuidados pessoais (secador, barbeador) · Passadoria |
+| Casa e Decoração | Móveis · Cama, mesa e banho · Decoração · Organização · Utilidades de cozinha · Iluminação |
+| Ferramentas e Construção | Ferramentas elétricas · Ferramentas manuais · Medição e inspeção · Jardim · Material de construção |
+| Automotivo | Peças por sistema (freios, filtros, suspensão, iluminação) · Pneus e rodas · Acessórios · Som automotivo · Óleos e fluidos |
+| Moda Feminina | Roupas · Moda praia · Fitness · Íntima · Acessórios e bolsas |
+| Moda Masculina | Camisas e camisetas · Calças e bermudas · Ternos e blazers · Íntima · Acessórios |
+| Moda Infantil | Menina · Menino · Bebê |
+| Calçados | Tênis · Sapatos · Sandálias e chinelos · Botas · Infantil |
+| Esporte e Fitness | Academia e musculação · Ciclismo · Corrida · Camping · Suplementos |
+| Bebês e Brinquedos | Carrinhos e cadeirinhas · Enxoval · Brinquedos por idade · Colecionáveis |
+| Beleza e Perfumaria | Perfumes · Maquiagem · Cabelos · Pele (dermocosméticos) |
+| Farmácia e Saúde | Medicamentos isentos de prescrição · Vitaminas e suplementos · Primeiros socorros · Bem-estar íntimo |
+| Livros | Literatura · Infantil · Técnicos e didáticos · HQs e mangás · Religião · Autoajuda |
+| Pet | Cães · Gatos · Outros |
+| Mercado e Bebidas | Alimentos · Bebidas · Vinhos e destilados |
+
+### 2.2 Modelo de dados
+
+- Usar `categories.parent_id`, que já existe no schema, e `path` (`celulares/smartphones`).
+- O produto recebe a **subcategoria**. A página da principal agrega as filhas.
+- `category_counts` passa a retornar a árvore com as contagens. A home e o menu usam a árvore pré-calculada no `home_cache`.
+- URLs:
+  - `/c/celulares` para a principal.
+  - `/c/celulares/smartphones` para a subcategoria.
+  - Redirect 301 das URLs antigas, se algum slug mudar.
+
+### 2.3 Classificador melhor (por pontuação, não "primeiro que casa")
+
+Hoje basta uma palavra casar. O novo classificador soma sinais e escolhe a categoria com maior pontuação:
+
+1. **Palavras positivas com peso**, com fronteira de palavra (`\m…\M`).
+2. **Palavras negativas e exclusões por categoria.** Exemplos:
+   - Celulares exclui `brinquedo|pelucia|hot wheels|mousepad|livro|capa para|pelicula`.
+   - "Para celular" aponta para Acessórios, não para Smartphones.
+3. **Sinal da loja.**
+   - Segmento da loja e mapa manual `store_category_hints`, por exemplo: Livrarias Curitiba → Livros, Toymania → Brinquedos, Honor → Celulares.
+   - Esse sinal tem peso alto e serve de desempate.
+4. **Categoria da rede de afiliados**, quando vier no feed, via tabela de mapeamento `network_category_map`.
+5. **Padrões estruturais:** ISBN/EAN 978 é livro; "128GB/256GB + 5G" é smartphone; "aro 15", "205/55" é pneu.
+6. **Abaixo de um limiar, sem categoria.** Esses produtos ficam numa fila de revisão, e mais tarde vão para o juiz de IA (Haiku em lote) do plano de matching.
+7. `category_locked` continua permitindo correção manual.
+8. **Conjunto de teste:** ~300 títulos rotulados à mão em `packages/db/tests/categorias.csv`, mais um script que mede a acurácia antes e depois de cada ajuste. Meta: ≥ 95% de acerto e 0 falsos positivos gritantes no topo das categorias.
+
+### 2.4 Cobertura de dados (sem isso, Celulares continua vazio)
+
+- [ ] Investigar por que Honor, Lenovo e Dyson têm 0 produtos: produtos por `organizationId`, aprovação no canal, paginação.
+- [ ] Pedir aprovação na Lomadee para lojas de eletrônicos e celulares.
+- [ ] Adicionar outra rede: Awin, Rakuten ou Afilio, conforme o plano de matching. As grandes varejistas de eletrônicos estão nessas redes.
+- [ ] Até lá, esconder do menu as categorias com poucos produtos (Fase 1).
+
+## Fase 3 — Filtros melhores (P1)
+
+- [ ] **Filtros dependentes da categoria**, com configuração por subcategoria:
+  - Smartphones: armazenamento, RAM, 5G, marca.
+  - TVs: polegadas, resolução.
+  - Calçados e moda: tamanho, cor, gênero.
+  - Eletro: voltagem (110/220/bivolt), capacidade.
+  - Pneus: medida e aro.
+- [ ] **Extração de atributos do título e da descrição na importação**, com regex por subcategoria, em `products.attrs jsonb` com índice GIN. Exemplos: `128GB`, `bivolt`, `55"`, `tam 42`.
+- [ ] **Filtros comuns:**
+  - Faixa de preço com histograma ou atalhos ("até R$ 100", "R$ 100–300"…).
+  - Desconto mínimo (10%, 30%, 50%+).
+  - Loja e marca, com busca dentro da lista.
+  - "Só com cupom" (lojas que têm cupom ativo).
+  - "Frete grátis", se vier no feed.
+- [ ] **UX dos filtros:**
+  - Chips de filtros ativos no topo com "limpar tudo".
+  - Contagens em cada opção, sem opções que zeram o resultado.
+  - Drawer no mobile.
+  - Atualização sem recarregar a página (partial, como nos destaques da home).
+- [ ] **Desempenho e SEO:**
+  - Facetas calculadas sobre a categoria, com subset menor que a tabela inteira, para manter o MISS abaixo de 1 s.
+  - Páginas filtradas com `noindex`, exceto combinações que valem SEO (ex.: `/c/celulares/smartphones?marca=samsung` vira página "Smartphones Samsung").
+
+## Fase 4 — Busca com dropdown de multirresultados (P2)
+
+Referências: **Farfetch** e **Decathlon**. O dropdown mostra grupos: sugestões de termos, categorias, marcas e lojas, e produtos com foto e preço.
+
+- [ ] **RPC única `search_suggest(q)`** que retorna, numa só chamada e em menos de 150 ms:
+  - `terms` (3–5): completar o termo, com base nos títulos e nas buscas populares.
+  - `categories` (até 4): categoria e subcategoria, com contagem. Ex.: "tênis" → Calçados › Tênis (1.230).
+  - `brands` (até 4) e `stores` (até 3, com logo; a loja leva à página dela e aos cupons).
+  - `products` (até 6): miniatura, título, menor preço e desconto.
+  - `coupons` (até 2), quando a busca casa com uma loja que tem cupom.
+- [ ] **Layout:**
+  - Desktop: painel de duas colunas, com termos, categorias e lojas à esquerda e produtos em grade à direita.
+  - Mobile: tela cheia, com grupos empilhados.
+  - Destaque do trecho digitado. Rodapé "Ver todos os N resultados para 'x'".
+- [ ] **Busca vazia (ao focar):** buscas recentes (localStorage), buscas em alta e categorias populares.
+- [ ] Navegação completa pelo teclado (↑↓, Enter, Esc), ARIA combobox, debounce de 150 ms e cancelamento de requisições antigas.
+- [ ] **Registro das buscas** (`search_log`: termo, resultados, clique), anônimo. Alimenta "em alta", sinônimos e buscas sem resultado.
+- [ ] Página `/loja/[slug]` com as ofertas e cupons da loja, que é o destino das sugestões de loja.
+
+## Fase 5 — Redesign profundo, moderno e high tech (P3)
+
+- **Ferramentas:**
+  - Skills de design do *taste design*: instalar antes de começar, procurando com a skill `find-skills`.
+  - Skills `design:design-critique` e `design:accessibility-review` para revisar.
+- **Referências:**
+  - **Categorias:** estilo [Chroma Grid](https://reactbits.dev/components/chroma-grid). Cards com imagem que ganham cor e brilho seguindo o cursor, com gradiente por categoria. No mobile, sem hover: cor fixa e leve animação ao entrar na tela.
+  - **Marcas e lojas:** [Expanding Grid](https://pro.reactbits.dev/docs/components/expanding-grid), com menos itens (6–8 marcas ou lojas em destaque). O card expande e mostra o logo, o cupom ativo e as melhores ofertas.
+  - **Outras ideias:** [React Bits Pro](https://pro.reactbits.dev/docs/components) e [motionsites.ai](https://motionsites.ai/). Hero com movimento sutil, contadores animados, microinterações nos cards de oferta e cupom, transições de página (View Transitions do Astro).
+- **Regras para não piorar o site:**
+  - Componentes animados como ilhas React com `client:visible`, carregados só onde aparecem.
+  - Respeitar `prefers-reduced-motion`.
+  - Manter a paleta oficial: azul-marinho `#03183a`, azul `#164e86`, amarelo `#f7a401`, creme `#fff9ee`.
+  - Orçamento: JS da home menor que 120 kB gzip, LCP menor que 2,5 s no mobile, CLS menor que 0,05.
+  - React Bits (gratuito) tem licença MIT. **React Bits Pro é pago:** é preciso comprar a licença antes de usar o código do Pro, ou recriar o efeito por conta própria só como inspiração.
+- **Entregas, nesta ordem:**
+  1. Design system: tokens, tipografia, cards, botões, estados.
+  2. Home.
+  3. Páginas de categoria e de busca.
+  4. Página de produto (comparação de preços entre lojas e histórico de preço em gráfico).
+  5. Cupons e lojas.
+
+## Fase 6 — Depois (P4)
+
+- Deduplicação e matching de produtos, e juiz de IA, quando houver chave Anthropic. Ver [plano-matching.md](plano-matching.md).
+- Meilisearch, se houver retorno financeiro (decisão já tomada: busca no Postgres por enquanto).
+- Alertas de preço por e-mail e página de lojas.
