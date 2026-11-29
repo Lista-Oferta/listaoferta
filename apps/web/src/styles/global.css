@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "@fontsource-variable/sora";
+@import "@fontsource-variable/manrope";
 
 /* Paleta oficial ListaOferta */
 @theme {
@@ -19,7 +21,14 @@
   --color-cream: #fff9ee;      /* Marfim: fundos alternativos, seções informativas */
   --color-muted: #64748b;      /* Cinza ardósia: descrições, metadados */
 
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Tecnologia: azul elétrico só para brilhos e realces; fundo cinza-frio */
+  --color-electric: #3d8bff;
+  --color-paper: #f5f7fb;
+  --color-ink-2: #0a2350;
+
+  /* Tipografia: Sora (títulos, preços, números) + Manrope (texto) */
+  --font-sans: "Manrope Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Sora Variable", "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
 }
 
 html {
@@ -67,4 +76,69 @@ dialog.drawer[open] {
 }
 @media (prefers-reduced-motion: reduce) {
   dialog.drawer[open] { animation: none; }
+}
+
+/* ---------- P3: sistema visual ---------- */
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* Microinterações (uma família): cartão linkado sobe 2px; foto amplia 1.03 dentro da moldura */
+.lift { transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
+.lift:hover { transform: translateY(-2px); box-shadow: 0 10px 30px -12px rgb(3 24 58 / .28); }
+.zoom-img { transition: transform .35s ease; }
+.lift:hover .zoom-img, a:hover > .zoom-frame .zoom-img { transform: scale(1.03); }
+.press:active { transform: translateY(1px) scale(.98); }
+
+/* Entrada do hero (uma vez ao carregar) */
+@keyframes enter-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+[data-enter] > * { animation: enter-up .7s cubic-bezier(.2,.7,.2,1) both; }
+[data-enter] > *:nth-child(2) { animation-delay: .08s; }
+[data-enter] > *:nth-child(3) { animation-delay: .16s; }
+[data-enter] > *:nth-child(4) { animation-delay: .24s; }
+[data-enter] > *:nth-child(5) { animation-delay: .32s; }
+
+/* Hero tech: grade + brilho que segue o ponteiro (--mx/--my definidos por script) */
+.hero-grid {
+  background-color: var(--color-brand-900);
+  background-image:
+    radial-gradient(600px circle at var(--mx, 70%) var(--my, 30%), rgb(61 139 255 / .22), transparent 60%),
+    radial-gradient(900px circle at 85% 110%, rgb(247 164 1 / .14), transparent 60%),
+    linear-gradient(rgb(255 255 255 / .05) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / .05) 1px, transparent 1px);
+  background-size: auto, auto, 44px 44px, 44px 44px;
+}
+
+/* Categorias (inspirado no Chroma Grid): foto fria que ganha cor onde o ponteiro passa */
+.chroma { --x: 50%; --y: 50%; --c: 61 139 255; }
+.chroma .chroma-base { filter: grayscale(1) brightness(.7) contrast(1.05); }
+.chroma .chroma-color {
+  -webkit-mask-image: radial-gradient(220px circle at var(--x) var(--y), #000 0%, #000 30%, transparent 75%);
+          mask-image: radial-gradient(220px circle at var(--x) var(--y), #000 0%, #000 30%, transparent 75%);
+  opacity: 0; transition: opacity .3s ease;
+}
+.chroma:hover .chroma-color, .chroma:focus-visible .chroma-color { opacity: 1; }
+.chroma .chroma-glow {
+  background: radial-gradient(260px circle at var(--x) var(--y), rgb(var(--c) / .55), transparent 70%);
+  opacity: 0; transition: opacity .3s ease; mix-blend-mode: screen;
+}
+.chroma:hover .chroma-glow, .chroma:focus-visible .chroma-glow { opacity: 1; }
+.chroma .chroma-ring { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08); transition: box-shadow .3s ease; }
+.chroma:hover .chroma-ring { box-shadow: inset 0 0 0 1px rgb(var(--c) / .9), 0 0 0 1px rgb(var(--c) / .25); }
+@media (hover: none) {
+  .chroma .chroma-base { filter: none; }
+}
+
+/* Lojas (inspirado no Expanding Grid): o bloco em foco cresce e mostra o cupom */
+.xgrid > * { flex: 1 1 0; transition: flex-grow .45s cubic-bezier(.2,.7,.2,1); min-width: 0; }
+.xgrid > *:hover, .xgrid > *:focus-within { flex-grow: 2.4; }
+.xgrid .x-more { opacity: 0; transform: translateY(6px); transition: opacity .25s ease .1s, transform .25s ease .1s; }
+.xgrid > *:hover .x-more, .xgrid > *:focus-within .x-more { opacity: 1; transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  [data-enter] > * { animation: none; }
+  .lift, .zoom-img, .xgrid > *, .chroma * { transition: none !important; }
+  .lift:hover { transform: none; }
 }

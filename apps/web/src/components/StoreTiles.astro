@@ -1,5 +1,9 @@
 ---
-/** Faixa "Cupons das suas lojas favoritas": blocos com a cor da marca e o logo, em carrossel. */
+/**
+ * Faixa "Cupons das suas lojas favoritas".
+ *  - Computador: grade que expande (inspirada no Expanding Grid) — o bloco em foco cresce e mostra o cupom.
+ *  - Celular: carrossel de blocos com a cor da marca.
+ */
 import Carousel from "./Carousel.astro";
 import { couponBadge } from "../lib/catalog";
 import { isLight, type FeaturedStore } from "../lib/home";
@@ -8,48 +12,68 @@ interface Props {
   stores: FeaturedStore[];
 }
 const { stores } = Astro.props;
+const wide = stores.slice(0, 7);
+const logoClass = (s: FeaturedStore) =>
+  `object-contain ${s.mode === "transparent" ? (isLight(s.color) ? "brightness-0" : "brightness-0 invert") : ""}`;
 ---
 
 {stores.length > 0 && (
-  <section class="mx-auto max-w-7xl px-4 pt-6 md:pt-8" aria-labelledby="h-store-tiles">
-    <div class="mb-3 flex items-end justify-between">
-      <h2 id="h-store-tiles" class="text-base font-bold text-brand-900 md:text-lg">Cupons das suas lojas favoritas</h2>
-      <a href="/cupons" class="text-sm font-semibold text-brand-600 hover:underline">Ver todos</a>
+  <section class="mx-auto max-w-7xl px-4 pt-8 md:pt-10" aria-labelledby="h-store-tiles">
+    <div class="mb-4 flex items-end justify-between">
+      <h2 id="h-store-tiles" class="text-xl font-bold text-brand-900 md:text-2xl">Cupons das suas lojas favoritas</h2>
+      <a href="/cupons" class="text-sm font-semibold text-brand-600 hover:underline">Ver todos os cupons</a>
     </div>
-    <Carousel label="Lojas com cupons" class="-mx-4 gap-3 px-4 scroll-px-4 md:mx-0 md:px-0 md:scroll-px-0">
-      {stores.map((s) => {
+
+    {/* Computador: grade que expande */}
+    <ul class="xgrid hidden h-28 gap-3 md:flex" aria-label="Lojas com cupons">
+      {wide.map((s) => {
         const light = isLight(s.color);
         const badge = s.best ? couponBadge(s.best) : null;
         return (
-          <li class="w-40 shrink-0 snap-start sm:w-44">
-            <a
-              href={`/cupons?loja=${s.slug}`}
-              class="group relative flex h-16 items-center justify-center overflow-hidden rounded-xl px-2 shadow-sm ring-1 ring-black/5 transition duration-200 hover:-translate-y-0.5 hover:shadow-md"
-              style={`background-color:${s.color}`}
-              title={`Cupons ${s.name}`}
-            >
-              {s.mode === "white" ? (
-                <span class="flex h-12 w-full items-center justify-center overflow-hidden rounded-lg bg-white">
-                  <img src={s.logo_url} alt={s.name} width="120" height="48" loading="lazy" decoding="async" class="h-16 max-w-[90%] scale-125 object-contain" />
-                </span>
-              ) : (
-                <img
-                  src={s.logo_url}
-                  alt={s.name}
-                  width="140"
-                  height="48"
-                  loading="lazy"
-                  decoding="async"
-                  class={`h-16 max-w-full scale-125 object-contain ${s.mode === "transparent" ? (light ? "brightness-0" : "brightness-0 invert") : ""}`}
-                />
-              )}
+          <li class="overflow-hidden rounded-2xl" style={`background-color:${s.color}`}>
+            <a href={`/cupons?loja=${s.slug}`} class="press group relative flex h-full items-center gap-4 px-4 ring-1 ring-black/5" title={`Cupons ${s.name}`}>
+              <span class={`flex h-16 w-full max-w-[150px] shrink-0 items-center justify-center overflow-hidden rounded-xl ${s.mode === "white" ? "bg-white" : ""}`}>
+                <img src={s.logo_url} alt={s.name} width="150" height="64" loading="lazy" decoding="async" class={`h-20 max-w-full scale-125 ${logoClass(s)}`} />
+              </span>
+              <span class={`x-more min-w-0 ${light ? "text-brand-900" : "text-white"}`}>
+                {badge && <span class="tnum block font-display text-2xl font-bold leading-none">{badge}</span>}
+                <span class="mt-1 block whitespace-nowrap text-sm font-medium opacity-90">{s.coupons} {s.coupons === 1 ? "cupom" : "cupons"} · ver códigos</span>
+              </span>
               {badge && (
-                <span class="absolute right-1.5 top-1.5 rounded-full bg-accent-500 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-brand-900 shadow">{badge}</span>
+                <span class="absolute right-2 top-2 rounded-full bg-accent-500 px-2 py-0.5 text-[11px] font-extrabold leading-none text-brand-900 shadow transition-opacity group-hover:opacity-0 group-focus-visible:opacity-0">{badge}</span>
               )}
             </a>
           </li>
         );
       })}
-    </Carousel>
+    </ul>
+
+    {/* Celular: carrossel */}
+    <div class="md:hidden">
+      <Carousel label="Lojas com cupons" class="-mx-4 gap-3 px-4 scroll-px-4">
+        {stores.map((s) => {
+          const badge = s.best ? couponBadge(s.best) : null;
+          return (
+            <li class="w-40 shrink-0 snap-start">
+              <a
+                href={`/cupons?loja=${s.slug}`}
+                class="press relative flex h-16 items-center justify-center overflow-hidden rounded-xl px-2 shadow-sm ring-1 ring-black/5"
+                style={`background-color:${s.color}`}
+                title={`Cupons ${s.name}`}
+              >
+                {s.mode === "white" ? (
+                  <span class="flex h-12 w-full items-center justify-center overflow-hidden rounded-lg bg-white">
+                    <img src={s.logo_url} alt={s.name} width="120" height="48" loading="lazy" decoding="async" class="h-16 max-w-[90%] scale-125 object-contain" />
+                  </span>
+                ) : (
+                  <img src={s.logo_url} alt={s.name} width="140" height="48" loading="lazy" decoding="async" class={`h-16 max-w-full scale-125 ${logoClass(s)}`} />
+                )}
+                {badge && <span class="absolute right-1.5 top-1.5 rounded-full bg-accent-500 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-brand-900 shadow">{badge}</span>}
+              </a>
+            </li>
+          );
+        })}
+      </Carousel>
+    </div>
   </section>
 )}

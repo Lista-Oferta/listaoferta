@@ -6,34 +6,35 @@ interface Props {
   product: ProductDoc;
 }
 const { product: p } = Astro.props;
+const discount = p.discountPct && p.discountPct >= 5 ? Math.round(p.discountPct) : 0;
+const stores = p.offerCount ?? 1;
 ---
 
 <a
   href={`/produto/${p.slug}`}
-  class="group flex flex-col rounded-xl border border-brand-100 bg-white p-3 hover:border-brand-500 hover:shadow-md transition"
+  class="lift group flex flex-col overflow-hidden rounded-2xl border border-brand-100/70 bg-white hover:border-brand-100"
 >
-  <div class="relative aspect-square mb-3 flex items-center justify-center bg-white">
+  <div class="zoom-frame relative flex aspect-square items-center justify-center overflow-hidden bg-paper p-4">
     {
       p.imageUrl ? (
-        <img src={p.imageUrl} alt={p.title} width="240" height="240" loading="lazy" decoding="async" class="max-h-full max-w-full object-contain text-[0px]" onerror="this.onerror=null;this.src='/images/placeholder.svg'" />
+        <img src={p.imageUrl} alt={p.title} width="240" height="240" loading="lazy" decoding="async" class="zoom-img max-h-full max-w-full object-contain mix-blend-multiply text-[0px]" onerror="this.onerror=null;this.src='/images/placeholder.svg'" />
       ) : (
         <img src="/images/placeholder.svg" alt="" width="240" height="240" class="h-full w-full rounded" />
       )
     }
-    {
-      p.discountPct && p.discountPct >= 5 ? (
-        <span class="absolute left-0 top-0 rounded bg-accent-500 px-1.5 py-0.5 text-xs font-bold text-brand-900">
-          -{Math.round(p.discountPct)}%
-        </span>
-      ) : null
-    }
+    {discount > 0 && (
+      <span class="tnum absolute left-2.5 top-2.5 rounded-lg bg-accent-500 px-2 py-0.5 font-display text-xs font-bold text-brand-900">-{discount}%</span>
+    )}
   </div>
-  <h3 class="text-sm line-clamp-2 min-h-10 group-hover:text-brand-700">{p.title}</h3>
-  <div class="mt-2">
-    <span class="text-xs text-muted">a partir de</span>
-    <div class="text-lg font-bold text-brand-700">{formatPrice(p.minPrice)}</div>
-    <div class="text-xs text-muted">
-      {p.offerCount === 1 ? "1 loja" : `${p.offerCount} lojas`}
+  <div class="flex flex-1 flex-col p-3.5">
+    <h3 class="line-clamp-2 min-h-10 font-sans text-[13.5px] font-medium leading-snug tracking-normal text-brand-900 group-hover:text-brand-600">{p.title}</h3>
+    <div class="mt-auto pt-3">
+      <span class="text-[11px] text-muted">{stores > 1 ? "menor preço em" : "a partir de"}</span>
+      <div class="tnum font-display text-lg font-bold leading-tight text-brand-900">{formatPrice(p.minPrice)}</div>
+      <div class="mt-1 flex items-center gap-1.5 text-[11px] text-muted">
+        <span class={`inline-flex h-1.5 w-1.5 rounded-full ${stores > 1 ? "bg-electric" : "bg-brand-100"}`}></span>
+        {stores > 1 ? `${stores} lojas comparadas` : p.stores?.[0] ?? "1 loja"}
+      </div>
     </div>
   </div>
 </a>
