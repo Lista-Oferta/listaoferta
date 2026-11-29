@@ -16,7 +16,7 @@ import type {
   NormalizedOffer,
   NormalizedStore,
 } from "./index";
-import { normalizeGtin, parseDiscount, slugify } from "./util";
+import { decodeEntities, normalizeGtin, parseDiscount, slugify } from "./util";
 
 export interface LomadeeConfig {
   apiKey: string;
@@ -183,7 +183,7 @@ export function createLomadeeAdapter(config: LomadeeConfig): AffiliateAdapter {
             network: "lomadee",
             networkStoreId: p.organizationId,
             externalId: opt ? `${p.id}:${opt.id}` : p.id,
-            title: multiple && opt?.name && !p.name.includes(opt.name) ? `${p.name} ${opt.name}` : p.name,
+            title: decodeEntities(multiple && opt?.name && !p.name.includes(opt.name) ? `${p.name} ${opt.name}` : p.name),
             description: p.description,
             gtin: normalizeGtin(opt?.ean),
             url: p.url,
@@ -216,7 +216,7 @@ export function createLomadeeAdapter(config: LomadeeConfig): AffiliateAdapter {
             networkStoreId: c.organizationId,
             externalId: c.id,
             code: c.code ?? undefined,
-            title: c.name,
+            title: decodeEntities(c.name),
             description: c.description ?? undefined,
             ...parseDiscount(`${c.name} ${c.description ?? ""}`),
             affiliateUrl,

@@ -2,7 +2,7 @@
 import "../styles/global.css";
 import SearchBox from "../components/SearchBox";
 import Carousel from "../components/Carousel.astro";
-import { getMenuCategories } from "../lib/catalog";
+import { categoryUrl, getMenuCategories } from "../lib/catalog";
 
 interface Props {
   title: string;
@@ -92,17 +92,27 @@ const currentCat = Astro.url.pathname.startsWith("/c/") ? Astro.url.pathname.spl
               Todas as categorias
               <svg class="transition group-open:rotate-180" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
             </summary>
-            <div class="absolute left-0 right-0 top-full z-40 border-b border-brand-100 bg-white shadow-xl">
-              <ul class="mx-auto grid max-w-7xl grid-cols-3 gap-1 px-4 py-4 lg:grid-cols-4">
+            <div class="absolute left-0 right-0 top-full z-40 max-h-[75vh] overflow-y-auto border-b border-brand-100 bg-white shadow-xl">
+              <ul class="mx-auto grid max-w-7xl grid-cols-3 gap-x-6 gap-y-5 px-4 py-6 lg:grid-cols-4 xl:grid-cols-5">
                 {categories.map((c) => (
-                  <li>
-                    <a href={`/c/${c.slug}`} class="flex items-center gap-3 rounded-lg p-2 hover:bg-brand-50">
-                      {c.image_url && <img src={c.image_url} alt="" width="48" height="32" loading="lazy" class="h-8 w-12 rounded object-cover" />}
-                      <span class="flex-1">
-                        <span class="block font-semibold text-brand-900">{c.name}</span>
-                        <span class="text-xs text-muted">{c.products.toLocaleString("pt-BR")} produtos</span>
+                  <li class="min-w-0">
+                    <a href={categoryUrl(c)} class="group flex items-center gap-2.5">
+                      {c.image_url && <img src={c.image_url} alt="" width="40" height="40" loading="lazy" class="h-9 w-9 shrink-0 rounded-lg object-cover" />}
+                      <span class="min-w-0">
+                        <span class="block truncate font-bold text-brand-900 group-hover:text-brand-600">{c.name}</span>
+                        <span class="text-[11px] text-muted">{c.products.toLocaleString("pt-BR")} produtos</span>
                       </span>
                     </a>
+                    {c.children.length > 0 && (
+                      <ul class="mt-2 space-y-1 border-l border-brand-100 pl-3 text-[13px]">
+                        {c.children.slice(0, 6).map((s) => (
+                          <li><a href={categoryUrl(s)} class="block truncate text-brand-900/80 hover:text-brand-600">{s.name}</a></li>
+                        ))}
+                        {c.children.length > 6 && (
+                          <li><a href={categoryUrl(c)} class="font-semibold text-brand-600 hover:underline">Ver tudo ›</a></li>
+                        )}
+                      </ul>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -114,7 +124,7 @@ const currentCat = Astro.url.pathname.startsWith("/c/") ? Astro.url.pathname.spl
               {categories.map((c) => (
                 <li class="shrink-0 snap-start">
                   <a
-                    href={`/c/${c.slug}`}
+                    href={categoryUrl(c)}
                     aria-current={c.slug === currentCat ? "page" : undefined}
                     class={`block whitespace-nowrap rounded-full px-3 py-1.5 transition ${c.slug === currentCat ? "bg-accent-500 font-semibold text-brand-900" : "text-brand-50 hover:bg-white/10 hover:text-white"}`}
                   >{c.name}</a>
@@ -143,11 +153,27 @@ const currentCat = Astro.url.pathname.startsWith("/c/") ? Astro.url.pathname.spl
         <ul class="flex-1 overflow-y-auto px-2 pb-6">
           {categories.map((c) => (
             <li>
-              <a href={`/c/${c.slug}`} class={`flex items-center gap-3 rounded-lg px-2 py-2 ${c.slug === currentCat ? "bg-brand-50" : "active:bg-brand-50"}`}>
-                {c.image_url ? <img src={c.image_url} alt="" width="40" height="40" loading="lazy" class="h-10 w-10 rounded-lg object-cover" /> : <span class="h-10 w-10 rounded-lg bg-brand-50" />}
-                <span class="flex-1 text-sm font-semibold text-brand-900">{c.name}</span>
-                <span class="text-xs text-muted">{c.products.toLocaleString("pt-BR")}</span>
-              </a>
+              {c.children.length > 0 ? (
+                <details class="group" open={c.slug === currentCat}>
+                  <summary class={`flex cursor-pointer list-none items-center gap-3 rounded-lg px-2 py-2 [&::-webkit-details-marker]:hidden ${c.slug === currentCat ? "bg-brand-50" : "active:bg-brand-50"}`}>
+                    {c.image_url ? <img src={c.image_url} alt="" width="40" height="40" loading="lazy" class="h-10 w-10 rounded-lg object-cover" /> : <span class="h-10 w-10 rounded-lg bg-brand-50" />}
+                    <span class="flex-1 text-sm font-semibold text-brand-900">{c.name}</span>
+                    <svg class="text-muted transition group-open:rotate-180" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                  </summary>
+                  <ul class="mb-2 ml-[3.25rem] space-y-0.5 border-l border-brand-100 pl-3 text-sm">
+                    <li><a href={categoryUrl(c)} class="block py-1.5 font-semibold text-brand-600">Ver tudo em {c.name}</a></li>
+                    {c.children.map((s) => (
+                      <li><a href={categoryUrl(s)} class="flex justify-between py-1.5 text-brand-900"><span>{s.name}</span><span class="text-xs text-muted">{s.products.toLocaleString("pt-BR")}</span></a></li>
+                    ))}
+                  </ul>
+                </details>
+              ) : (
+                <a href={categoryUrl(c)} class={`flex items-center gap-3 rounded-lg px-2 py-2 ${c.slug === currentCat ? "bg-brand-50" : "active:bg-brand-50"}`}>
+                  {c.image_url ? <img src={c.image_url} alt="" width="40" height="40" loading="lazy" class="h-10 w-10 rounded-lg object-cover" /> : <span class="h-10 w-10 rounded-lg bg-brand-50" />}
+                  <span class="flex-1 text-sm font-semibold text-brand-900">{c.name}</span>
+                  <span class="text-xs text-muted">{c.products.toLocaleString("pt-BR")}</span>
+                </a>
+              )}
             </li>
           ))}
         </ul>
@@ -171,7 +197,7 @@ const currentCat = Astro.url.pathname.startsWith("/c/") ? Astro.url.pathname.spl
         <nav aria-label="Rodapé">
           <p class="mb-3 text-xs font-semibold uppercase tracking-wide text-white">Categorias</p>
           <ul class="grid grid-cols-2 gap-x-6 gap-y-1.5 text-xs sm:grid-cols-3">
-            {categories.map((c) => <li><a href={`/c/${c.slug}`} class="hover:text-accent-200">{c.name}</a></li>)}
+            {categories.map((c) => <li><a href={categoryUrl(c)} class="hover:text-accent-200">{c.name}</a></li>)}
             <li><a href="/cupons" class="font-semibold text-accent-200 hover:text-accent-500">Cupons de desconto</a></li>
           </ul>
         </nav>

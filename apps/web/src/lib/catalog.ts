@@ -2,7 +2,10 @@ import { publicDb } from "./db";
 
 export interface Category {
   id: number;
+  parent_id: number | null;
   slug: string;
+  /** "moda" ou "moda/vestidos-macacoes" — usado na URL /c/{path} */
+  path: string;
   name: string;
   image_url: string | null;
   description: string | null;
@@ -42,13 +45,44 @@ export async function getCategories(): Promise<Category[]> {
 /** Mínimo de produtos para a categoria aparecer no menu e no carrossel (a página continua acessível). */
 export const MIN_CATEGORY_PRODUCTS = 30;
 
-/** Categorias exibidas na navegação. */
-export async function getMenuCategories(): Promise<Category[]> {
-  return (await getCategories()).filter((c) => c.products >= MIN_CATEGORY_PRODUCTS);
+/** Mínimo de produtos para a subcategoria aparecer no menu e nos chips. */
+export const MIN_SUBCATEGORY_PRODUCTS = 5;
+
+export interface CategoryNode extends Category {
+  children: Category[];
 }
+
+/** Principais com as subcategorias (só as que têm produtos suficientes). */
+export async function getCategoryTree(): Promise<CategoryNode[]> {
+  const all = await getCategories();
+  return all
+    .filter((c) => c.parent_id === null)
+    .map((p) => ({
+      ...p,
+      children: all.filter((c) => c.parent_id === p.id && c.products >= MIN_SUBCATEGORY_PRODUCTS).sort((a, b) => b.products - a.products),
+    }));
+}
+
+/** Principais exibidas na navegação (com subcategorias). */
+export async function getMenuCategories(): Promise<CategoryNode[]> {
+  return (await getCategoryTree()).filter((c) => c.products >= MIN_CATEGORY_PRODUCTS);
+}
+
+export const categoryUrl = (c: Pick<Category, "path">) => `/c/${c.path}`;
 
 export async function getCategory(slug: string) {
   return (await getCategories()).find((c) => c.slug === slug) ?? null;
+}
+
+/** Resolve /c/{principal} ou /c/{principal}/{sub}. */
+export async function getCategoryByPath(path: string) {
+  const all = await getCategories();
+  const cat = all.find((c) => c.path === path) ?? null;
+  if (!cat) return null;
+  const parent = cat.parent_id ? all.find((c) => c.id === cat.parent_id) ?? null : null;
+  const root = parent ?? cat;
+  const children = all.filter((c) => c.parent_id === root.id && c.products >= MIN_SUBCATEGORY_PRODUCTS).sort((a, b) => b.products - a.products);
+  return { cat, parent, root, children };
 }
 
 /**

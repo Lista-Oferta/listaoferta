@@ -81,4 +81,4 @@ export {
   type Gunzip,
 } from "./awin";
 export { parseCsv, csvObjects } from "./csv";
-export { normalizeGtin, parseDiscount, slugify } from "./util";
+export { decodeEntities, normalizeGtin, parseDiscount, slugify } from "./util";
