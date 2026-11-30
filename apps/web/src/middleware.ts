@@ -1,9 +1,24 @@
 import { defineMiddleware } from "astro:middleware";
 import { waitUntil } from "cloudflare:workers";
+import { HEAVY_BOTS } from "./lib/bots";
 
 /** Endereço oficial do site. O domínio sem www redireciona (301) para cá, preservando caminho e query. */
 const CANONICAL_HOST = "www.listaoferta.com.br";
 const REDIRECT_HOSTS = new Set(["listaoferta.com.br"]);
+
+const BOT_RE = /bot|crawl|spider|slurp|claude|gptbot|chatgpt|perplexity|semrush|ahrefs|mj12|dotbot|bytespider|petal|yandex|baidu|applebot|facebookexternalhit|meta-external|ccbot|dataforseo|barkrowler|serpstat|headless/i;
+const BOT_PARAMS = new Set(["pagina", "q", "ordem"]);
+/** Robôs de SEO/raspagem que só consomem o banco e não trazem visitas: bloqueados no site todo (também no robots.txt). */
+const HEAVY_RE = new RegExp(HEAVY_BOTS.join("|"), "i");
+
+function isBotFilterCrawl(req: Request, url: URL) {
+  if (!url.search) return false;
+  if (!BOT_RE.test(req.headers.get("user-agent") ?? "")) return false;
+  for (const k of url.searchParams.keys()) {
+    if (!BOT_PARAMS.has(k) && !/^(utm_|gclid$|fbclid$)/.test(k)) return true;
+  }
+  return Number(url.searchParams.get("pagina") ?? 1) > 20;
+}
 
 /** Rotas que nunca vão para o cache (redirecionamento de afiliado grava cliques). */
 const NO_CACHE = [/^\/go\//, /^\/api\//, /^\/alerta\//];
@@ -47,6 +62,33 @@ function secure(res: Response): Response {
   return out;
 }
 
+/** Quanto tempo uma cópia vencida ainda pode ser entregue (banco lento ou fora do ar). */
+const STALE_TTL = 2 * 86400;
+/** Quanto esperar pela página nova antes de entregar a cópia vencida. */
+const STALE_WAIT_MS = 2500;
+
+function isCacheable(res: Response) {
+  return res.status === 200 && /s-maxage=\d+/.test(res.headers.get("Cache-Control") ?? "") && !res.headers.has("Set-Cookie");
+}
+/** Guarda por s-maxage + STALE_TTL; X-Fresh-Until marca até quando a cópia é "fresca". */
+async function store(cache: Cache, key: Request, res: Response) {
+  const cc = res.headers.get("Cache-Control") ?? "";
+  const fresh = Number(/s-maxage=(\d+)/.exec(cc)?.[1] ?? 0);
+  const copy = new Response(res.body, res);
+  copy.headers.set("X-Orig-Cache-Control", cc);
+  copy.headers.set("X-Fresh-Until", String(Date.now() + fresh * 1000));
+  copy.headers.set("Cache-Control", `public, s-maxage=${fresh + STALE_TTL}`);
+  await cache.put(key, copy).catch(() => undefined);
+}
+function fromCache(hit: Response, state: "HIT" | "STALE") {
+  const res = new Response(hit.body, hit);
+  res.headers.set("Cache-Control", hit.headers.get("X-Orig-Cache-Control") ?? "public, max-age=60");
+  res.headers.delete("X-Orig-Cache-Control");
+  res.headers.delete("X-Fresh-Until");
+  res.headers.set("X-Cache", state);
+  return res;
+}
+
 /**
  * Cache de borda (Cloudflare Cache API) para páginas GET.
  * Respeita o s-maxage que cada página define em Cache-Control; sem s-maxage, não guarda.
@@ -60,6 +102,15 @@ export const onRequest = defineMiddleware(async (context, next) => {
     url.protocol = "https:";
     url.port = "";
     return secure(Response.redirect(url.toString(), 301));
+  }
+
+  // Robôs não navegam por combinações de filtros: são infinitas, ficam fora do cache e derrubaram o banco (30/11/2026).
+  // Para eles, só página, busca e ordenação (até a página 20). Pessoas não são afetadas. Ver também /robots.txt.
+  if (HEAVY_RE.test(context.request.headers.get("user-agent") ?? "") && !url.pathname.startsWith("/robots.txt")) {
+    return secure(new Response("Acesso de robôs de SEO não permitido.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex, nofollow" } }));
+  }
+  if (context.request.method === "GET" && isBotFilterCrawl(context.request, url)) {
+    return secure(new Response("Filtros não disponíveis para robôs.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "public, max-age=3600" } }));
   }
 
   const cache = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
@@ -76,18 +127,26 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const key = new Request(keyUrl.toString(), { method: "GET" });
 
   const hit = await cache.match(key);
-  if (hit) {
-    const res = new Response(hit.body, hit);
-    res.headers.set("X-Cache", "HIT");
-    return secure(res);
-  }
+  const freshUntil = Number(hit?.headers.get("X-Fresh-Until") ?? 0);
+  if (hit && Date.now() < freshUntil) return secure(fromCache(hit, "HIT"));
 
-  const res = await next();
-  const cc = res.headers.get("Cache-Control") ?? "";
-  if (res.status === 200 && /s-maxage=\d+/.test(cc) && !res.headers.has("Set-Cookie")) {
-    const copy = res.clone();
-    waitUntil(cache.put(key, copy).catch(() => undefined));
+  // Sem cópia fresca: gera a página. Se houver cópia vencida e o banco demorar (ou falhar),
+  // entrega a cópia vencida e termina de gerar em segundo plano para a próxima visita.
+  const render = next().then((res) => {
+    if (isCacheable(res)) waitUntil(store(cache, key, res.clone()));
+    return res;
+  });
+  if (hit) {
+    const timer = new Promise<"timeout">((r) => setTimeout(() => r("timeout"), STALE_WAIT_MS));
+    const first = await Promise.race([render.catch(() => "error" as const), timer]);
+    if (first === "timeout" || first === "error" || first.status >= 500) {
+      waitUntil(render.then(() => undefined, () => undefined));
+      return secure(fromCache(hit, "STALE"));
+    }
+    first.headers.set("X-Cache", "MISS");
+    return secure(first);
   }
+  const res = await render;
   res.headers.set("X-Cache", "MISS");
   return secure(res);
 });

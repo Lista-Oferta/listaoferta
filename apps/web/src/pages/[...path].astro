@@ -57,7 +57,7 @@ const breadcrumb = {
 
 const pageLd = collectionLd({ name: cat.name, description, url, items: productItems(result?.hits) }, Astro.site!);
 
-Astro.response.headers.set("Cache-Control", "public, max-age=120, s-maxage=600, stale-while-revalidate=3600");
+Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=3600, stale-while-revalidate=3600");
 // Erro não vai para o cache da borda
 if (error) Astro.response.headers.set("Cache-Control", "no-store");
 ---

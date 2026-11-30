@@ -40,4 +40,8 @@ Política em `/privacidade` (manter alinhada ao que o código coleta). Barra de 
 - **Embeds do Supabase:** products tem duas FKs para categories (category_id e root_category_id); use `categories!category_id(...)`.
 - **Segredos:** use `wrangler secret put` via Bash com `printf '%s'`. No PowerShell o pipe adiciona BOM e corrompe a chave.
 - O papel anon do Supabase tem timeout de 3 s. Consultas pesadas vão para o `home_cache`, atualizado pelo pg_cron.
+- **Plano gratuito do Supabase:** o limite de disco (Disk IO) esgota com carga contínua e o banco fica lento por horas (aconteceu em 30/11/2026, por robôs nos filtros). Por isso:
+  - páginas ficam no cache de borda com `s-maxage` de 30–60 min, e o middleware entrega cópia vencida (até 2 dias) se o banco demorar mais de 2,5 s;
+  - robôs não acessam combinações de filtros, e robôs de SEO pesados são bloqueados (`lib/bots.ts`, `robots.txt.ts`);
+  - rotinas do pg_cron rodam a cada 2–3 h; não volte para 30 min sem necessidade.
 - SQL com regex (`\m`, `\M`) deve ser escrito com a ferramenta Write, nunca gerado via shell.
