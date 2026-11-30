@@ -42,7 +42,7 @@ const couponsLd = collectionLd(
 );
 const couponsCrumbs = breadcrumbLd([{ name: "Início", url: "/" }, { name: "Cupons", url: "/cupons" }], Astro.site!);
 
-Astro.response.headers.set("Cache-Control", "public, max-age=120, s-maxage=600, stale-while-revalidate=3600");
+Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=1800, stale-while-revalidate=3600");
 ---
 
 <Base title={title} description={description} canonical={new URL(storeSlug ? `/cupons?loja=${storeSlug}` : "/cupons", Astro.site).href} noindex={!!type}>

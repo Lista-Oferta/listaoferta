@@ -31,7 +31,7 @@ const description = params.q
   ? `Compare preços de ${params.q} nas melhores lojas e encontre a oferta mais barata.`
   : "Busque produtos e compare preços entre lojas.";
 
-Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=600");
+Astro.response.headers.set("Cache-Control", "public, max-age=120, s-maxage=1800, stale-while-revalidate=3600");
 // Erro não vai para o cache da borda
 if (error) Astro.response.headers.set("Cache-Control", "no-store");
 ---

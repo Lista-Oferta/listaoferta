@@ -208,7 +208,7 @@ const description = best
   ? `${product.title}: menor preço ${formatPrice(best.price)} em ${storeCount} ${storeCount === 1 ? "loja" : "lojas"}. Compare ofertas, veja o histórico de preço e cupons de desconto.`.slice(0, 300)
   : `${product.title}: sem ofertas no momento. Veja o histórico de preço e produtos parecidos.`;
 
-Astro.response.headers.set("Cache-Control", "public, max-age=120, s-maxage=600, stale-while-revalidate=3600");
+Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=3600, stale-while-revalidate=3600");
 ---
 
 <Base title={title} description={description} ogImage={product.image_url?.startsWith("https://") ? product.image_url : undefined} canonical={new URL(`/produto/${product.slug}`, Astro.site).href} noindex={!inStock.length}>
