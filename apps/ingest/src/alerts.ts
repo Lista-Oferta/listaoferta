@@ -32,7 +32,7 @@ ${a.image_url ? `<p style="text-align:center;margin:0 0 16px"><img src="${esc(a.
 <p style="margin:0 0 8px"><strong>${esc(a.product_title)}</strong></p>
 <p style="margin:0 0 16px">Agora por <strong style="font-size:22px">${brl.format(Number(a.min_price))}</strong> (você pediu até ${brl.format(Number(a.target_price))}).</p>
 <p style="margin:20px 0"><a href="${product}" style="background:#f7a401;color:#03183a;padding:12px 22px;border-radius:10px;font-weight:bold;text-decoration:none">Ver as ofertas</a></p>
-<p style="margin:0;font-size:13px;color:#64748b">Preços mudam rápido nas lojas. Confira antes de comprar.</p>
+<p style="margin:0;font-size:13px;color:#64748b">Oferta válida enquanto durarem os estoques. Preços mudam rápido nas lojas: confira antes de comprar.</p>
 </td></tr>
 <tr><td style="padding:16px 24px;background:#f5f7fb;font-size:12px;color:#64748b">Você recebeu este aviso porque criou um alerta de preço no ListaOferta. <a href="${cancel}" style="color:#164e86">Cancelar alerta</a>.</td></tr>
 </table></td></tr></table></body></html>`;

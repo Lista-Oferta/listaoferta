@@ -1,0 +1,94 @@
+---
+/** Política de Privacidade e Cookies (LGPD, Lei 13.709/2018). Manter alinhada ao que o código realmente coleta. */
+import Base from "../layouts/Base.astro";
+import { COUPON_NOTICE, STOCK_NOTICE } from "../lib/disclaimers";
+
+const UPDATED = "30/11/2026";
+const CONTACT = "contato@listaoferta.com.br";
+Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400");
+---
+
+<Base
+  title="Política de Privacidade e Cookies | ListaOferta"
+  description="Como o ListaOferta trata dados pessoais e cookies, de acordo com a LGPD: o que coletamos, por quanto tempo, com quem compartilhamos e como exercer seus direitos."
+  canonical={new URL("/privacidade", Astro.site).href}
+>
+  <section class="hero-grid text-white">
+    <div class="mx-auto max-w-3xl px-4 py-10 md:py-14">
+      <h1 class="text-[1.9rem] font-bold leading-tight md:text-[2.6rem]">Política de Privacidade e Cookies</h1>
+      <p class="mt-3 text-brand-100">Atualizada em {UPDATED}. Escrita em linguagem simples, de acordo com a Lei Geral de Proteção de Dados (LGPD, Lei nº 13.709/2018).</p>
+    </div>
+  </section>
+
+  <article class="post-body mx-auto max-w-3xl px-4 py-10">
+    <h2>Resumo</h2>
+    <ul>
+      <li>Você pode usar o site sem cadastro e sem informar nenhum dado pessoal.</li>
+      <li>Não vendemos dados. Não usamos cookies de rastreamento ou publicidade sem a sua permissão.</li>
+      <li>O único dado pessoal que pedimos é o <strong>e-mail</strong>, e só se você criar um alerta de preço.</li>
+      <li>Para falar sobre seus dados, escreva para <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.</li>
+    </ul>
+
+    <h2>Quem somos</h2>
+    <p>O ListaOferta (www.listaoferta.com.br) é um comparador de preços e cupons de lojas parceiras. Somos o <strong>controlador</strong> dos dados descritos aqui. Canal de atendimento ao titular (encarregado): <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.</p>
+
+    <h2>Quais dados tratamos e por quê</h2>
+    <h3>Navegação</h3>
+    <p>Nossa hospedagem (Cloudflare) recebe dados técnicos de cada acesso, como endereço IP e navegador, para entregar as páginas e proteger o site contra ataques e robôs. Base legal: legítimo interesse (art. 7º, IX) e segurança.</p>
+
+    <h3>Buscas</h3>
+    <p>Guardamos o <strong>termo pesquisado</strong> e o número de resultados, <strong>sem IP e sem identificar você</strong>, por até 90 dias. Usamos para melhorar a busca e mostrar as "buscas em alta". As suas buscas recentes ficam só no seu navegador (armazenamento local) e você pode apagá-las na própria caixa de busca.</p>
+
+    <h3>Cliques para as lojas</h3>
+    <p>Quando você clica em "Ir para a loja" ou em um cupom, registramos a loja, o produto ou cupom, a página de origem, o país e um código resumido do navegador, <strong>sem IP</strong>. Serve para estatísticas e para conferir comissões. Guardamos por até 13 meses.</p>
+
+    <h3 id="alertas">Alertas de preço</h3>
+    <p>Se você criar um alerta, guardamos seu <strong>e-mail</strong>, o produto e o preço desejado, só para avisar quando o preço baixar. Base legal: consentimento (art. 7º, I), com confirmação por e-mail.</p>
+    <ul>
+      <li>Alertas não confirmados são apagados em 7 dias.</li>
+      <li>Ao clicar em "Cancelar alerta" no e-mail, o alerta e o e-mail são apagados na hora.</li>
+      <li>Não usamos esse e-mail para propaganda nem o repassamos a ninguém.</li>
+    </ul>
+
+    <h2>Lojas parceiras e programas de afiliados</h2>
+    <p>Ao clicar para uma loja, você sai do ListaOferta e passa pela loja ou pela rede de afiliados (por exemplo, Lomadee), que pode usar cookies próprios para registrar a compra. Esse tratamento segue a política de privacidade de cada loja ou rede. Podemos receber comissão pelas compras, sem custo a mais para você.</p>
+    <p>Preços, estoque e cupons são informados pelas lojas e podem mudar a qualquer momento. Ofertas: {STOCK_NOTICE} Cupons: {COUPON_NOTICE}</p>
+
+    <h2>Com quem compartilhamos</h2>
+    <p>Só com fornecedores que operam o site em nosso nome (operadores), com contrato e medidas de segurança:</p>
+    <ul>
+      <li><strong>Cloudflare</strong>: hospedagem, entrega e segurança.</li>
+      <li><strong>Supabase</strong>: banco de dados.</li>
+      <li><strong>Resend</strong>: envio dos e-mails de alerta.</li>
+    </ul>
+    <p>Esses serviços podem guardar dados em servidores fora do Brasil. A transferência internacional segue o art. 33 da LGPD, com cláusulas contratuais e garantias de proteção. Também podemos informar dados se a lei ou uma autoridade exigir.</p>
+
+    <h2 id="cookies">Cookies</h2>
+    <p>Cookies são pequenos arquivos guardados no seu navegador. Você escolhe os opcionais na barra de cookies e pode mudar a qualquer momento em <button type="button" data-cookie-prefs class="font-semibold text-brand-600 underline">Preferências de cookies</button>.</p>
+    <div class="not-prose overflow-x-auto">
+      <table class="w-full text-left text-sm">
+        <thead>
+          <tr class="border-b border-brand-100 text-brand-900"><th class="py-2 pr-4">Categoria</th><th class="py-2 pr-4">Para quê</th><th class="py-2">Situação</th></tr>
+        </thead>
+        <tbody class="text-muted">
+          <tr class="border-b border-brand-50"><td class="py-2 pr-4 font-semibold text-brand-900">Necessários</td><td class="py-2 pr-4"><code>lo_consent</code> guarda a sua escolha (12 meses). Cookies de segurança da Cloudflare (ex.: <code>__cf_bm</code>, até 30 minutos) protegem contra robôs.</td><td class="py-2">Sempre ativos</td></tr>
+          <tr class="border-b border-brand-50"><td class="py-2 pr-4 font-semibold text-brand-900">Estatística</td><td class="py-2 pr-4">Medir o uso do site de forma agregada.</td><td class="py-2">Só com a sua permissão. Hoje não usamos nenhum.</td></tr>
+          <tr><td class="py-2 pr-4 font-semibold text-brand-900">Marketing</td><td class="py-2 pr-4">Medir campanhas e anúncios.</td><td class="py-2">Só com a sua permissão. Hoje não usamos nenhum.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Se passarmos a usar cookies de estatística ou marketing, eles só serão ativados para quem aceitar, e esta tabela será atualizada.</p>
+
+    <h2>Seus direitos</h2>
+    <p>Pela LGPD (art. 18), você pode pedir: confirmação de que tratamos seus dados, acesso, correção, anonimização, bloqueio ou eliminação, portabilidade, informação sobre com quem compartilhamos e a revogação do consentimento. Escreva para <a href={`mailto:${CONTACT}`}>{CONTACT}</a>; respondemos em até 15 dias. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).</p>
+
+    <h2>Segurança</h2>
+    <p>Usamos conexão criptografada (HTTPS), acesso restrito ao banco de dados e guardamos o mínimo necessário. Se houver um incidente que possa trazer risco a você, avisaremos você e a ANPD, como manda a lei.</p>
+
+    <h2>Crianças e adolescentes</h2>
+    <p>O site não é direcionado a menores de 18 anos e não coletamos dados deles de propósito.</p>
+
+    <h2>Mudanças nesta política</h2>
+    <p>Podemos atualizar esta página. A data no topo mostra a última versão.</p>
+  </article>
+</Base>

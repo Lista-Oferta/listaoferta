@@ -1,4 +1,5 @@
 ---
+import { STOCK_NOTICE } from "../../lib/disclaimers";
 /**
  * Lista de ofertas ao vivo de uma categoria (e/ou busca) dentro do post.
  * <Ofertas categoria="smartphones" ate={1500} limite={6} ordem="desconto" />
@@ -43,6 +44,6 @@ if (ordem !== "relevancia") qs.set("ordem", ordem);
     <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
       {hits.map((p) => <ProductCard product={p} />)}
     </div>
-    <p class="mt-3 text-xs text-muted">Preços atualizados automaticamente várias vezes ao dia. Confira o valor final na loja.</p>
+    <p class="mt-3 text-xs text-muted">{STOCK_NOTICE} Preços atualizados automaticamente várias vezes ao dia. Confira o valor final na loja.</p>
   </div>
 )}

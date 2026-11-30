@@ -6,6 +6,7 @@
 import type { ReactNode } from "react";
 import { FORMATS, type Format, type PostCopy, type StyleKey, type Colors } from "../../shared/types";
 import { alpha, theme, type Theme } from "./theme";
+import { legalLines } from "../../shared/disclaimers";
 
 export interface RenderInput {
   format: Format;
@@ -102,11 +103,16 @@ function Headline({ text, t, size, lines = 2 }: { text: string; t: Theme; size: 
   );
 }
 
-function Footer({ i, t, size = 26 }: { i: RenderInput; t: Theme; size?: number }) {
+/** Rodapé com @ e os avisos OBRIGATÓRIOS (estoque sempre; lote de cupons quando o post fala de cupom). Não editável. */
+function Footer({ i, t, size = 24 }: { i: RenderInput; t: Theme; size?: number }) {
   return (
-    <div style={{ display: "flex", width: "100%", justifyContent: "space-between", fontSize: size, color: t.muted }}>
+    <div style={{ display: "flex", width: "100%", justifyContent: "space-between", alignItems: "flex-end", fontSize: size, color: t.muted }}>
       <div style={{ display: "flex" }}>{i.handle ?? ""}</div>
-      <div style={{ display: "flex" }}>Preço sujeito a alteração</div>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", lineHeight: 1.3 }}>
+        {legalLines(i.copy).map((l) => (
+          <div key={l} style={{ display: "flex" }}>{l}</div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -162,6 +168,9 @@ function Story(i: RenderInput, t: Theme) {
       <div style={{ display: "flex", justifyContent: "center", marginTop: "auto" }}>
         <Cta text={c.cta} t={t} size={46} />
       </div>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 28 }}>
+        <Footer i={i} t={t} size={28} />
+      </div>
     </Frame>
   );
 }
@@ -184,6 +193,9 @@ function Slide1(i: RenderInput, t: Theme) {
         <ProductCard i={i} t={t} width={W_FEED} height={600} />
       </div>
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "auto", fontFamily: "Sora", fontWeight: 700, fontSize: 32, color: t.muted }}>Arraste para ver o preço »</div>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 18 }}>
+        <Footer i={i} t={t} />
+      </div>
     </Frame>
   );
 }

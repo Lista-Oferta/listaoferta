@@ -3,6 +3,7 @@
  * As MESMAS regras de tamanho valem para a IA (ver worker/ai/copy.ts).
  */
 import { brl, type PostCopy, type SourceProduct } from "./types";
+import { finalizeCopy } from "./disclaimers";
 
 export const LIMITS = { headline: 34, subheadline: 52, badge: 12, cta: 20, bullet: 42, bullets: 3, caption: 900, hashtags: 12 } as const;
 
@@ -85,10 +86,9 @@ export function ruleCopy(p: SourceProduct): PostCopy {
     p.coupon ? `Tem cupom da loja: ${p.coupon.code ? `use ${p.coupon.code}` : p.coupon.title}.` : "",
     "",
     "Link na bio para ver a oferta e comparar os preços.",
-    "Preço sujeito a alteração pela loja.",
   ].filter((l, i, a) => l !== "" || (a[i - 1] ?? "") !== "");
 
-  return {
+  return finalizeCopy({
     headline: cut(headline, LIMITS.headline),
     subheadline: shortTitle(p.title),
     badge: d >= 5 ? `-${d}%` : "OFERTA",
@@ -100,13 +100,13 @@ export function ruleCopy(p: SourceProduct): PostCopy {
     coupon,
     caption: cut(lines.join("\n"), LIMITS.caption, true),
     hashtags: hashtagsFor(p),
-  };
+  });
 }
 
 /** Garante os limites em qualquer texto (IA ou edição manual). */
 export function clampCopy(c: Partial<PostCopy>, base: PostCopy): PostCopy {
   const s = (v: unknown, fb: string, n: number) => (typeof v === "string" && v.trim() ? cut(v, n) : fb);
-  return {
+  return finalizeCopy({
     headline: s(c.headline, base.headline, LIMITS.headline),
     subheadline: s(c.subheadline, base.subheadline, LIMITS.subheadline),
     badge: s(c.badge, base.badge, LIMITS.badge),
@@ -118,5 +118,5 @@ export function clampCopy(c: Partial<PostCopy>, base: PostCopy): PostCopy {
     coupon: base.coupon,
     caption: typeof c.caption === "string" && c.caption.trim() ? cut(c.caption, LIMITS.caption, true) : base.caption,
     hashtags: Array.isArray(c.hashtags) && c.hashtags.length ? c.hashtags.slice(0, LIMITS.hashtags).map((h) => (String(h).startsWith("#") ? String(h) : `#${h}`).replace(/\s+/g, "")) : base.hashtags,
-  };
+  });
 }

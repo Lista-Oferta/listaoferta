@@ -12,8 +12,11 @@ let ok = false;
 let product: { slug: string; title: string } | null = null;
 const db = serviceDb();
 if (valid && db) {
-  const changes = acao === "confirmar" ? { confirmed: true, confirmed_at: new Date().toISOString(), active: true } : { active: false };
-  const { data } = await db.from("price_alerts").update(changes).eq("token", token).select("products(slug, title)").maybeSingle();
+  // LGPD: cancelar apaga o alerta (e o e-mail) de vez, em vez de só desativar
+  const q = acao === "confirmar"
+    ? db.from("price_alerts").update({ confirmed: true, confirmed_at: new Date().toISOString(), active: true }).eq("token", token)
+    : db.from("price_alerts").delete().eq("token", token);
+  const { data } = await q.select("products(slug, title)").maybeSingle();
   ok = !!data;
   product = (data as { products?: { slug: string; title: string } } | null)?.products ?? null;
 }
@@ -31,7 +34,7 @@ const title = !ok ? "Link inválido ou expirado" : acao === "confirmar" ? "Alert
           ? "Não encontramos este alerta. Crie um novo na página do produto."
           : acao === "confirmar"
             ? `Vamos avisar por e-mail quando o preço baixar${product ? `: ${product.title}` : ""}.`
-            : "Você não vai mais receber avisos deste produto."}
+            : "Você não vai mais receber avisos deste produto. Seu e-mail foi apagado deste alerta."}
       </p>
       <div class="mt-8 flex flex-wrap justify-center gap-3">
         {product && <a href={`/produto/${product.slug}`} class="btn-cta press rounded-2xl px-6 py-3">Ver o produto</a>}

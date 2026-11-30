@@ -16,7 +16,7 @@ Regras fixas (siga sempre):
 - cta: até ${LIMITS.cta} caracteres (ex.: "Link na bio").
 - storeLine: "na {loja}" e, se houver, uma condição (frete grátis), até 48 caracteres.
 - bullets: exatamente ${LIMITS.bullets} destaques de até ${LIMITS.bullet} caracteres cada, úteis para quem vai comprar.
-- caption: legenda de 300 a 700 caracteres, com o preço, a loja, uma frase de contexto de uso, "Link na bio" e no final "Preço sujeito a alteração pela loja.". Pode usar até 3 emojis.
+- caption: legenda de 300 a 700 caracteres, com o preço, a loja, uma frase de contexto de uso, "Link na bio". NÃO escreva avisos legais (o sistema acrescenta sozinho "Oferta válida enquanto durarem os estoques." e, se houver cupom, "Sujeito a disponibilidade do lote de cupons."). Pode usar até 3 emojis.
 - hashtags: de 8 a 12, minúsculas, sem acento, começando com #, incluindo #listaoferta.
 Responda só com JSON: {"headline","subheadline","badge","cta","storeLine","bullets":[],"caption","hashtags":[]}`;
 
