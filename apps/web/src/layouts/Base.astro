@@ -1,5 +1,7 @@
 ---
+import { COUPON_NOTICE, STOCK_NOTICE } from "../lib/disclaimers";
 import "../styles/global.css";
+import CookieConsent from "../components/CookieConsent.astro";
 import SearchBox from "../components/SearchBox";
 import Carousel from "../components/Carousel.astro";
 import { categoryUrl, getMenuCategories } from "../lib/catalog";
@@ -221,14 +223,17 @@ const currentCat = categories.some((c) => c.slug === firstSegment) ? firstSegmen
           </nav>
           <div>
             <p class="mb-3 font-display text-sm font-semibold text-white">Como funciona</p>
-            <p class="text-xs leading-relaxed text-brand-100/80">O ListaOferta compara preços de lojas parceiras e reúne cupons de desconto. Preços, estoque e cupons podem mudar nas lojas a qualquer momento. Podemos receber comissão por compras feitas pelos links do site, sem custo a mais para você.</p>
+            <p class="text-xs leading-relaxed text-brand-100/80">O ListaOferta compara preços de lojas parceiras e reúne cupons de desconto. Preços, estoque e cupons podem mudar nas lojas a qualquer momento. Ofertas: {STOCK_NOTICE} Cupons: {COUPON_NOTICE} Podemos receber comissão por compras feitas pelos links do site, sem custo a mais para você.</p>
           </div>
         </div>
       </div>
       <div class="border-t border-white/10 py-5 text-center text-xs text-brand-100/60">
         © {new Date().getFullYear()} ListaOferta · Comparador de preços e cupons
+        <span class="mx-2">·</span><a href="/privacidade" class="hover:text-white">Política de Privacidade</a>
+        <span class="mx-2">·</span><button type="button" data-cookie-prefs class="hover:text-white">Preferências de cookies</button>
       </div>
     </footer>
+    <CookieConsent />
 
     <script>
       // Painel "Todas as categorias": fecha ao clicar fora ou com Esc

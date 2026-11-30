@@ -1,4 +1,5 @@
 ---
+import { STOCK_NOTICE } from "../lib/disclaimers";
 /**
  * Listagem de produtos com filtros, ordenação e paginação.
  * Usada em /busca e nas páginas de categoria (categoria fixa: a faceta de categoria fica oculta).
@@ -319,6 +320,7 @@ const SHOW = 8;
           <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {result.hits.map((p) => <ProductCard product={p} />)}
           </div>
+          <p class="mt-4 text-xs text-muted">{STOCK_NOTICE}</p>
         )}
 
         {result.totalPages > 1 && (

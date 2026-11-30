@@ -1,3 +1,4 @@
+import { legalLines, withDisclaimers } from "../../shared/disclaimers";
 import { useEffect, useRef, useState } from "react";
 import { FORMATS, STYLES, type Brand, type Format, type Post, type PostCopy, type StyleKey } from "../../shared/types";
 import { LIMITS } from "../../shared/copy-rules";
@@ -262,6 +263,7 @@ export default function Editor({ id, brand, ai, onClose }: { id: string; brand: 
               </button>
             </div>
             <Field label="Texto" value={copy.caption} max={LIMITS.caption} onChange={set("caption")} area />
+            <p className="text-xs text-slate-500">Avisos obrigatórios (sempre no fim da legenda e no rodapé da arte): {legalLines(copy).join(" ")}</p>
             <Field label="Hashtags (separe por espaço)" value={copy.hashtags.join(" ")} onChange={(v) => setCopy({ ...copy, hashtags: v.split(/\s+/).filter(Boolean) })} />
           </div>
 

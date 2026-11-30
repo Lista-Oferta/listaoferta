@@ -20,6 +20,7 @@ import { db } from "./db";
 import { clean, type Env } from "./env";
 import { sourceFor } from "./sources";
 import { clampCopy, ruleCopy } from "../shared/copy-rules";
+import { finalizeCopy } from "../shared/disclaimers";
 import { FORMATS, STYLES, type Brand, type Format, type Post, type PostCopy, type StyleKey } from "../shared/types";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -148,7 +149,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       if (b.copy) {
         // edição manual: respeita o texto do usuário (inclusive preço), só aplica limites de segurança
         const merged = { ...post.copy, ...b.copy } as PostCopy;
-        changes.copy = { ...clampCopy(merged, { ...ruleCopy(post.product), ...merged }), price: String(merged.price).slice(0, 20), oldPrice: String(merged.oldPrice ?? "").slice(0, 20), coupon: String(merged.coupon ?? "").slice(0, 40) };
+        // os avisos obrigatórios (estoque/cupom) são reaplicados por último: não dá para apagar na edição
+        changes.copy = finalizeCopy({ ...clampCopy(merged, { ...ruleCopy(post.product), ...merged }), price: String(merged.price).slice(0, 20), oldPrice: String(merged.oldPrice ?? "").slice(0, 20), coupon: String(merged.coupon ?? "").slice(0, 40) });
       }
       if (isStyle(b.style)) changes.style = b.style;
       if (isFormat(b.format)) changes.format = b.format;

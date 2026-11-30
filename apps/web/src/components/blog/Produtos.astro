@@ -1,4 +1,5 @@
 ---
+import { STOCK_NOTICE } from "../../lib/disclaimers";
 /**
  * Cards de produtos com preço ao vivo dentro do post.
  * <Produtos slugs={["slug-1", "slug-2"]} />
@@ -41,5 +42,6 @@ if (db && slugs?.length) {
 {products.length > 0 && (
   <div class="not-prose my-8 grid grid-cols-2 gap-3 md:grid-cols-3">
     {products.map((p) => <ProductCard product={p} />)}
+    <p class="col-span-full text-xs text-muted">{STOCK_NOTICE}</p>
   </div>
 )}

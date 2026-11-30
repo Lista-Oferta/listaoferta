@@ -8,6 +8,7 @@ export const GET: APIRoute = async ({ site }) => {
   const urls = [
     { loc: new URL("/", site).href, priority: "1.0" },
     { loc: new URL("/cupons", site).href, priority: "0.9" },
+    { loc: new URL("/privacidade", site).href, priority: "0.2" },
   ];
   for (const c of await getCategories()) {
     if (c.products > 0) urls.push({ loc: new URL(categoryUrl(c), site).href, priority: "0.8" });

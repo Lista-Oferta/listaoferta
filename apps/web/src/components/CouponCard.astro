@@ -1,4 +1,5 @@
 ---
+import { COUPON_NOTICE } from "../lib/disclaimers";
 import { couponBadge, type Coupon } from "../lib/catalog";
 
 interface Props {
@@ -37,6 +38,7 @@ const teaser = c.code ? c.code.slice(-2).padStart(Math.min(c.code.length, 8), "â
     <h3 class={`mt-0.5 font-semibold text-brand-900 ${compact ? "text-sm line-clamp-2" : "line-clamp-2"}`}>{c.title}</h3>
     {!compact && c.description && <p class="mt-1 text-sm text-muted line-clamp-2">{c.description}</p>}
     <p class={`mt-1 text-xs ${urgent ? "font-semibold text-red-600" : "text-muted"}`}>{expiresLabel}</p>
+    <p class="mt-0.5 text-[11px] leading-snug text-muted">{COUPON_NOTICE}</p>
 
     <button
       type="button"

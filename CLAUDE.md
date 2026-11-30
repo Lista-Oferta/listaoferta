@@ -24,6 +24,12 @@ Categorias ficam na raiz: /{principal}/{sub}. Nomes reservados (páginas do sist
 ## Blog
 Posts em `apps/web/src/content/blog/*.mdx` (como publicar: [docs/blog.md](docs/blog.md)). **Regra:** todo conteúdo de produtos sugere a versão mais barata e a mais cara/completa (`<BaratoECompleto>`). Confira se a busca automática não pegou acessório ou item fora do tema.
 
+## Textos de defesa (obrigatórios)
+Toda divulgação de preço (De/Por, desconto) leva "Oferta válida enquanto durarem os estoques." e toda divulgação de cupom leva "Sujeito a disponibilidade do lote de cupons.". Vale para o site, blog, e-mails e Studio (arte e legenda). Use as constantes de `apps/web/src/lib/disclaimers.ts` e `apps/studio/shared/disclaimers.ts`.
+
+## LGPD
+Política em `/privacidade` (manter alinhada ao que o código coleta). Barra de cookies em `CookieConsent.astro`: scripts de estatística/marketing só carregam se `window.loConsent` permitir (evento `lo:consent`). Retenção: cron `lgpd_cleanup`.
+
 ## Planejamento
 - **Roadmap e prioridades:** [docs/roadmap.md](docs/roadmap.md). Seguir a ordem das fases e marcar o status nos checkboxes.
 - Matching e deduplicação: [docs/plano-matching.md](docs/plano-matching.md)
