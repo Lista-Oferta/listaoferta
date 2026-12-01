@@ -1,6 +1,7 @@
 ---
 import { COUPON_NOTICE } from "../lib/disclaimers";
 import { couponBadge, type Coupon } from "../lib/catalog";
+import { logoFit } from "../lib/logos";
 
 interface Props {
   coupon: Coupon;
@@ -9,6 +10,7 @@ interface Props {
 }
 const { coupon: c, compact = false } = Astro.props;
 const badge = couponBadge(c);
+const logo = c.stores?.logo_url ? logoFit(c.stores.slug, c.stores.logo_url) : null;
 const expires = c.expires_at ? new Date(c.expires_at) : null;
 const daysLeft = expires ? Math.ceil((expires.getTime() - Date.now()) / 86_400_000) : null;
 const expiresLabel =
@@ -20,7 +22,7 @@ const teaser = c.code ? c.code.slice(-2).padStart(Math.min(c.code.length, 8), "â
 
 <article class={`group relative flex rounded-xl border border-brand-100 bg-white transition hover:border-accent-500 hover:shadow-md ${compact ? "gap-3 p-3" : "flex-col gap-3 p-4"}`}>
   <div class={`flex items-center gap-3 ${compact ? "" : "justify-between"}`}>
-    <div class={`flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-brand-50 bg-white ${compact ? "h-12 w-12" : "h-12 w-20"}`}>
+    <div class={`flex shrink-0 items-center justify-center overflow-hidden rounded-lg border border-brand-50 ${logo?.light ? "bg-brand-900" : "bg-white"} ${compact ? "h-12 w-12" : "h-12 w-20"}`}>
       {c.stores?.logo_url ? (
         <img src={c.stores.logo_url} alt={c.stores.name} width="80" height="48" loading="lazy" decoding="async" class="max-h-full max-w-full object-contain p-1 text-[0px]" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'text-xs font-bold text-brand-900',textContent:this.alt.slice(0,2).toUpperCase()}))" />
       ) : (

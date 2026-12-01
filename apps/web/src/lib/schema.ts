@@ -9,6 +9,7 @@
  * - articleLd: BlogPosting
  */
 import type { ProductDoc } from "@listaoferta/search";
+import { SAME_AS } from "./social";
 
 export const ORG_ID = (site: URL) => new URL("/#organizacao", site).href;
 export const WEBSITE_ID = (site: URL) => new URL("/#site", site).href;
@@ -29,6 +30,7 @@ export function siteGraph(site: URL) {
         logo: { "@type": "ImageObject", url: abs("/brand/logo-1200.png", site), width: 1200, height: 400 },
         description: "Comparador de preços e cupons de desconto das principais lojas do Brasil.",
         areaServed: "BR",
+        sameAs: SAME_AS,
       },
       {
         "@type": "WebSite",

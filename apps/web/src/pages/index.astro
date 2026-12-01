@@ -9,7 +9,7 @@ import LogoLoop from "../components/LogoLoop.astro";
 import ProductImage from "../components/ProductImage.astro";
 import SearchBox from "../components/SearchBox";
 import { categoryUrl, getMenuCategories, getFeaturedStores, getStats } from "../lib/catalog";
-import { PARTNER, getHomeCuration, getSection, getTrending } from "../lib/home";
+import { PARTNER, getHomeCuration, getSection, getTrending, homeCoupons, pickHeroDeals } from "../lib/home";
 
 const [categories, curation, stats, stores] = await Promise.all([
   getMenuCategories(),
@@ -25,10 +25,14 @@ const CHROMA = ["61 139 255", "247 164 1", "20 184 166", "255 107 87", "34 197 9
 const sections = curation.sections;
 const selected = Astro.url.searchParams.get("secao");
 const current = sections.find((x) => x.key === selected) ?? sections[0] ?? null;
-const [dealProducts, trending] = await Promise.all([getSection(current?.key), getTrending().catch(() => [] as string[])]);
-// Parceira principal (KaBuM!) primeiro nos cupons em destaque
-const coupons = [...curation.coupons].sort((a, b) => Number(b.stores?.slug === PARTNER.slug) - Number(a.stores?.slug === PARTNER.slug)).slice(0, 6);
-const heroDeals = dealProducts.filter((p) => p.imageUrl && p.minPrice).slice(0, 3);
+// Ofertas do momento: caro + médio + barato, tirados da vitrine aberta, da KaBuM! e da "Até R$ 500"
+const poolKeys = [...new Set([current?.key, PARTNER.section, sections[0]?.key].filter(Boolean))] as string[];
+const [pools, trending] = await Promise.all([Promise.all(poolKeys.map((k) => getSection(k))), getTrending().catch(() => [] as string[])]);
+const dealProducts = pools[0] ?? [];
+const heroDeals = pickHeroDeals(pools.flat());
+// Cupons em destaque: até 2 da KaBuM! (o melhor + o de menor valor), depois 1 por loja, sem repetir
+const coupons = homeCoupons(curation.coupons, curation.partnerCoupons, 6);
+const isPartner = (key: string) => key === PARTNER.section;
 const brl = (n: number | null | undefined) => (n == null ? "" : Number(n).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
 const fmt = (n: number) => n.toLocaleString("pt-BR");
 const site = Astro.site!;
@@ -151,9 +155,18 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
         <a href="/busca?ordem=desconto" class="text-sm font-semibold text-brand-600 hover:underline">Ver todas ›</a>
       </div>
       <nav class="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 text-sm md:mx-0 md:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Vitrines" id="deal-chips">
-        {sections.map((x) => (
-          <a href={`/?secao=${x.key}#destaques`} data-sec={x.key} data-sub={x.subtitle ?? ""} class={`shrink-0 rounded-full border px-3.5 py-1.5 font-semibold ${current?.key === x.key ? "border-brand-900 bg-brand-900 text-white" : "border-brand-100 bg-white text-brand-900 hover:border-brand-600"}`}>{x.title}</a>
-        ))}
+        {sections.map((x) =>
+          isPartner(x.key) ? (
+            <a href={`/?secao=${x.key}#destaques`} data-sec={x.key} data-sub={x.subtitle ?? ""} data-on={String(current?.key === x.key)}
+              class="partner-chip inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-[#c44400] bg-white px-3.5 py-1 font-bold text-[#a83a00] transition hover:bg-[#fff1e8] data-[on=true]:bg-[#c44400] data-[on=true]:text-white">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg>
+              {x.title}
+            </a>
+          ) : (
+            <a href={`/?secao=${x.key}#destaques`} data-sec={x.key} data-sub={x.subtitle ?? ""} data-on={String(current?.key === x.key)}
+              class="shrink-0 rounded-full border border-brand-100 bg-white px-3.5 py-1.5 font-semibold text-brand-900 hover:border-brand-600 data-[on=true]:border-brand-900 data-[on=true]:bg-brand-900 data-[on=true]:text-white">{x.title}</a>
+          ),
+        )}
       </nav>
       <div id="deals-grid" class="transition-opacity max-sm:[&_.grid>*:nth-child(n+9)]:hidden" aria-live="polite">
         <DealsGrid products={dealProducts} />
@@ -264,11 +277,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
       e.preventDefault();
       const sec = a.dataset.sec ?? "";
       if (sub) sub.textContent = a.dataset.sub ?? "";
-      chips.querySelectorAll("a").forEach((x) => {
-        const on = x === a;
-        x.classList.toggle("bg-brand-900", on); x.classList.toggle("text-white", on); x.classList.toggle("border-brand-900", on);
-        x.classList.toggle("bg-white", !on); x.classList.toggle("text-brand-900", !on); x.classList.toggle("border-brand-100", !on);
-      });
+      chips.querySelectorAll<HTMLElement>("a[data-sec]").forEach((x) => (x.dataset.on = String(x === a)));
       grid.style.opacity = "0.4";
       try {
         const res = await fetch(`/partials/destaques?secao=${encodeURIComponent(sec)}`);

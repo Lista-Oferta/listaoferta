@@ -5,7 +5,7 @@
  *  - sections / section:<key> → vitrines editáveis em public.home_sections (Supabase → Table Editor)
  */
 import type { ProductDoc } from "@listaoferta/search";
-import type { Coupon } from "./catalog";
+import { dedupeCoupons, type Coupon } from "./catalog";
 import { publicDb } from "./db";
 
 export interface FeaturedStore {
@@ -33,10 +33,12 @@ async function readCache(keys: string[]) {
 }
 
 export async function getHomeCuration() {
-  const base = await readCache(["coupons:home", "stores:featured", "sections"]);
+  const partnerKey = `coupons:store:${PARTNER.slug}`;
+  const base = await readCache(["coupons:home", "stores:featured", "sections", partnerKey]);
   const sections = ((base.get("sections") as HomeSection[]) ?? []).filter(Boolean);
   return {
     coupons: (base.get("coupons:home") as Coupon[]) ?? [],
+    partnerCoupons: (base.get(partnerKey) as Coupon[]) ?? [],
     stores: (base.get("stores:featured") as FeaturedStore[]) ?? [],
     sections,
   };
@@ -55,11 +57,44 @@ export async function getTrending(): Promise<string[]> {
 export async function getSection(key: string | null | undefined): Promise<ProductDoc[]> {
   if (!key) return [];
   const m = await readCache([`section:${key}`]);
-  return ((m.get(`section:${key}`) as ProductDoc[]) ?? []).slice(0, 16);
+  const list = ((m.get(`section:${key}`) as ProductDoc[]) ?? []).slice(0, 16);
+  // Regra: "Ofertas KaBuM!" do mais barato ao mais caro
+  return key === PARTNER.section ? [...list].sort((a, b) => Number(a.minPrice ?? 0) - Number(b.minPrice ?? 0)) : list;
 }
 
 /** Loja parceira principal em tecnologia: prioridade na vitrine "Tecnologia em destaque" (boost_stores no banco) e 1º cupom da home. */
-export const PARTNER = { slug: "kabum", name: "KaBuM!" } as const;
+export const PARTNER = { slug: "kabum", name: "KaBuM!", section: "tecnologia" } as const;
+
+/**
+ * Regra dos cupons em destaque: até 2 da parceira (o de maior nota + o de menor valor, mais fácil de usar),
+ * depois os demais (1 por loja), sem repetir.
+ */
+export function homeCoupons(general: Coupon[], partner: Coupon[], limit = 6): Coupon[] {
+  const best = partner[0];
+  const cheapest = partner
+    .filter((c) => c !== best && c.discount_value != null && c.discount_type === best?.discount_type)
+    .sort((a, b) => Number(a.discount_value) - Number(b.discount_value))[0]
+    ?? partner.find((c) => c !== best);
+  const picked = [best, cheapest].filter(Boolean) as Coupon[];
+  const others = general.filter((c) => c.stores?.slug !== PARTNER.slug);
+  return dedupeCoupons([...picked, ...others]).slice(0, limit);
+}
+
+/**
+ * "Ofertas do momento" (topo da home): 1 caro (R$ 3.000+), 1 médio (R$ 1.000 a 3.000) e 1 barato (até R$ 1.000),
+ * nessa ordem, sem repetir; se faltar uma faixa, completa com o que houver.
+ */
+export function pickHeroDeals(pool: ProductDoc[]): ProductDoc[] {
+  const ok = pool.filter((p, i, a) => p.imageUrl && p.minPrice && a.findIndex((x) => x.id === p.id) === i);
+  const tiers = [(v: number) => v >= 3000, (v: number) => v >= 1000 && v < 3000, (v: number) => v < 1000];
+  const out: ProductDoc[] = [];
+  for (const t of tiers) {
+    const p = ok.find((x) => t(Number(x.minPrice)) && !out.includes(x));
+    if (p) out.push(p);
+  }
+  for (const p of ok) if (out.length < 3 && !out.includes(p)) out.push(p);
+  return out.slice(0, 3);
+}
 
 /** Texto do logo sobre a cor: claro ou escuro conforme a luminância do fundo. */
 export function isLight(hex: string) {
