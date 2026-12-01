@@ -72,8 +72,9 @@ export async function generateCopy(env: Env, brand: Brand, p: SourceProduct, for
         prompt: `Produto (JSON):\n${JSON.stringify(facts)}`,
         output: Output.object({ schema: COPY_SCHEMA }),
         temperature: 0.8,
-        maxRetries: 1,
-        timeout: 25_000,
+        maxRetries: 0,
+        timeout: 20_000,
+        ...(m.providerOptions ? { providerOptions: m.providerOptions as never } : {}),
       });
       if (!output) throw new Error("resposta vazia");
       return { copy: clampCopy(output as Partial<PostCopy>, base), by: "ia", model: `${m.provider}/${m.model}` };

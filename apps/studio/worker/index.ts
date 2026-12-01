@@ -58,7 +58,7 @@ async function createPost(env: Env, brand: Brand, opts: { link?: string; auto?: 
     product = (await src.suggest({ minDiscount: brand.auto.minDiscount ?? 25, minPrice: brand.auto.minPrice ?? 30, exclude, limit: 1 }))[0] ?? null;
   }
   if (!product) throw Object.assign(new Error(opts.link ? "Produto não encontrado ou sem oferta. Cole o link de um produto do ListaOferta." : "Nenhuma oferta nova encontrada com esses critérios."), { status: 404 });
-  const { copy, by, error } = await generateCopy(env, brand, product, opts.format);
+  const { copy, by, error, model } = await generateCopy(env, brand, product, opts.format);
   const post = await db(env).insert<Post>("studio_posts", {
     brand_id: brand.id,
     origin: opts.origin,
@@ -71,7 +71,7 @@ async function createPost(env: Env, brand: Brand, opts: { link?: string; auto?: 
     status: opts.origin === "auto" ? "aguardando" : "rascunho",
     error: error ? `Textos por regras (IA falhou: ${error})` : null,
   });
-  return { post, copyBy: by };
+  return { post, copyBy: by, model };
 }
 
 /** Publica um post aprovado nos destinos. Não repete destino que já deu certo. */
