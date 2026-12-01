@@ -21,6 +21,8 @@ const TOKEN = (process.env.STUDIO_TOKEN ?? vars.STUDIO_TOKEN ?? "").replace(/[^\
 const BASE = (process.env.STUDIO_URL ?? "https://listaoferta-studio.listaoferta-web.workers.dev").replace(/\/$/, "");
 const DRY = process.argv.includes("--dry-run");
 if (!TOKEN) throw new Error("falta STUDIO_TOKEN");
+/** Token do feed do site (/api/feed/*). */
+const FEED_TOKEN = (process.env.FEED_TOKEN ?? vars.FEED_TOKEN ?? "").replace(/[^\x21-\x7E]/g, "");
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${BASE}/api/${path}`, {
@@ -42,7 +44,7 @@ for (const post of todo) {
   const label = `${post.id.slice(0, 8)} ${post.product.title.slice(0, 50)}`;
   try {
     // a oferta ainda existe? (site e loja) Se não, descarta em vez de postar link quebrado
-    const fresh = await fetch(`${(brand.source?.baseUrl ?? "https://www.listaoferta.com.br").replace(/\/$/, "")}/api/feed/produto/${encodeURIComponent(post.product_ref)}`)
+    const fresh = await fetch(`${(brand.source?.baseUrl ?? "https://www.listaoferta.com.br").replace(/\/$/, "")}/api/feed/produto/${encodeURIComponent(post.product_ref)}`, { headers: FEED_TOKEN ? { Authorization: `Bearer ${FEED_TOKEN}` } : {} })
       .then((r) => (r.ok ? (r.json() as Promise<Post["product"]>) : null))
       .catch(() => null);
     const link = fresh ? await linkCheck(fresh) : { ok: false, reason: "o produto não está mais no site" };

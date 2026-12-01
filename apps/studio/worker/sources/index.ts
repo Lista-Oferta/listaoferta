@@ -11,10 +11,10 @@ export interface ProductSource {
   suggest(opts: { minDiscount: number; minPrice: number; exclude: string[]; limit: number; highlights?: boolean }): Promise<SourceProduct[]>;
 }
 
-export function listaOferta(baseUrl: string): ProductSource {
+export function listaOferta(baseUrl: string, token?: string): ProductSource {
   const base = baseUrl.replace(/\/$/, "");
   const get = async <T>(path: string) => {
-    const res = await fetch(base + path, { headers: { Accept: "application/json", "User-Agent": "listaoferta-studio" } });
+    const res = await fetch(base + path, { headers: { Accept: "application/json", "User-Agent": "listaoferta-studio", ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`fonte ${res.status}`);
     return (await res.json()) as T;
@@ -35,10 +35,11 @@ export function listaOferta(baseUrl: string): ProductSource {
   };
 }
 
-export function sourceFor(brand: Brand): ProductSource {
+/** token = FEED_TOKEN (o feed do site exige). */
+export function sourceFor(brand: Brand, token?: string): ProductSource {
   switch (brand.source?.type) {
     case "listaoferta":
     default:
-      return listaOferta(brand.source?.baseUrl ?? "https://www.listaoferta.com.br");
+      return listaOferta(brand.source?.baseUrl ?? "https://www.listaoferta.com.br", token);
   }
 }
