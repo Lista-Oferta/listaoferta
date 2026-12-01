@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Ícone ListaOferta: ticket de cupom branco com % azul profundo sobre o amarelo-oferta -->
+  <rect width="1024" height="1024" fill="#F7A401"/>
+  <path fill="#FFFFFF" d="
+    M 232 268
+    H 792
+    a 36 36 0 0 1 36 36
+    V 432
+    a 80 80 0 0 0 0 160
+    V 720
+    a 36 36 0 0 1 -36 36
+    H 232
+    a 36 36 0 0 1 -36 -36
+    V 592
+    a 80 80 0 0 0 0 -160
+    V 304
+    a 36 36 0 0 1 36 -36
+    Z"/>
+  <g fill="none" stroke="#03183A" stroke-width="44">
+    <circle cx="398" cy="420" r="58"/>
+    <circle cx="626" cy="604" r="58"/>
+  </g>
+  <path d="M 660 352 L 364 672" stroke="#03183A" stroke-width="52" stroke-linecap="butt"/>
+</svg>
