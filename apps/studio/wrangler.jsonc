@@ -9,8 +9,10 @@
   "preview_urls": false,
   // Painel (Vite build) servido como SPA; /api/* passa pelo worker
   "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
-  "vars": { "SUPABASE_URL": "https://bcavddmyxkodslzhlnzl.supabase.co" },
-  // Automático: confere de hora em hora; cria os posts na hora configurada no painel
-  "triggers": { "crons": ["5 * * * *"] }
-  // Segredos: STUDIO_TOKEN, SUPABASE_SERVICE_ROLE_KEY, OPENAI_API_KEY (opcional)
+  // IA de texto grátis da Cloudflare (sem chave)
+  "ai": { "binding": "AI" },
+  "vars": { "SUPABASE_URL": "https://bcavddmyxkodslzhlnzl.supabase.co", "META_GRAPH_VERSION": "v25.0" },
+  // A cada 10 min: publica os agendados; na hora configurada, cria os posts do automático
+  "triggers": { "crons": ["*/10 * * * *"] }
+  // Segredos: STUDIO_TOKEN, SUPABASE_SERVICE_ROLE_KEY, META_ACCESS_TOKEN; IA (opcionais): GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, OPENAI_API_KEY
 }

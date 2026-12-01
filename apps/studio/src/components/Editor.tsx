@@ -1,14 +1,17 @@
 import { legalLines, withDisclaimers } from "../../shared/disclaimers";
 import { useEffect, useRef, useState } from "react";
-import { FORMATS, STYLES, type Brand, type Format, type Post, type PostCopy, type StyleKey } from "../../shared/types";
+import { FORMATS, STYLES, TARGETS, type Brand, type Format, type Post, type PostCopy, type StyleKey, type Target } from "../../shared/types";
+import { fullCaption as captionOf } from "../../shared/caption";
 import { LIMITS } from "../../shared/copy-rules";
 import { api, getToken } from "../api";
-import { ratioOf, renderSvgs, svgToPng, toDataUrl } from "../render/render";
+import { ratioOf, renderSvgs, svgToJpeg, svgToPng, toDataUrl } from "../render/render";
 
 const STATUS: Record<Post["status"], string> = {
   rascunho: "Rascunho",
   aguardando: "Aguardando aprovação",
   aprovado: "Aprovado",
+  agendado: "Agendado",
+  publicando: "Publicando…",
   publicado: "Publicado",
   descartado: "Descartado",
   erro: "Erro",
@@ -41,6 +44,13 @@ export default function Editor({ id, brand, ai, onClose }: { id: string; brand: 
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const assets = useRef<{ image: string | null; logo: string | null; logoDark: string | null; ratio: number; bg: string | null } | null>(null);
   const [assetsVersion, setAssetsVersion] = useState(0);
+  const [meta, setMeta] = useState<{ configured: boolean } | null>(null);
+  const [targets, setTargets] = useState<Target[]>(["instagram", "facebook"]);
+  const [when, setWhen] = useState("");
+
+  useEffect(() => {
+    api.meta().then(setMeta).catch(() => setMeta({ configured: false }));
+  }, []);
 
   useEffect(() => {
     api.post(id).then(({ post }) => {
@@ -114,8 +124,9 @@ export default function Editor({ id, brand, ai, onClose }: { id: string; brand: 
       await api.update(post.id, { copy, style, format, colors });
       let p = post;
       for (let n = 0; n < svgs.length; n++) {
-        const png = await svgToPng(svgs[n]!, dims.width, dims.height);
-        p = (await api.uploadImage(post.id, n, png)).post;
+        // JPEG: o Instagram só aceita JPEG
+        const jpg = await svgToJpeg(svgs[n]!, dims.width, dims.height);
+        p = (await api.uploadImage(post.id, n, jpg)).post;
       }
       p = (await api.update(post.id, { status: "aprovado" })).post;
       setPost(p);
@@ -134,7 +145,37 @@ export default function Editor({ id, brand, ai, onClose }: { id: string; brand: 
       }
     });
 
-  const fullCaption = `${copy.caption}\n\n${copy.hashtags.join(" ")}`;
+  const fullCaption = captionOf(copy);
+  const social = brand.social ?? {};
+  const canPublish = !!meta?.configured && post.images.length > 0 && ["aprovado", "agendado", "erro"].includes(post.status);
+  const publish = () =>
+    run("publicar", async () => {
+      const at = when ? new Date(when).toISOString() : null;
+      const { post: p } = await api.publish(post.id, targets, at);
+      setPost(p);
+      setMsg(
+        p.status === "agendado"
+          ? { ok: true, text: `Agendado para ${new Date(p.scheduled_at!).toLocaleString("pt-BR")}.` }
+          : p.status === "publicado"
+            ? { ok: true, text: "Publicado!" }
+            : { ok: false, text: p.error ?? "Falha ao publicar." },
+      );
+    });
+  // Grupo do Facebook não tem API: copia a legenda, baixa a arte e abre o grupo para colar
+  const toGroup = () =>
+    run("grupo", async () => {
+      await navigator.clipboard.writeText(fullCaption);
+      for (let n = 0; n < svgs.length; n++) {
+        const jpg = await svgToJpeg(svgs[n]!, dims.width, dims.height);
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(jpg);
+        a.download = `${post.product_ref.slice(0, 50)}-${n + 1}.jpg`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      }
+      window.open(social.group_url, "_blank", "noopener");
+      setMsg({ ok: true, text: "Legenda copiada e arte baixada. No grupo: Escrever algo → colar (Ctrl+V) → adicionar a foto." });
+    });
 
   return (
     <div className="space-y-4">
@@ -211,19 +252,21 @@ export default function Editor({ id, brand, ai, onClose }: { id: string; brand: 
               >
                 {busy === "textos" ? "Gerando…" : ai.copy ? "Gerar textos de novo (IA)" : "Refazer textos"}
               </button>
-              <button
-                className="btn-ghost"
-                title={brand.ai.background !== "ia" ? "Ligue 'Fundo com IA' em Configurações" : ""}
-                disabled={!!busy || brand.ai.background !== "ia" || !ai.background}
-                onClick={() =>
-                  run("fundo", async () => {
-                    const r = await api.background(post.id);
-                    setPost(r.post);
-                  })
-                }
-              >
-                {busy === "fundo" ? "Gerando fundo…" : "Fundo com IA"}
-              </button>
+              {/* Fundo com IA: desligado por enquanto (ai.background = false); volta quando for ativado */}
+              {ai.background && brand.ai.background === "ia" && (
+                <button
+                  className="btn-ghost"
+                  disabled={!!busy}
+                  onClick={() =>
+                    run("fundo", async () => {
+                      const r = await api.background(post.id);
+                      setPost(r.post);
+                    })
+                  }
+                >
+                  {busy === "fundo" ? "Gerando fundo…" : "Fundo com IA"}
+                </button>
+              )}
               {post.background && (
                 <button className="btn-ghost" disabled={!!busy} onClick={() => run("tirar", async () => setPost((await api.update(post.id, { background: null })).post))}>
                   Tirar fundo
@@ -265,6 +308,51 @@ export default function Editor({ id, brand, ai, onClose }: { id: string; brand: 
             <Field label="Texto" value={copy.caption} max={LIMITS.caption} onChange={set("caption")} area />
             <p className="text-xs text-slate-500">Avisos obrigatórios (sempre no fim da legenda e no rodapé da arte): {legalLines(copy).join(" ")}</p>
             <Field label="Hashtags (separe por espaço)" value={copy.hashtags.join(" ")} onChange={(v) => setCopy({ ...copy, hashtags: v.split(/\s+/).filter(Boolean) })} />
+          </div>
+
+          <div className="card space-y-3">
+            <p className="font-semibold">Publicar</p>
+            {!meta?.configured ? (
+              <p className="text-xs text-slate-500">Conecte a Meta em Configurações para publicar no Instagram e na Página.</p>
+            ) : (
+              <>
+                <div className="flex flex-wrap gap-3 text-sm">
+                  {(Object.keys(TARGETS) as Target[]).map((t) => (
+                    <label key={t} className="flex items-center gap-2">
+                      <input type="checkbox" checked={targets.includes(t)} onChange={(ev) => setTargets(ev.target.checked ? [...targets, t] : targets.filter((x) => x !== t))} />
+                      {TARGETS[t]}
+                      {t === "instagram" && social.ig_username ? ` (@${social.ig_username})` : ""}
+                    </label>
+                  ))}
+                </div>
+                <label className="block">
+                  <span className="label">Quando (vazio = agora)</span>
+                  <input type="datetime-local" className="field" value={when} onChange={(ev) => setWhen(ev.target.value)} />
+                </label>
+                <button className="btn-accent w-full" disabled={!!busy || !canPublish || !targets.length} onClick={publish}>
+                  {busy === "publicar" ? "Publicando…" : when ? "Agendar" : "Publicar agora"}
+                </button>
+                {!canPublish && <p className="text-xs text-slate-500">Aprove o post antes (gera as imagens em JPEG).</p>}
+              </>
+            )}
+            {Object.entries(post.publish_results ?? {}).map(([t, r]) => (
+              <p key={t} className={`text-xs ${r?.id ? "text-emerald-700" : "text-red-700"}`}>
+                {TARGETS[t as Target]}:{" "}
+                {r?.id ? (
+                  <a href={r.url} target="_blank" rel="noreferrer" className="underline">publicado</a>
+                ) : (
+                  r?.error
+                )}
+              </p>
+            ))}
+            {post.status === "agendado" && post.scheduled_at && (
+              <p className="text-xs text-slate-600">Agendado para {new Date(post.scheduled_at).toLocaleString("pt-BR")}.</p>
+            )}
+            {social.group_url && (
+              <button className="btn-ghost w-full" disabled={!!busy || !svgs.length} onClick={toGroup}>
+                {busy === "grupo" ? "Preparando…" : "Postar no grupo do Facebook (manual)"}
+              </button>
+            )}
           </div>
 
           <div className="flex flex-wrap gap-2">

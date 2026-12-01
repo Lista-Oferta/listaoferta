@@ -1,8 +1,8 @@
-import { useState } from "react";
-import { FORMATS, STYLES, type Brand, type Format, type StyleKey } from "../../shared/types";
-import { api } from "../api";
+import { useEffect, useState } from "react";
+import { FORMATS, STYLES, type Brand, type Format, type Social, type StyleKey } from "../../shared/types";
+import { api, type AiInfo } from "../api";
 
-export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: { copy: boolean; background: boolean }; onSaved: (b: Brand) => void }) {
+export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: AiInfo; onSaved: (b: Brand) => void }) {
   const [b, setB] = useState<Brand>(brand);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -75,22 +75,34 @@ export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: { c
             <input type="checkbox" checked={auto.publish} onChange={(e) => setAuto({ publish: e.target.checked })} /> Postar sozinho, sem aprovação
           </label>
           <p className="mt-1 text-xs text-slate-500">
-            Desligado: os posts automáticos ficam em "Aguardando aprovação". O "postar sozinho" passa a valer quando o Instagram for conectado (próxima fase).
+            Desligado: os posts automáticos ficam em "Aguardando aprovação". O "postar sozinho" entra quando as artes forem geradas no servidor (próxima etapa).
           </p>
         </div>
       </section>
 
+      <MetaCard />
+
       <section className="card space-y-3">
         <p className="font-semibold">Inteligência artificial</p>
-        <p className="text-sm text-slate-600">
-          Chave da OpenAI: {ai.copy ? <span className="font-semibold text-emerald-700">configurada</span> : <span className="font-semibold text-amber-700">não configurada (textos por regras)</span>}
-        </p>
+        <p className="text-sm text-slate-600">Textos: a IA tenta os provedores na ordem; se um falhar ou a cota grátis acabar, passa para o próximo. Sem nenhum, usa as regras.</p>
+        <ol className="space-y-1 text-sm">
+          {(ai.providers ?? []).map((p, i) => (
+            <li key={p.key} className="flex flex-wrap items-center gap-2">
+              <span className="w-5 text-slate-400">{i + 1}.</span>
+              <span className={p.active ? "font-semibold" : "text-slate-400"}>{p.name}</span>
+              <span className={`rounded px-1.5 text-[11px] ${p.free ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{p.free ? "grátis" : "pago"}</span>
+              <span className={`text-xs ${p.active ? "text-emerald-700" : "text-slate-400"}`}>{p.active ? "ativo" : p.how}</span>
+            </li>
+          ))}
+        </ol>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={b.ai.copy !== "regras"} onChange={(e) => setB({ ...b, ai: { ...b.ai, copy: e.target.checked ? "auto" : "regras" } })} /> Usar IA para escrever os textos (quando houver chave)
+          <input type="checkbox" checked={b.ai.copy !== "regras"} onChange={(e) => setB({ ...b, ai: { ...b.ai, copy: e.target.checked ? "auto" : "regras" } })} /> Usar IA para escrever os textos
         </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={b.ai.background === "ia"} onChange={(e) => setB({ ...b, ai: { ...b.ai, background: e.target.checked ? "ia" : "modelo" } })} /> Fundo gerado por IA (opção 2: mais variado, custa por imagem)
-        </label>
+        {/* Imagem/fundo com IA: desligado por enquanto (fica pronto para ativar no futuro) */}
+        <details className="text-xs text-slate-500">
+          <summary className="cursor-pointer">Futuro: fundo gerado por IA (desligado)</summary>
+          <p className="mt-2">Hoje as artes usam só os nossos modelos, sem custo. O fundo com IA continua no código e pode ser ligado depois.</p>
+        </details>
       </section>
 
       <div className="flex items-center gap-3">
@@ -98,5 +110,65 @@ export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: { c
         {msg && <span className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{msg.text}</span>}
       </div>
     </div>
+  );
+}
+
+/** Conexão com a Meta: Instagram + Página (automático) e grupo (atalho manual). */
+function MetaCard() {
+  const [meta, setMeta] = useState<{ configured: boolean; social: Social } | null>(null);
+  const [group, setGroup] = useState("");
+  const [busy, setBusy] = useState("");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    api.meta().then((m) => {
+      setMeta(m);
+      setGroup(m.social.group_url ?? "");
+    }).catch((e) => setMsg({ ok: false, text: (e as Error).message }));
+  }, []);
+
+  async function act(label: string, fn: () => Promise<{ configured: boolean; social: Social }>, ok: string) {
+    setBusy(label);
+    setMsg(null);
+    try {
+      setMeta(await fn());
+      setMsg({ ok: true, text: ok });
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy("");
+    }
+  }
+
+  const s = meta?.social ?? {};
+  return (
+    <section className="card space-y-3">
+      <p className="font-semibold">Instagram e Facebook</p>
+      {!meta ? (
+        <p className="text-sm text-slate-500">Carregando…</p>
+      ) : !meta.configured ? (
+        <p className="text-sm text-amber-700">Token da Meta não configurado. Siga o passo a passo do README (usuário do sistema) e guarde o token com <code>wrangler secret put META_ACCESS_TOKEN</code>.</p>
+      ) : (
+        <>
+          <ul className="space-y-1 text-sm">
+            <li>Página: {s.page_name ? <b>{s.page_name}</b> : <span className="text-amber-700">não encontrada</span>}</li>
+            <li>Instagram: {s.ig_username ? <b>@{s.ig_username}</b> : <span className="text-amber-700">não ligado à Página</span>}</li>
+            {s.checked_at && <li className="text-xs text-slate-500">Conferido em {new Date(s.checked_at).toLocaleString("pt-BR")}</li>}
+          </ul>
+          <button className="btn-dark" disabled={!!busy} onClick={() => act("conectar", () => api.metaConnect(), "Conexão conferida.")}>
+            {busy === "conectar" ? "Conferindo…" : s.page_id ? "Conferir de novo" : "Conectar"}
+          </button>
+        </>
+      )}
+      <div className="rounded-xl bg-slate-50 p-3 text-sm">
+        <label className="block">
+          <span className="label">Grupo do Facebook (link)</span>
+          <input className="field" placeholder="https://www.facebook.com/groups/..." value={group} onChange={(e) => setGroup(e.target.value)} />
+        </label>
+        <p className="mt-1 text-xs text-slate-500">A Meta não permite publicar em grupos por API desde 2024. No editor aparece um atalho: copia a legenda, baixa a arte e abre o grupo para você colar.</p>
+        <button className="btn-ghost mt-2" disabled={!!busy} onClick={() => act("grupo", () => api.metaGroup(group), "Grupo salvo.")}>Salvar grupo</button>
+      </div>
+      {msg && <p className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{msg.text}</p>}
+    </section>
   );
 }

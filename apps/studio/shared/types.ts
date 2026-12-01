@@ -65,9 +65,32 @@ export interface Brand {
   source: { type: "listaoferta"; baseUrl: string };
   auto: { enabled: boolean; perDay: number; publish: boolean; minDiscount: number; minPrice: number; formats: Format[]; hour: number };
   ai: { copy: "auto" | "regras"; background: "modelo" | "ia" };
+  /** contas conectadas (descobertas pelo token da Meta) */
+  social: Social;
 }
 
-export type PostStatus = "rascunho" | "aguardando" | "aprovado" | "publicado" | "descartado" | "erro";
+/** Onde publicar automaticamente. Grupo do Facebook não tem API (a Meta removeu em 2024). */
+export type Target = "instagram" | "facebook";
+export const TARGETS: Record<Target, string> = { instagram: "Instagram", facebook: "Página do Facebook" };
+
+export interface Social {
+  page_id?: string;
+  page_name?: string;
+  ig_user_id?: string;
+  ig_username?: string;
+  /** grupo do Facebook: só atalho manual (copiar legenda + baixar arte + abrir o grupo) */
+  group_url?: string;
+  checked_at?: string;
+}
+
+export interface PublishResult {
+  id?: string;
+  url?: string;
+  error?: string;
+  at: string;
+}
+
+export type PostStatus = "rascunho" | "aguardando" | "aprovado" | "agendado" | "publicando" | "publicado" | "descartado" | "erro";
 
 export interface Post {
   id: string;
@@ -85,6 +108,11 @@ export interface Post {
   error: string | null;
   scheduled_at: string | null;
   published_at: string | null;
+  /** id do post publicado (Instagram ou Página) */
+  external_id?: string | null;
+  /** destinos da publicação */
+  targets: Target[];
+  publish_results: Partial<Record<Target, PublishResult>>;
   created_at: string;
   updated_at: string;
 }

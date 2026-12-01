@@ -10,23 +10,31 @@
  *   PATCH  /api/posts/:id                 edita textos/estilo/cores/formato/status
  *   POST   /api/posts/:id/textos          gera os textos de novo
  *   POST   /api/posts/:id/fundo           gera fundo com IA (opção 2)
- *   PUT    /api/posts/:id/imagens/:n      envia o PNG renderizado no painel (corpo = image/png)
+ *   PUT    /api/posts/:id/imagens/:n      envia a arte renderizada no painel (image/jpeg para publicar; png aceito)
+ *   POST   /api/posts/:id/publicar {targets, when?}  publica agora ou agenda (Instagram / Página)
  *   GET    /api/img?u=URL                 proxy de imagem (o render no navegador precisa sem CORS)
- *   cron   modo automático
+ *   GET    /api/meta                      conexão com a Meta (Instagram + Página)
+ *   POST   /api/meta/conectar {page_id?}  descobre Página e Instagram pelo token e salva
+ *   PUT    /api/meta/grupo {group_url}    link do grupo (só atalho manual: a Meta não tem API de grupos)
+ *   cron   (a cada 10 min) publica os agendados; na hora configurada, cria os posts do automático
  */
 import { generateBackground } from "./ai/background";
 import { generateCopy } from "./ai/copy";
+import { providersStatus, textModels } from "./ai/providers";
 import { db } from "./db";
 import { clean, type Env } from "./env";
 import { sourceFor } from "./sources";
+import { discover, metaConfigured, publishFacebook, publishInstagram } from "./meta";
+import { fullCaption } from "../shared/caption";
 import { clampCopy, ruleCopy } from "../shared/copy-rules";
 import { finalizeCopy } from "../shared/disclaimers";
-import { FORMATS, STYLES, type Brand, type Format, type Post, type PostCopy, type StyleKey } from "../shared/types";
+import { FORMATS, STYLES, TARGETS, type Brand, type Format, type Post, type PostCopy, type PublishResult, type StyleKey, type Target } from "../shared/types";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const bad = (msg: string, status = 400) => json({ error: msg }, status);
 const isFormat = (f: unknown): f is Format => typeof f === "string" && f in FORMATS;
 const isStyle = (s: unknown): s is StyleKey => typeof s === "string" && s in STYLES;
+const isTarget = (t: unknown): t is Target => typeof t === "string" && t in TARGETS;
 const isColor = (c: unknown) => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c);
 
 async function getBrand(env: Env): Promise<Brand> {
@@ -66,6 +74,34 @@ async function createPost(env: Env, brand: Brand, opts: { link?: string; auto?: 
   return { post, copyBy: by };
 }
 
+/** Publica um post aprovado nos destinos. Não repete destino que já deu certo. */
+async function publishPost(env: Env, brand: Brand, post: Post, targets: Target[]): Promise<Post> {
+  const d = db(env);
+  await d.update<Post>("studio_posts", `id=eq.${post.id}`, { status: "publicando", targets });
+  const results: Partial<Record<Target, PublishResult>> = { ...post.publish_results };
+  const caption = fullCaption(post.copy);
+  const images = post.images.map((u) => u.replace(/\?v=\d+$/, ""));
+  for (const t of targets) {
+    if (results[t]?.id) continue;
+    try {
+      results[t] = t === "instagram"
+        ? await publishInstagram(env, brand.social ?? {}, post.format, images, caption)
+        : await publishFacebook(env, brand.social ?? {}, post.format, images, caption);
+    } catch (e) {
+      results[t] = { error: (e as Error).message, at: new Date().toISOString() };
+    }
+  }
+  const failed = targets.filter((t) => !results[t]?.id);
+  const [saved] = await d.update<Post>("studio_posts", `id=eq.${post.id}`, {
+    publish_results: results,
+    status: failed.length ? "erro" : "publicado",
+    published_at: failed.length < targets.length ? new Date().toISOString() : post.published_at,
+    external_id: results.instagram?.id ?? results.facebook?.id ?? null,
+    error: failed.length ? failed.map((t) => `${TARGETS[t]}: ${results[t]?.error}`).join(" · ") : null,
+  } as Partial<Post>);
+  return saved!;
+}
+
 async function api(req: Request, env: Env, url: URL): Promise<Response> {
   const token = clean(env.STUDIO_TOKEN);
   if (!token || req.headers.get("authorization") !== `Bearer ${token}`) return bad("Não autorizado", 401);
@@ -76,7 +112,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   // ---- marca
   if (parts[0] === "marca") {
     const brand = await getBrand(env);
-    if (req.method === "GET") return json({ brand, ai: { copy: !!clean(env.OPENAI_API_KEY), background: !!clean(env.OPENAI_API_KEY) } });
+    // fundo com IA: desligado por enquanto (código mantido para o futuro)
+    if (req.method === "GET") return json({ brand, ai: { copy: textModels(env).length > 0, background: false, providers: providersStatus(env) } });
     if (req.method === "PUT") {
       const b = await body<Partial<Brand>>();
       const changes: Partial<Brand> = {};
@@ -116,6 +153,29 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const len = Number(res.headers.get("content-length") ?? 0);
     if (len > 10_000_000) return bad("Imagem grande demais", 413);
     return new Response(res.body, { headers: { "Content-Type": type, "Cache-Control": "private, max-age=86400" } });
+  }
+
+  // ---- conexão Meta
+  if (parts[0] === "meta") {
+    const brand = await getBrand(env);
+    if (!parts[1] && req.method === "GET") return json({ configured: metaConfigured(env), social: brand.social ?? {} });
+    if (parts[1] === "conectar" && req.method === "POST") {
+      const b = await body<{ page_id?: string }>();
+      try {
+        const social = { ...(brand.social ?? {}), ...(await discover(env, b.page_id)) };
+        const [saved] = await d.update<Brand>("studio_brands", `id=eq.${brand.id}`, { social });
+        return json({ configured: true, social: saved!.social });
+      } catch (e) {
+        return bad((e as Error).message, 502);
+      }
+    }
+    if (parts[1] === "grupo" && req.method === "PUT") {
+      const b = await body<{ group_url?: string }>();
+      const g = (b.group_url ?? "").trim();
+      if (g && !/^https:\/\/(www\.)?facebook\.com\/groups\/[\w.-]+\/?$/.test(g)) return bad("Use o link do grupo: https://www.facebook.com/groups/...");
+      const [saved] = await d.update<Brand>("studio_brands", `id=eq.${brand.id}`, { social: { ...(brand.social ?? {}), group_url: g || undefined } });
+      return json({ configured: metaConfigured(env), social: saved!.social });
+    }
   }
 
   // ---- posts
@@ -178,12 +238,30 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
         return bad((e as Error).message, 502);
       }
     }
+    if (parts[2] === "publicar" && req.method === "POST") {
+      const b = await body<{ targets?: string[]; when?: string | null }>();
+      const targets = (b.targets ?? []).filter(isTarget);
+      if (!targets.length) return bad("Escolha onde publicar.");
+      if (!metaConfigured(env)) return bad("Conecte a Meta primeiro (Configurações).", 409);
+      if (!post.images.length || !["aprovado", "agendado", "erro"].includes(post.status)) return bad("Aprove o post antes de publicar.", 409);
+      if (b.when) {
+        const at = Date.parse(b.when);
+        if (Number.isNaN(at)) return bad("Data inválida.");
+        if (at > Date.now() + 60_000) {
+          const [saved] = await d.update<Post>("studio_posts", `id=eq.${post.id}`, { status: "agendado", targets, scheduled_at: new Date(at).toISOString(), error: null });
+          return json({ post: saved });
+        }
+      }
+      return json({ post: await publishPost(env, brand, post, targets) });
+    }
     if (parts[2] === "imagens" && parts[3] && req.method === "PUT") {
       const n = Number(parts[3]);
       if (!Number.isInteger(n) || n < 0 || n > 9) return bad("índice inválido");
       const buf = await req.arrayBuffer();
       if (buf.byteLength > 8_000_000) return bad("Imagem grande demais", 413);
-      const publicUrl = await d.upload(`${brand.id}/${post.id}/${n + 1}.png`, buf, "image/png");
+      // JPEG para o Instagram (só aceita JPEG); PNG continua aceito para baixar
+      const jpeg = (req.headers.get("content-type") ?? "").includes("jpeg");
+      const publicUrl = await d.upload(`${brand.id}/${post.id}/${n + 1}.${jpeg ? "jpg" : "png"}`, buf, jpeg ? "image/jpeg" : "image/png");
       const images = [...post.images];
       images[n] = `${publicUrl}?v=${Date.now()}`;
       const [saved] = await d.update<Post>("studio_posts", `id=eq.${post.id}`, { images: images.filter(Boolean) });
@@ -191,6 +269,16 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     }
   }
   return bad("Rota não encontrada", 404);
+}
+
+/** Publica os posts agendados que já chegaram na hora. */
+async function publishDue(env: Env) {
+  if (!metaConfigured(env)) return { skipped: "Meta não conectada" };
+  const brand = await getBrand(env);
+  const due = await db(env).select<Post>("studio_posts", `select=*&brand_id=eq.${brand.id}&status=eq.agendado&scheduled_at=lte.${new Date().toISOString()}&order=scheduled_at&limit=5`);
+  const done: string[] = [];
+  for (const p of due) done.push(`${p.id}:${(await publishPost(env, brand, p, p.targets.length ? p.targets : ["instagram"])).status}`);
+  return { done };
 }
 
 /** Modo automático: na hora configurada (BRT), cria os posts do dia e deixa aguardando aprovação. */
@@ -231,5 +319,6 @@ export default {
   },
   async scheduled(_c, env, ctx) {
     ctx.waitUntil(autoRun(env).then((r) => console.log("[studio] auto", JSON.stringify(r))));
+    ctx.waitUntil(publishDue(env).then((r) => console.log("[studio] agendados", JSON.stringify(r))));
   },
 } satisfies ExportedHandler<Env>;

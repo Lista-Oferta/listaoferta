@@ -1,8 +1,14 @@
-import type { Brand, Format, Post, StyleKey } from "../shared/types";
+import type { Brand, Format, Post, Social, StyleKey, Target } from "../shared/types";
 
 const KEY = "studio-token";
 export const getToken = () => localStorage.getItem(KEY) ?? "";
 export const setToken = (t: string) => (t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY));
+
+export interface AiInfo {
+  copy: boolean;
+  background: boolean;
+  providers?: { key: string; name: string; free: boolean; how: string; active: boolean }[];
+}
 
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`/api/${path}`, {
@@ -19,7 +25,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
-  brand: () => call<{ brand: Brand; ai: { copy: boolean; background: boolean } }>("marca"),
+  brand: () => call<{ brand: Brand; ai: AiInfo }>("marca"),
   saveBrand: (b: Partial<Brand>) => call<{ brand: Brand }>("marca", { method: "PUT", body: JSON.stringify(b) }),
   posts: (status?: string) => call<{ posts: Post[] }>(`posts${status ? `?status=${status}` : ""}`),
   post: (id: string) => call<{ post: Post }>(`posts/${id}`),
@@ -27,5 +33,9 @@ export const api = {
   update: (id: string, b: Partial<Post>) => call<{ post: Post }>(`posts/${id}`, { method: "PATCH", body: JSON.stringify(b) }),
   regenCopy: (id: string) => call<{ post: Post; copyBy: "ia" | "regras" }>(`posts/${id}/textos`, { method: "POST" }),
   background: (id: string) => call<{ post: Post }>(`posts/${id}/fundo`, { method: "POST" }),
-  uploadImage: (id: string, n: number, png: Blob) => call<{ post: Post }>(`posts/${id}/imagens/${n}`, { method: "PUT", body: png, headers: { "Content-Type": "image/png" } }),
+  uploadImage: (id: string, n: number, img: Blob) => call<{ post: Post }>(`posts/${id}/imagens/${n}`, { method: "PUT", body: img, headers: { "Content-Type": img.type || "image/png" } }),
+  publish: (id: string, targets: Target[], when?: string | null) => call<{ post: Post }>(`posts/${id}/publicar`, { method: "POST", body: JSON.stringify({ targets, when }) }),
+  meta: () => call<{ configured: boolean; social: Social }>("meta"),
+  metaConnect: (page_id?: string) => call<{ configured: boolean; social: Social }>("meta/conectar", { method: "POST", body: JSON.stringify({ page_id }) }),
+  metaGroup: (group_url: string) => call<{ configured: boolean; social: Social }>("meta/grupo", { method: "PUT", body: JSON.stringify({ group_url }) }),
 };

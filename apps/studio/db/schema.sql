@@ -66,3 +66,8 @@ where not exists (select 1 from public.studio_brands);
 -- Logo para fundos escuros
 alter table public.studio_brands add column if not exists logo_dark_url text;
 update public.studio_brands set logo_dark_url = 'https://www.listaoferta.com.br/brand/logo-dark.png' where name = 'ListaOferta' and logo_dark_url is null;
+
+-- Publicação (Instagram + Página do Facebook)
+alter table public.studio_brands add column if not exists social jsonb not null default '{}';
+alter table public.studio_posts add column if not exists targets text[] not null default '{}';
+alter table public.studio_posts add column if not exists publish_results jsonb not null default '{}';
