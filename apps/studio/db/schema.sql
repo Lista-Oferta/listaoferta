@@ -71,3 +71,7 @@ update public.studio_brands set logo_dark_url = 'https://www.listaoferta.com.br/
 alter table public.studio_brands add column if not exists social jsonb not null default '{}';
 alter table public.studio_posts add column if not exists targets text[] not null default '{}';
 alter table public.studio_posts add column if not exists publish_results jsonb not null default '{}';
+
+-- Automático: horários do dia (até 3)
+alter table public.studio_posts add column if not exists auto_slot smallint;
+alter table public.studio_posts add column if not exists auto_publish boolean not null default false;

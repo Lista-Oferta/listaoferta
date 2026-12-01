@@ -1,0 +1,32 @@
+# Studio, automático (parte 2): gera as artes dos posts automáticos e, nos horários com
+# "Aprovar e publicar sozinho", aprova e publica no Instagram/Página.
+# Roda fora da Cloudflare porque o Worker grátis só tem 10 ms de CPU (pouco para gerar imagem).
+# O Worker cria os posts no horário (cron a cada 10 min); este job passa aos 20 min de cada hora.
+name: Studio — artes e publicação automática
+
+on:
+  schedule:
+    - cron: "20 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: studio-auto
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @listaoferta/studio...
+      - name: Gerar artes e publicar
+        working-directory: apps/studio
+        env:
+          STUDIO_TOKEN: ${{ secrets.STUDIO_TOKEN }}
+        run: pnpm exec tsx scripts/auto-render.tsx

@@ -63,7 +63,11 @@ export interface Brand {
   accent_color: string;
   style: StyleKey;
   source: { type: "listaoferta"; baseUrl: string };
-  auto: { enabled: boolean; perDay: number; publish: boolean; minDiscount: number; minPrice: number; formats: Format[]; hour: number };
+  /**
+   * Automático: até 3 horários por dia (slots), cada um com formato e "aprovar e publicar sozinho" próprios.
+   * targets = onde os posts que publicam sozinhos vão. perDay/hour/formats/publish: formato antigo (compatibilidade).
+   */
+  auto: { enabled: boolean; minDiscount: number; minPrice: number; slots?: AutoSlot[]; targets?: Target[]; perDay?: number; publish?: boolean; formats?: Format[]; hour?: number };
   ai: { copy: "auto" | "regras"; background: "modelo" | "ia" };
   /** contas conectadas (descobertas pelo token da Meta) */
   social: Social;
@@ -72,6 +76,24 @@ export interface Brand {
 /** Onde publicar automaticamente. Grupo do Facebook não tem API (a Meta removeu em 2024). */
 export type Target = "instagram" | "facebook";
 export const TARGETS: Record<Target, string> = { instagram: "Instagram", facebook: "Página do Facebook" };
+
+export interface AutoSlot {
+  enabled: boolean;
+  /** hora em Brasília (0–23) */
+  hour: number;
+  format: Format;
+  /** aprovar e publicar sozinho (sem passar pela sua aprovação) */
+  publish: boolean;
+}
+export const MAX_AUTO_SLOTS = 3;
+
+/** Horários do automático (converte o formato antigo: perDay/hour/formats/publish). */
+export function autoSlots(auto: Brand["auto"]): AutoSlot[] {
+  if (auto.slots?.length) return auto.slots.slice(0, MAX_AUTO_SLOTS);
+  const n = Math.min(MAX_AUTO_SLOTS, Math.max(1, auto.perDay ?? 1));
+  const formats = auto.formats?.length ? auto.formats : (["feed"] as Format[]);
+  return Array.from({ length: n }, (_, i) => ({ enabled: true, hour: ((auto.hour ?? 11) + i * 4) % 24, format: formats[i % formats.length]!, publish: !!auto.publish }));
+}
 
 export interface Social {
   page_id?: string;
@@ -112,6 +134,9 @@ export interface Post {
   external_id?: string | null;
   /** destinos da publicação */
   targets: Target[];
+  /** automático: qual horário do dia criou (0–2) e se pode aprovar e publicar sozinho */
+  auto_slot?: number | null;
+  auto_publish?: boolean;
   publish_results: Partial<Record<Target, PublishResult>>;
   created_at: string;
   updated_at: string;
