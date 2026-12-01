@@ -26,7 +26,7 @@ const dim = size === "sm" ? "h-7 w-7" : "h-10 w-10";
   <button type="button" data-prev aria-label="Anterior" class={`absolute left-0 top-1/2 z-10 hidden -translate-y-1/2 items-center justify-center rounded-full ${dim} ${btn} transition disabled:pointer-events-none disabled:opacity-0 md:flex`}>
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
   </button>
-  <ul data-track aria-label={label} class={`flex snap-x snap-mandatory overflow-x-auto scroll-smooth overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${cls}`}>
+  <ul data-track aria-label={label} class={`-my-3 flex snap-x snap-mandatory overflow-x-auto py-3 scroll-smooth overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${cls}`}>
     <slot />
   </ul>
   <button type="button" data-next aria-label="Próximo" class={`absolute right-0 top-1/2 z-10 hidden -translate-y-1/2 items-center justify-center rounded-full ${dim} ${btn} transition disabled:pointer-events-none disabled:opacity-0 md:flex`}>

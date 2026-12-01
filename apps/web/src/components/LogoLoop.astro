@@ -12,6 +12,7 @@ interface Props {
   stores: Store[];
   total?: number;
 }
+import { logoFit } from "../lib/logos";
 const { stores, total } = Astro.props;
 const half = Math.ceil(stores.length / 2);
 const rows = [stores.slice(0, half), stores.slice(half)].filter((r) => r.length > 0);
@@ -32,18 +33,18 @@ const rows = [stores.slice(0, half), stores.slice(half)].filter((r) => r.length 
       {rows.map((row, i) => (
         <div class="loop" style={`--dur:${55 + i * 12}s`}>
           <ul class={`loop-track ${i % 2 ? "rev" : ""}`}>
-            {[...row, ...row].map((s, j) => (
+            {[...row, ...row].map((s, j) => { const f = logoFit(s.slug, s.logo_url); return (
               <li data-dup={j >= row.length ? "" : undefined} aria-hidden={j >= row.length ? "true" : undefined}>
                 <a
                   href={`/loja/${s.slug}`}
                   tabindex={j >= row.length ? -1 : undefined}
-                  class="lift press flex h-16 w-40 items-center justify-center overflow-hidden rounded-2xl bg-white/95 px-4 ring-1 ring-white/10 transition hover:bg-white md:h-20 md:w-48"
+                  class={`lift press flex h-16 w-40 items-center justify-center overflow-hidden rounded-2xl px-4 ring-1 ring-white/10 transition md:h-20 md:w-48 ${f.light ? "bg-brand-900 hover:bg-ink-2" : "bg-white/95 hover:bg-white"}`}
                   title={s.name}
                 >
-                  <img src={s.logo_url} alt={j >= row.length ? "" : s.name} width="160" height="64" loading="lazy" decoding="async" class="h-20 max-w-full scale-110 object-contain" onerror="this.closest('li').remove()" />
+                  <img src={f.src} alt={j >= row.length ? "" : s.name} width="160" height="64" loading="lazy" decoding="async" style={f.style} onerror="this.closest('li').remove()" />
                 </a>
               </li>
-            ))}
+            ); })}
           </ul>
         </div>
       ))}

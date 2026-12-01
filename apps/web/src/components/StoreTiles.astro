@@ -7,14 +7,18 @@
 import Carousel from "./Carousel.astro";
 import { couponBadge } from "../lib/catalog";
 import { isLight, type FeaturedStore } from "../lib/home";
+import { logoFit } from "../lib/logos";
 
 interface Props {
   stores: FeaturedStore[];
 }
 const { stores } = Astro.props;
 const wide = stores.slice(0, 7);
+const fit = (s: FeaturedStore) => logoFit(s.slug, s.logo_url);
+// logo vazado vira branco/preto sobre a cor; logo claro (branco) ganha caixa escura em vez de branca
+const whiteBox = (s: FeaturedStore) => (fit(s).light ? "bg-brand-900" : "bg-white");
 const logoClass = (s: FeaturedStore) =>
-  `object-contain ${s.mode === "transparent" ? (isLight(s.color) ? "brightness-0" : "brightness-0 invert") : ""}`;
+  s.mode === "transparent" ? (isLight(s.color) ? "brightness-0" : "brightness-0 invert") : "";
 ---
 
 {stores.length > 0 && (
@@ -32,8 +36,8 @@ const logoClass = (s: FeaturedStore) =>
         return (
           <li class="overflow-hidden rounded-2xl" style={`background-color:${s.color}`}>
             <a href={`/loja/${s.slug}`} class="press group relative flex h-full items-center gap-4 px-4 ring-1 ring-black/5" title={`Cupons ${s.name}`}>
-              <span class={`flex h-16 w-full max-w-[150px] shrink-0 items-center justify-center overflow-hidden rounded-xl ${s.mode === "white" ? "bg-white" : ""}`}>
-                <img src={s.logo_url} alt={s.name} width="150" height="64" loading="lazy" decoding="async" class={`h-20 max-w-full scale-125 ${logoClass(s)}`} />
+              <span class={`flex h-16 w-full max-w-[150px] shrink-0 items-center justify-center overflow-hidden rounded-xl ${s.mode === "white" ? whiteBox(s) : ""}`}>
+                <img src={fit(s).src} alt={s.name} width="150" height="64" loading="lazy" decoding="async" style={fit(s).style} class={logoClass(s)} />
               </span>
               <span class={`x-more min-w-0 ${light ? "text-brand-900" : "text-white"}`}>
                 {badge && <span class="tnum block font-display text-2xl font-bold leading-none">{badge}</span>}
@@ -62,11 +66,11 @@ const logoClass = (s: FeaturedStore) =>
                 title={`Cupons ${s.name}`}
               >
                 {s.mode === "white" ? (
-                  <span class="flex h-12 w-full items-center justify-center overflow-hidden rounded-lg bg-white">
-                    <img src={s.logo_url} alt={s.name} width="120" height="48" loading="lazy" decoding="async" class="h-16 max-w-[90%] scale-125 object-contain" />
+                  <span class={`flex h-12 w-full items-center justify-center overflow-hidden rounded-lg ${whiteBox(s)}`}>
+                    <img src={fit(s).src} alt={s.name} width="120" height="48" loading="lazy" decoding="async" style={fit(s).style} class={logoClass(s)} />
                   </span>
                 ) : (
-                  <img src={s.logo_url} alt={s.name} width="140" height="48" loading="lazy" decoding="async" class={`h-16 max-w-full scale-125 ${logoClass(s)}`} />
+                  <img src={fit(s).src} alt={s.name} width="140" height="48" loading="lazy" decoding="async" style={fit(s).style} class={logoClass(s)} />
                 )}
                 {badge && <span class="absolute right-1.5 top-1.5 rounded-full bg-accent-500 px-1.5 py-0.5 text-[10px] font-extrabold leading-none text-brand-900 shadow">{badge}</span>}
               </a>

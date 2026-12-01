@@ -28,7 +28,13 @@ Posts em `apps/web/src/content/blog/*.mdx` (como publicar: [docs/blog.md](docs/b
 Toda divulgação de preço (De/Por, desconto) leva "Oferta válida enquanto durarem os estoques." e toda divulgação de cupom leva "Sujeito a disponibilidade do lote de cupons.". Vale para o site, blog, e-mails e Studio (arte e legenda). Use as constantes de `apps/web/src/lib/disclaimers.ts` e `apps/studio/shared/disclaimers.ts`.
 
 ## Regras da home e vitrines
-- **KaBuM! (Awin) é a parceira principal de tecnologia:** entra dentro de "Ofertas em destaque" (vitrine `tecnologia`, 1ª posição, `boost_stores`), sem faixa/seção própria. O 1º cupom de "Cupons em destaque" é da KaBuM!.
+- **Ofertas em destaque:** a padrão (1ª) é "Até R$ 500" (mix de livros, Funko, tênis, fones, air fryer, perfumes); a 2ª é "Ofertas KaBuM!" (key `tecnologia`, só KaBuM, botão laranja especial, só produtos de interesse amplo: notebooks, celulares, fones, consoles, TVs, eletro; `exclude_terms` tira acessórios). Sem faixa/seção própria da KaBuM fora daí.
+- **Vitrines em mix:** intercalam categorias (o melhor de cada uma, depois o 2º...). "Até R$ 500" = itens do dia a dia que as pessoas gostam (tênis, fones, garrafa térmica, mochila, air fryer, perfumes, livros, Funko). "Ofertas KaBuM!" aparece do mais barato ao mais caro.
+- **Redes sociais:** `lib/social.ts` (rodapé e schema.org `sameAs`): Instagram @listaofertas, página e grupo no Facebook.
+- **Perfume do Cebolinha:** sempre na "Até R$ 500" quando existir (`home_sections.pin_terms`).
+- **Ofertas do momento (topo):** 1 produto caro (R$ 3.000+), 1 médio (R$ 1.000–3.000) e 1 barato (até R$ 1.000) — `pickHeroDeals`.
+- **Cupons em destaque:** até 2 da KaBuM (o melhor + o de menor valor), depois 1 por loja — `homeCoupons`.
+- **Logos:** pré-ajustados por `node apps/web/scripts/logos.mjs` (corta margens, salva em `public/logos`); encaixe em níveis pela proporção em `lib/logos.ts`; logo branco ganha caixa escura (nunca escurecer o logo). Rode o script quando entrarem lojas novas.
 - **Não repetir cupons** (`dedupeCoupons` em `lib/catalog.ts`; home mostra 1 por loja).
 - **Faixas de lojas/marcas só com lojas que têm produtos** (`stores.has_products`, atualizado em `refresh_home_curation`). Ex.: China in Box (só cupom) não aparece.
 

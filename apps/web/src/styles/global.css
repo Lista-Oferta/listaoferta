@@ -35,6 +35,13 @@ html {
   @apply bg-white text-brand-900 antialiased;
 }
 
+/* fieldset cresce até o conteúdo por padrão (min-inline-size: min-content): nomes longos
+   de loja/marca estouravam a coluna dos filtros. */
+fieldset {
+  min-width: 0;
+  min-inline-size: 0;
+}
+
 /* Botão de chamada para ação: amarelo com texto azul profundo (contraste ~9:1) */
 @utility btn-cta {
   @apply inline-block rounded-full bg-accent-500 font-semibold text-brand-900 transition-colors hover:bg-accent-600;
@@ -172,3 +179,10 @@ h1, h2, h3, .font-display {
 .post-body th, .post-body td { border-bottom: 1px solid rgb(22 78 134 / 0.15); padding: 0.6em 0.75em; text-align: left; vertical-align: top; }
 .post-body th { background: rgb(22 78 134 / 0.06); font-weight: 700; color: #03183a; }
 .post-body img { border-radius: 1rem; }
+
+/* Botão da vitrine da parceira (KaBuM!): brilho laranja quando selecionado */
+.partner-chip[data-on="true"] { box-shadow: 0 6px 18px -6px rgb(196 68 0 / .55); }
+@media (prefers-reduced-motion: no-preference) {
+  .partner-chip[data-on="true"] svg { animation: partner-zap 2.4s ease-in-out infinite; }
+}
+@keyframes partner-zap { 0%, 80%, 100% { opacity: 1; } 88% { opacity: .35; } }
