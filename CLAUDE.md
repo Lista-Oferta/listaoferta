@@ -29,10 +29,10 @@ Toda divulgação de preço (De/Por, desconto) leva "Oferta válida enquanto dur
 
 ## Regras da home e vitrines
 - **Ofertas em destaque:** a padrão (1ª) é "Até R$ 500" (mix de livros, Funko, tênis, fones, air fryer, perfumes); a 2ª é "Ofertas KaBuM!" (key `tecnologia`, só KaBuM, botão laranja especial, só produtos de interesse amplo: notebooks, celulares, fones, consoles, TVs, eletro; `exclude_terms` tira acessórios). Sem faixa/seção própria da KaBuM fora daí.
-- **Vitrines em mix:** intercalam categorias (o melhor de cada uma, depois o 2º...). "Até R$ 500" = itens do dia a dia que as pessoas gostam (tênis, fones, garrafa térmica, mochila, air fryer, perfumes, livros, Funko). "Ofertas KaBuM!" aparece do mais barato ao mais caro.
+- **Vitrines em mix:** intercalam categorias. **"Até R$ 500" = só campeões de venda** (`home_sections.hit_terms`, 1 por tipo; dentro do tipo vence o vendido em mais lojas) **+ fixados** (`pin_terms`: perfume do Cebolinha, fone TWS AIWA, air fryer Nutribullet, GTA 5). Funko só Star Wars, tênis só Nike/Adidas; fora garrafa térmica, mochila, óculos, rasteira. "Ofertas KaBuM!" do mais barato ao mais caro, com GTA 5 fixado quando existir.
 - **Redes sociais:** `lib/social.ts` (rodapé e schema.org `sameAs`): Instagram @listaofertas, página e grupo no Facebook.
 - **Perfume do Cebolinha:** sempre na "Até R$ 500" quando existir (`home_sections.pin_terms`).
-- **Ofertas do momento (topo):** 1 produto caro (R$ 3.000+), 1 médio (R$ 1.000–3.000) e 1 barato (até R$ 1.000) — `pickHeroDeals`.
+- **Ofertas do momento (topo):** vagas fixas em `public.home_hero` (hoje: perfume do Cebolinha, GTA 5 com reserva GTA, notebook até R$ 4 mil), calculadas por `refresh_home_hero` (cron a cada 2 h). Sem vagas, cai no automático caro/médio/barato (`pickHeroDeals`).
 - **Cupons em destaque:** até 2 da KaBuM (o melhor + o de menor valor), depois 1 por loja — `homeCoupons`.
 - **Logos:** pré-ajustados por `node apps/web/scripts/logos.mjs` (corta margens, salva em `public/logos`); encaixe em níveis pela proporção em `lib/logos.ts`; logo branco ganha caixa escura (nunca escurecer o logo). Rode o script quando entrarem lojas novas.
 - **Não repetir cupons** (`dedupeCoupons` em `lib/catalog.ts`; home mostra 1 por loja).
