@@ -1,0 +1,45 @@
+# Verificador de links das ofertas: confere ~4 mil por dia (as mais antigas primeiro) e tira do estoque
+# as que a loja retirou (404/410 ou redirecionamento para a página inicial).
+name: Ofertas — verificar links
+
+on:
+  schedule:
+    - cron: "30 7 * * *" # 04:30 em Brasília (depois da importação da Awin)
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Quantas ofertas conferir"
+        required: false
+        default: "4000"
+      store:
+        description: "Só uma loja (parte do nome), ex.: rovitex"
+        required: false
+        default: ""
+
+concurrency:
+  group: links-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @listaoferta/ingest...
+      - name: Conferir links
+        env:
+          SUPABASE_URL: https://bcavddmyxkodslzhlnzl.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          LIMIT: ${{ github.event.inputs.limit || '4000' }}
+          STORE: ${{ github.event.inputs.store }}
+        working-directory: apps/ingest
+        run: |
+          ARGS="--limit=$LIMIT"
+          if [ -n "$STORE" ]; then ARGS="$ARGS --store=$STORE"; fi
+          pnpm exec tsx scripts/check-links.ts $ARGS

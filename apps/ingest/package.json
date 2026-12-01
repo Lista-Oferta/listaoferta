@@ -7,7 +7,8 @@
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
     "cf-typegen": "wrangler types",
-    "awin:feeds": "tsx scripts/awin-feeds.ts"
+    "awin:feeds": "tsx scripts/awin-feeds.ts",
+    "links:check": "tsx scripts/check-links.ts"
   },
   "dependencies": {
     "@listaoferta/affiliates": "workspace:*",
