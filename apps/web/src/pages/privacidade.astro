@@ -3,7 +3,7 @@
 import Base from "../layouts/Base.astro";
 import { COUPON_NOTICE, STOCK_NOTICE } from "../lib/disclaimers";
 
-const UPDATED = "30/11/2026";
+const UPDATED = "01/12/2026";
 const CONTACT = "contato@listaoferta.com.br";
 Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400");
 ---
@@ -24,7 +24,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=86400
     <h2>Resumo</h2>
     <ul>
       <li>Você pode usar o site sem cadastro e sem informar nenhum dado pessoal.</li>
-      <li>Não vendemos dados. Não usamos cookies de rastreamento ou publicidade sem a sua permissão.</li>
+      <li>Não vendemos dados. Cookies de estatística (Google Analytics) e de publicidade só com a sua permissão.</li>
       <li>O único dado pessoal que pedimos é o <strong>e-mail</strong>, e só se você criar um alerta de preço.</li>
       <li>Para falar sobre seus dados, escreva para <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.</li>
     </ul>
@@ -60,6 +60,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=86400
       <li><strong>Cloudflare</strong>: hospedagem, entrega e segurança.</li>
       <li><strong>Supabase</strong>: banco de dados.</li>
       <li><strong>Resend</strong>: envio dos e-mails de alerta.</li>
+      <li><strong>Google</strong> (Analytics e Tag Manager): estatística de uso, só para quem aceitar os cookies de estatística.</li>
     </ul>
     <p>Esses serviços podem guardar dados em servidores fora do Brasil. A transferência internacional segue o art. 33 da LGPD, com cláusulas contratuais e garantias de proteção. Também podemos informar dados se a lei ou uma autoridade exigir.</p>
 
@@ -72,7 +73,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=86400
         </thead>
         <tbody class="text-muted">
           <tr class="border-b border-brand-50"><td class="py-2 pr-4 font-semibold text-brand-900">Necessários</td><td class="py-2 pr-4"><code>lo_consent</code> guarda a sua escolha (12 meses). Cookies de segurança da Cloudflare (ex.: <code>__cf_bm</code>, até 30 minutos) protegem contra robôs.</td><td class="py-2">Sempre ativos</td></tr>
-          <tr class="border-b border-brand-50"><td class="py-2 pr-4 font-semibold text-brand-900">Estatística</td><td class="py-2 pr-4">Medir o uso do site de forma agregada.</td><td class="py-2">Só com a sua permissão. Hoje não usamos nenhum.</td></tr>
+          <tr class="border-b border-brand-50"><td class="py-2 pr-4 font-semibold text-brand-900">Estatística</td><td class="py-2 pr-4"><strong>Google Analytics 4</strong> (pelo Google Tag Manager): mede o uso do site de forma agregada (páginas vistas, origem da visita). Cookies <code>_ga</code> e <code>_ga_*</code>, até 2 anos. Operador: Google, com transferência internacional (art. 33 da LGPD).</td><td class="py-2">Só com a sua permissão. Sem permissão, nenhum script do Google é carregado.</td></tr>
           <tr><td class="py-2 pr-4 font-semibold text-brand-900">Marketing</td><td class="py-2 pr-4">Medir campanhas e anúncios.</td><td class="py-2">Só com a sua permissão. Hoje não usamos nenhum.</td></tr>
         </tbody>
       </table>

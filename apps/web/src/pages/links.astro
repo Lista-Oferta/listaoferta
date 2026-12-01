@@ -7,6 +7,7 @@
  */
 import "../styles/global.css";
 import CookieConsent from "../components/CookieConsent.astro";
+import Analytics from "../components/Analytics.astro";
 import { publicDb } from "../lib/db";
 import { STOCK_NOTICE } from "../lib/disclaimers";
 import { SOCIAL } from "../lib/social";
@@ -56,6 +57,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=300, s
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8" />
+    <Analytics />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>ListaOferta | Links</title>
     <meta name="description" content="Ofertas, cupons e as redes do ListaOferta em um só lugar." />

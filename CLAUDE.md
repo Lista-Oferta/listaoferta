@@ -40,7 +40,7 @@ Toda divulgação de preço (De/Por, desconto) leva "Oferta válida enquanto dur
 - **Faixas de lojas/marcas só com lojas que têm produtos** (`stores.has_products`, atualizado em `refresh_home_curation`). Ex.: China in Box (só cupom) não aparece.
 
 ## LGPD
-Política em `/privacidade` (manter alinhada ao que o código coleta). Barra de cookies em `CookieConsent.astro`: scripts de estatística/marketing só carregam se `window.loConsent` permitir (evento `lo:consent`). Retenção: cron `lgpd_cleanup`.
+Política em `/privacidade` (manter alinhada ao que o código coleta). Barra de cookies em `CookieConsent.astro`: scripts de estatística/marketing só carregam se `window.loConsent` permitir (evento `lo:consent`). Google Tag Manager (GA4 dentro dele) em `Analytics.astro`: Modo de Consentimento v2, tudo negado por padrão, GTM só carrega após aceitar Estatística/Marketing. Retenção: cron `lgpd_cleanup`.
 
 ## Planejamento
 - **Roadmap e prioridades:** [docs/roadmap.md](docs/roadmap.md). Seguir a ordem das fases e marcar o status nos checkboxes.
