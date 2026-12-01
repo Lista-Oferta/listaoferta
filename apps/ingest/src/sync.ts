@@ -5,6 +5,7 @@ import { reindexProducts } from "./indexer";
 import type { Env } from "./env";
 
 const BATCH = 200;
+const MATCH_BATCH = 100;
 
 function chunks<T>(arr: T[], size: number): T[][] {
   const out: T[][] = [];
@@ -97,12 +98,24 @@ export async function upsertOffers(env: Pick<Env, "MEILI_HOST" | "MEILI_ADMIN_KE
     offerIds.push(...(data ?? []).map((r) => r.id as string));
   }
 
+  // Casar ofertas com produtos é pesado (classifica e cria produtos): lotes pequenos e,
+  // se estourar o tempo do banco, divide o lote ao meio e tenta de novo.
   const productIds: string[] = [];
-  for (const batch of chunks(offerIds, BATCH)) {
-    const { data, error } = await db.rpc("match_offers", { p_offer_ids: batch });
-    if (error) throw new Error(`match_offers: ${error.message}`);
-    productIds.push(...((data ?? []) as string[]));
-  }
+  const match = async (ids: string[]): Promise<void> => {
+    const { data, error } = await db.rpc("match_offers", { p_offer_ids: ids });
+    if (!error) {
+      productIds.push(...((data ?? []) as string[]));
+      return;
+    }
+    if (/timeout/i.test(error.message) && ids.length > 5) {
+      const half = Math.ceil(ids.length / 2);
+      await match(ids.slice(0, half));
+      await match(ids.slice(half));
+      return;
+    }
+    throw new Error(`match_offers: ${error.message}`);
+  };
+  for (const batch of chunks(offerIds, MATCH_BATCH)) await match(batch);
 
   await reindexProducts(env, db, [...new Set(productIds)]);
   return { offers: rows.length, products: productIds.length };

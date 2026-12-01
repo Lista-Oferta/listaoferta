@@ -27,6 +27,11 @@ Posts em `apps/web/src/content/blog/*.mdx` (como publicar: [docs/blog.md](docs/b
 ## Textos de defesa (obrigatórios)
 Toda divulgação de preço (De/Por, desconto) leva "Oferta válida enquanto durarem os estoques." e toda divulgação de cupom leva "Sujeito a disponibilidade do lote de cupons.". Vale para o site, blog, e-mails e Studio (arte e legenda). Use as constantes de `apps/web/src/lib/disclaimers.ts` e `apps/studio/shared/disclaimers.ts`.
 
+## Regras da home e vitrines
+- **KaBuM! (Awin) é a parceira principal de tecnologia:** entra dentro de "Ofertas em destaque" (vitrine `tecnologia`, 1ª posição, `boost_stores`), sem faixa/seção própria. O 1º cupom de "Cupons em destaque" é da KaBuM!.
+- **Não repetir cupons** (`dedupeCoupons` em `lib/catalog.ts`; home mostra 1 por loja).
+- **Faixas de lojas/marcas só com lojas que têm produtos** (`stores.has_products`, atualizado em `refresh_home_curation`). Ex.: China in Box (só cupom) não aparece.
+
 ## LGPD
 Política em `/privacidade` (manter alinhada ao que o código coleta). Barra de cookies em `CookieConsent.astro`: scripts de estatística/marketing só carregam se `window.loConsent` permitir (evento `lo:consent`). Retenção: cron `lgpd_cleanup`.
 
