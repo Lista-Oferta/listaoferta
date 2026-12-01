@@ -48,7 +48,12 @@ export default function Queue({ onOpen }: { onOpen: (id: string) => void }) {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {posts.map((p) => (
             <button key={p.id} onClick={() => onOpen(p.id)} className="card !p-0 overflow-hidden text-left transition hover:shadow-lg">
-              <div className="flex aspect-[4/5] items-center justify-center bg-slate-50">
+              <div className="relative flex aspect-[4/5] items-center justify-center bg-slate-50">
+                {!p.images[0] && p.status === "aguardando" && (
+                  <span className="absolute inset-x-3 top-3 rounded-lg bg-slate-900/80 px-2 py-1 text-center text-xs font-semibold text-white">
+                    Gerando a arte… (até alguns minutos)
+                  </span>
+                )}
                 {p.images[0] ? (
                   <img src={p.images[0]} alt="" className="h-full w-full object-cover" loading="lazy" />
                 ) : p.product.image ? (

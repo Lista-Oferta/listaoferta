@@ -14,6 +14,7 @@ import { existsSync, readFileSync } from "node:fs";
 import type { Brand, Post, Target } from "../shared/types";
 import { renderPostJpegs } from "./node-render";
 import { linkCheck } from "../shared/link-check";
+import { AUTO_PUBLISH_MAX_AGE_MS, autoPostBlocked } from "../shared/post-rules";
 
 const vars: Record<string, string> = {};
 if (existsSync(".dev.vars")) for (const l of readFileSync(".dev.vars", "utf8").split(/\r?\n/)) { const i = l.indexOf("="); if (i > 0) vars[l.slice(0, i).trim()] = l.slice(i + 1).trim().replace(/^["']|["']$/g, ""); }
@@ -47,6 +48,13 @@ for (const post of todo) {
     const fresh = await fetch(`${(brand.source?.baseUrl ?? "https://www.listaoferta.com.br").replace(/\/$/, "")}/api/feed/produto/${encodeURIComponent(post.product_ref)}`, { headers: FEED_TOKEN ? { Authorization: `Bearer ${FEED_TOKEN}` } : {} })
       .then((r) => (r.ok ? (r.json() as Promise<Post["product"]>) : null))
       .catch(() => null);
+    // regras do automático de novo (o post pode ter sido criado antes de uma regra mudar)
+    const blocked = autoPostBlocked({ ...post.product, ...(fresh ?? {}) });
+    if (blocked) {
+      console.log(`[auto] ${label}: DESCARTADO, ${blocked}`);
+      if (!DRY) await call(`posts/${post.id}`, { method: "PATCH", body: JSON.stringify({ status: "descartado" }) });
+      continue;
+    }
     const link = fresh ? await linkCheck(fresh) : { ok: false, reason: "o produto não está mais no site" };
     if (!link.ok) {
       console.log(`[auto] ${label}: DESCARTADO, ${link.reason}`);
@@ -62,8 +70,9 @@ for (const post of todo) {
       await call(`posts/${post.id}/imagens/${n}`, { method: "PUT", body: new Uint8Array(jpegs[n]!), headers: { "Content-Type": "image/jpeg" } });
     }
     // cada horário do automático tem a sua chave "aprovar e publicar sozinho" (gravada no post)
-    if (!post.auto_publish) {
-      console.log(`[auto] ${label}: arte pronta, aguardando sua aprovação`);
+    const stale = Date.now() - new Date(post.created_at).getTime() > AUTO_PUBLISH_MAX_AGE_MS;
+    if (!post.auto_publish || stale) {
+      console.log(`[auto] ${label}: arte pronta, aguardando sua aprovação${stale ? " (passou do horário, não publica sozinho)" : ""}`);
       continue;
     }
     await call(`posts/${post.id}`, { method: "PATCH", body: JSON.stringify({ status: "aprovado" }) });
