@@ -27,6 +27,7 @@ import { clean, type Env } from "./env";
 import { sourceFor } from "./sources";
 import { discover, metaConfigured, publishFacebook, publishInstagram } from "./meta";
 import { fullCaption } from "../shared/caption";
+import { linkCheck } from "../shared/link-check";
 import { clampCopy, ruleCopy } from "../shared/copy-rules";
 import { finalizeCopy } from "../shared/disclaimers";
 import { autoSlots, FORMATS, MAX_AUTO_SLOTS, STYLES, TARGETS, type AutoSlot, type Brand, type Format, type Post, type PostCopy, type PublishResult, type StyleKey, type Target } from "../shared/types";
@@ -69,13 +70,17 @@ async function createPost(env: Env, brand: Brand, opts: { link?: string; auto?: 
   if (opts.link) product = await src.fromLink(opts.link);
   else {
     const exclude = await usedRefs(env, brand.id);
-    // Regra: o automático só cria post se a foto do produto abrir de verdade
-    const candidates = await src.suggest({ minDiscount: brand.auto.minDiscount ?? 25, minPrice: brand.auto.minPrice ?? 30, exclude, limit: 8 });
-    for (const c of candidates) {
-      if (await imageOk(c.image)) {
-        product = c;
-        break;
+    // Regras do automático: destaques da home primeiro (sem comida/medicamento, filtrado na fonte);
+    // só cria se a foto abrir e se o produto ainda existir no site e na loja
+    const base = { minDiscount: brand.auto.minDiscount ?? 25, minPrice: brand.auto.minPrice ?? 30, exclude, limit: 6 };
+    for (const highlights of [true, false]) {
+      for (const c of await src.suggest({ ...base, highlights })) {
+        if ((await imageOk(c.image)) && (await linkCheck(c)).ok) {
+          product = c;
+          break;
+        }
       }
+      if (product) break;
     }
   }
   if (!product) throw Object.assign(new Error(opts.link ? "Produto não encontrado ou sem oferta. Cole o link de um produto do ListaOferta." : "Nenhuma oferta nova com foto válida encontrada com esses critérios."), { status: 404 });
@@ -100,6 +105,13 @@ async function createPost(env: Env, brand: Brand, opts: { link?: string; auto?: 
 /** Publica um post aprovado nos destinos. Não repete destino que já deu certo. */
 async function publishPost(env: Env, brand: Brand, post: Post, targets: Target[]): Promise<Post> {
   const d = db(env);
+  // Regra: só publica se a oferta ainda existir (busca o produto de novo no site e confere site + loja)
+  const fresh = await sourceFor(brand).fromLink(post.product_ref).catch(() => null);
+  const check = fresh ? await linkCheck(fresh) : { ok: false, reason: "o produto não está mais no site" };
+  if (!check.ok) {
+    const [saved] = await d.update<Post>("studio_posts", `id=eq.${post.id}`, { status: "erro", error: `Não publicado: ${check.reason}.` });
+    return saved!;
+  }
   await d.update<Post>("studio_posts", `id=eq.${post.id}`, { status: "publicando", targets });
   const results: Partial<Record<Target, PublishResult>> = { ...post.publish_results };
   const caption = fullCaption(post.copy);

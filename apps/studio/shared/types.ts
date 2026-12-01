@@ -17,6 +17,10 @@ export interface SourceProduct {
   freeShipping: boolean;
   coupon: { code: string | null; title: string } | null;
   attrs: Record<string, string>;
+  /** página do produto na loja (sem rastreio), para conferir se ainda existe */
+  storeUrl?: string | null;
+  /** categoria principal (slug) */
+  rootCategory?: string | null;
 }
 
 export type Format = "feed" | "story" | "carrossel";

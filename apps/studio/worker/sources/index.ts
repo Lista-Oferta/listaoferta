@@ -8,7 +8,7 @@ export interface ProductSource {
   /** Produto a partir de um link ou identificador colado pelo usuário. */
   fromLink(link: string): Promise<SourceProduct | null>;
   /** Sugestões para o modo automático (bom desconto, com foto), sem repetir os já usados. */
-  suggest(opts: { minDiscount: number; minPrice: number; exclude: string[]; limit: number }): Promise<SourceProduct[]>;
+  suggest(opts: { minDiscount: number; minPrice: number; exclude: string[]; limit: number; highlights?: boolean }): Promise<SourceProduct[]>;
 }
 
 export function listaOferta(baseUrl: string): ProductSource {
@@ -25,8 +25,10 @@ export function listaOferta(baseUrl: string): ProductSource {
       if (!m) return null;
       return get<SourceProduct>(`/api/feed/produto/${encodeURIComponent(m[1]!.toLowerCase())}`);
     },
-    async suggest({ minDiscount, minPrice, exclude, limit }) {
+    async suggest({ minDiscount, minPrice, exclude, limit, highlights }) {
       const qs = new URLSearchParams({ desconto_min: String(minDiscount), preco_min: String(minPrice), limite: String(limit), excluir: exclude.slice(0, 200).join(",") });
+      // destaques = vitrines da home (campeões de venda e KaBuM); a fonte já tira comida e medicamento
+      if (highlights) qs.set("fonte", "destaques");
       const r = await get<{ items: SourceProduct[] }>(`/api/feed/ofertas?${qs}`);
       return r?.items ?? [];
     },

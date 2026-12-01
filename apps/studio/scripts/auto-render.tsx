@@ -13,6 +13,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { Brand, Post, Target } from "../shared/types";
 import { renderPostJpegs } from "./node-render";
+import { linkCheck } from "../shared/link-check";
 
 const vars: Record<string, string> = {};
 if (existsSync(".dev.vars")) for (const l of readFileSync(".dev.vars", "utf8").split(/\r?\n/)) { const i = l.indexOf("="); if (i > 0) vars[l.slice(0, i).trim()] = l.slice(i + 1).trim().replace(/^["']|["']$/g, ""); }
@@ -40,6 +41,16 @@ let failed = 0;
 for (const post of todo) {
   const label = `${post.id.slice(0, 8)} ${post.product.title.slice(0, 50)}`;
   try {
+    // a oferta ainda existe? (site e loja) Se não, descarta em vez de postar link quebrado
+    const fresh = await fetch(`${(brand.source?.baseUrl ?? "https://www.listaoferta.com.br").replace(/\/$/, "")}/api/feed/produto/${encodeURIComponent(post.product_ref)}`)
+      .then((r) => (r.ok ? (r.json() as Promise<Post["product"]>) : null))
+      .catch(() => null);
+    const link = fresh ? await linkCheck(fresh) : { ok: false, reason: "o produto não está mais no site" };
+    if (!link.ok) {
+      console.log(`[auto] ${label}: DESCARTADO, ${link.reason}`);
+      if (!DRY) await call(`posts/${post.id}`, { method: "PATCH", body: JSON.stringify({ status: "descartado" }) });
+      continue;
+    }
     const jpegs = await renderPostJpegs(post, brand);
     if (DRY) {
       console.log(`[auto] ${label}: ${jpegs.length} arte(s) gerada(s) (dry-run, nada enviado)`);
