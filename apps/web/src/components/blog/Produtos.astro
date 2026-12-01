@@ -40,7 +40,7 @@ if (db && slugs?.length) {
 ---
 
 {products.length > 0 && (
-  <div class="not-prose my-8 grid grid-cols-2 gap-3 md:grid-cols-3">
+  <div class="not-prose my-8 grid grid-cols-2 gap-3 md:grid-cols-3" data-ga-list="Blog: produtos">
     {products.map((p) => <ProductCard product={p} />)}
     <p class="col-span-full text-xs text-muted">{STOCK_NOTICE}</p>
   </div>

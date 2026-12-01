@@ -2,6 +2,7 @@
 import type { ProductDoc } from "@listaoferta/search";
 import { formatPrice } from "../lib/format";
 import ProductImage from "./ProductImage.astro";
+import { gaItemFromDoc } from "../lib/ga";
 
 interface Props {
   product: ProductDoc;
@@ -14,6 +15,7 @@ const stores = p.stores?.length || 1;
 
 <a
   href={`/produto/${p.slug}`}
+  data-ga-item={JSON.stringify(gaItemFromDoc(p))}
   class="lift group flex flex-col overflow-hidden rounded-2xl border border-brand-100/70 bg-white hover:border-brand-100"
 >
   <div class="zoom-frame relative flex aspect-square items-center justify-center overflow-hidden bg-paper p-4">

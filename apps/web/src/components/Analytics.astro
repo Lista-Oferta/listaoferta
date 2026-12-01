@@ -46,4 +46,118 @@ const GTM_ID = "GTM-5XHSZGPJ";
   };
   document.addEventListener("lo:consent", (e) => apply(e.detail));
   if (window.loConsent) apply(window.loConsent);
+
+  // ===== Eventos do GA4 (vão para a fila; só são enviados se o GTM carregar, ou seja, com consentimento) =====
+  const path = location.pathname;
+  const pageType =
+    path === "/" ? "home"
+    : path.startsWith("/produto/") ? "produto"
+    : path.startsWith("/busca") ? "busca"
+    : path.startsWith("/cupons") ? "cupons"
+    : path.startsWith("/loja/") ? "loja"
+    : path.startsWith("/blog") ? "blog"
+    : path === "/bio" ? "bio"
+    : path === "/links" ? "links"
+    : /^\/[a-z0-9-]+(\/[a-z0-9-]+)?\/?$/.test(path) ? "categoria"
+    : "outros";
+  window.loTrack = (name, params) => gtag("event", name, Object.assign({ page_type: pageType }, params || {}));
+
+  const item = (el) => {
+    try {
+      return JSON.parse(el.getAttribute("data-ga-item") || "null");
+    } catch {
+      return null;
+    }
+  };
+  const listOf = (el) => {
+    const box = el.closest("[data-ga-list]");
+    return box ? box.getAttribute("data-ga-list") : null;
+  };
+  const listId = (name) => name.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+
+  /** view_item_list de cada lista de produtos (até 20 itens), uma vez por lista. */
+  window.loTrackLists = (root) => {
+    const boxes = [];
+    if (root && root.matches && root.matches("[data-ga-list]")) boxes.push(root);
+    (root || document).querySelectorAll("[data-ga-list]").forEach((b) => boxes.push(b));
+    for (const box of boxes) {
+      const els = [...box.querySelectorAll("[data-ga-item]")];
+      const key = els.map((e) => e.getAttribute("href")).join("|");
+      if (!els.length || box.__gaKey === key) continue;
+      box.__gaKey = key;
+      const name = box.getAttribute("data-ga-list");
+      const items = els.slice(0, 20).map((e, i) => Object.assign({}, item(e), { index: i, item_list_name: name, item_list_id: listId(name) })).filter((x) => x.item_id);
+      loTrack("view_item_list", { item_list_id: listId(name), item_list_name: name, items });
+    }
+  };
+
+  const start = () => {
+    // eventos da página (view_item, search...)
+    document.querySelectorAll("script[data-ga-event]").forEach((s) => {
+      try {
+        const ev = JSON.parse(s.textContent || "{}");
+        if (ev.name) loTrack(ev.name, ev.params);
+      } catch {}
+    });
+    loTrackLists(document);
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+
+  // cliques (fase de captura: roda antes de abrir modal ou trocar de página)
+  document.addEventListener(
+    "click",
+    (e) => {
+      const t = e.target;
+      if (!(t instanceof Element)) return;
+      // ida para a loja (principal conversão)
+      const go = t.closest('a[href^="/go/"]');
+      if (go) {
+        const it = item(go) || {};
+        const price = Number(go.getAttribute("data-ga-price")) || it.price;
+        const store = go.getAttribute("data-ga-store") || it.affiliation;
+        loTrack("ir_para_loja", {
+          currency: "BRL",
+          value: price,
+          store,
+          item_id: it.item_id,
+          item_name: it.item_name,
+          link_type: go.getAttribute("href").split("/")[2] === "c" ? "cupom" : "oferta",
+          items: it.item_id ? [Object.assign({}, it, { price, affiliation: store })] : undefined,
+        });
+        return;
+      }
+      // cupom
+      const cp = t.closest("[data-coupon]");
+      if (cp) {
+        loTrack("revelar_cupom", {
+          coupon_id: cp.getAttribute("data-id"),
+          store: cp.getAttribute("data-store"),
+          coupon_title: (cp.getAttribute("data-title") || "").slice(0, 100),
+          has_code: !!cp.getAttribute("data-code"),
+          coupon_list: listOf(cp) || pageType,
+        });
+        return;
+      }
+      // botões da página de links (bio)
+      const lk = t.closest("[data-ga-link]");
+      if (lk) {
+        loTrack("clique_link", { link_label: lk.getAttribute("data-ga-link"), link_url: lk.getAttribute("href") });
+        return;
+      }
+      // produto escolhido numa lista
+      const a = t.closest("a[data-ga-item]");
+      if (a) {
+        const name = listOf(a);
+        const box = a.closest("[data-ga-list]");
+        const idx = box ? [...box.querySelectorAll("[data-ga-item]")].indexOf(a) : undefined;
+        loTrack("select_item", {
+          item_list_id: name ? listId(name) : undefined,
+          item_list_name: name || undefined,
+          items: [Object.assign({}, item(a), { index: idx, item_list_name: name || undefined })],
+        });
+      }
+    },
+    true,
+  );
 </script>

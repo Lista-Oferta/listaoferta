@@ -42,6 +42,12 @@ Toda divulgação de preço (De/Por, desconto) leva "Oferta válida enquanto dur
 ## LGPD
 Política em `/privacidade` (manter alinhada ao que o código coleta). Barra de cookies em `CookieConsent.astro`: scripts de estatística/marketing só carregam se `window.loConsent` permitir (evento `lo:consent`). Google Tag Manager (GA4 dentro dele) em `Analytics.astro`: Modo de Consentimento v2, tudo negado por padrão, GTM só carrega após aceitar Estatística/Marketing. Retenção: cron `lgpd_cleanup`.
 
+## GA4 (eventos)
+Script central em `components/Analytics.astro` (via `gtag`, Tag do Google no GTM). Marque no HTML, não escreva código por página:
+- `data-ga-item='{...}'` no link do produto (use `gaItem`/`gaItemFromDoc` de `lib/ga.ts`); `data-ga-list="Nome"` no contêiner da lista → `view_item_list` e `select_item`;
+- links `/go/` com `data-ga-store`/`data-ga-price` → `ir_para_loja` (conversão principal); `[data-coupon]` → `revelar_cupom`; `<GaEvent name params />` para eventos da página (`view_item`, `search`);
+- outros: `copiar_cupom`, `generate_lead` (alerta, sem e-mail), `filtrar`, `clique_link` (/links). Nunca enviar dado pessoal.
+
 ## Planejamento
 - **Roadmap e prioridades:** [docs/roadmap.md](docs/roadmap.md). Seguir a ordem das fases e marcar o status nos checkboxes.
 - Matching e deduplicação: [docs/plano-matching.md](docs/plano-matching.md)

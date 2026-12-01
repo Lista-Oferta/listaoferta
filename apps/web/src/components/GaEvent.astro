@@ -1,0 +1,11 @@
+---
+/** Evento do GA4 da página (ex.: view_item, search). Enviado pelo script central (Analytics.astro). */
+interface Props {
+  name: string;
+  params?: Record<string, unknown>;
+}
+const { name, params = {} } = Astro.props;
+const json = JSON.stringify({ name, params }).replace(/</g, "\\u003c");
+---
+
+<script type="application/json" data-ga-event set:html={json} />

@@ -41,7 +41,7 @@ if (ordem !== "relevancia") qs.set("ordem", ordem);
       <p class="font-display text-base font-bold text-brand-900">{titulo ?? "Ofertas de hoje"}</p>
       <a href={`/busca?${qs}`} class="shrink-0 text-sm font-semibold text-brand-600 hover:underline">Ver todas</a>
     </div>
-    <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-3" data-ga-list="Blog: ofertas">
       {hits.map((p) => <ProductCard product={p} />)}
     </div>
     <p class="mt-3 text-xs text-muted">{STOCK_NOTICE} Preços atualizados automaticamente várias vezes ao dia. Confira o valor final na loja.</p>

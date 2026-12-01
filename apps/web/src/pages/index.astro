@@ -9,6 +9,7 @@ import LogoLoop from "../components/LogoLoop.astro";
 import ProductImage from "../components/ProductImage.astro";
 import SearchBox from "../components/SearchBox";
 import { categoryUrl, getMenuCategories, getFeaturedStores, getStats } from "../lib/catalog";
+import { gaItemFromDoc } from "../lib/ga";
 import { PARTNER, getHomeCuration, getSection, getTrending, homeCoupons, pickHeroDeals } from "../lib/home";
 
 const [categories, curation, stats, stores] = await Promise.all([
@@ -81,10 +82,10 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
       {heroDeals.length > 0 && (
         <div class="relative hidden lg:block" data-enter aria-label="Ofertas do momento">
           <p class="mb-3 text-sm font-semibold text-brand-100">Ofertas do momento</p>
-          <ul class="space-y-3">
+          <ul class="space-y-3" data-ga-list="Ofertas do momento">
             {heroDeals.map((p, i) => (
               <li style={`margin-left:${i * 28}px`}>
-                <a href={`/produto/${p.slug}`} class="lift group flex items-center gap-4 rounded-2xl border border-white/10 bg-white/95 p-3 pr-5 text-brand-900 shadow-xl shadow-black/20 backdrop-blur">
+                <a href={`/produto/${p.slug}`} data-ga-item={JSON.stringify(gaItemFromDoc(p))} class="lift group flex items-center gap-4 rounded-2xl border border-white/10 bg-white/95 p-3 pr-5 text-brand-900 shadow-xl shadow-black/20 backdrop-blur">
                   <span class="zoom-frame flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-paper">
                     <ProductImage src={p.imageUrl} alt="" category={p.category} size={80} iconSize={32} eager class="zoom-img p-1" />
                   </span>
@@ -170,7 +171,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
         )}
       </nav>
       <div id="deals-grid" class="transition-opacity max-sm:[&_.grid>*:nth-child(n+9)]:hidden" aria-live="polite">
-        <DealsGrid products={dealProducts} />
+        <DealsGrid products={dealProducts} listName={`Vitrine: ${current?.key ?? "padrão"}`} />
       </div>
     </div>
 
@@ -283,6 +284,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
       try {
         const res = await fetch(`/partials/destaques?secao=${encodeURIComponent(sec)}`);
         grid.innerHTML = await res.text();
+        (window as unknown as { loTrackLists?: (r: Element) => void }).loTrackLists?.(grid);
         history.replaceState(null, "", `/?secao=${sec}#destaques`);
       } catch {
         location.href = a.href;
