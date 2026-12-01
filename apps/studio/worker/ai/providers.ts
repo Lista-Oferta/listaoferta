@@ -37,6 +37,8 @@ export interface ModelChoice {
   provider: ProviderKey;
   model: string;
   get: () => LanguageModel;
+  /** opções específicas do provedor (ex.: Gemini com raciocínio mínimo, para responder rápido) */
+  providerOptions?: Record<string, Record<string, unknown>>;
 }
 
 /** Fila de modelos a tentar, na ordem. */
@@ -46,7 +48,9 @@ export function textModels(env: Env): ModelChoice[] {
   for (const p of order) {
     if (p === "gemini" && clean(env.GEMINI_API_KEY)) {
       const google = createGoogleGenerativeAI({ apiKey: clean(env.GEMINI_API_KEY) });
-      for (const m of models(env.GEMINI_MODEL, ["gemini-3.5-flash", "gemini-2.5-flash"])) out.push({ provider: p, model: m, get: () => google(m) });
+      // 3.8 é o recomendado pelo Google; 3.5 e 3.5-lite de reserva (o 2.5 não está mais disponível para contas novas)
+      for (const m of models(env.GEMINI_MODEL, ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"]))
+        out.push({ provider: p, model: m, get: () => google(m), providerOptions: { google: { thinkingConfig: { thinkingLevel: "minimal" } } } });
     }
     if (p === "workersai" && env.AI) {
       const wai = createWorkersAI({ binding: env.AI });
