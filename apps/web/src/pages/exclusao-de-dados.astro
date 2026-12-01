@@ -1,0 +1,44 @@
+---
+/**
+ * Instruções de exclusão de dados (LGPD art. 18 e exigência da Meta para apps: "Data deletion instructions URL").
+ * Manter alinhada à /privacidade e ao que o código realmente guarda.
+ */
+import Base from "../layouts/Base.astro";
+
+const CONTACT = "contato@listaoferta.com.br";
+const UPDATED = "01/12/2026";
+Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400");
+---
+
+<Base
+  title="Exclusão de dados | ListaOferta"
+  description="Como pedir a exclusão dos seus dados no ListaOferta, incluindo alertas de preço e dados ligados ao Facebook e ao Instagram."
+  canonical={new URL("/exclusao-de-dados", Astro.site).href}
+>
+  <section class="hero-grid text-white">
+    <div class="mx-auto max-w-3xl px-4 py-10 md:py-14">
+      <h1 class="text-[1.9rem] font-bold leading-tight md:text-[2.6rem]">Exclusão de dados</h1>
+      <p class="mt-3 text-brand-100">Atualizada em {UPDATED}. Como apagar os seus dados no ListaOferta, de acordo com a LGPD.</p>
+    </div>
+  </section>
+
+  <article class="post-body mx-auto max-w-3xl px-4 py-10">
+    <h2>Quais dados podemos ter sobre você</h2>
+    <p>O ListaOferta funciona sem cadastro. O único dado pessoal que guardamos é o <strong>e-mail</strong> de quem cria um alerta de preço. Buscas e cliques são registrados <strong>sem identificar você</strong> (sem IP). Os detalhes estão na <a href="/privacidade">Política de Privacidade</a>.</p>
+
+    <h2>Alertas de preço: apagar na hora</h2>
+    <p>Todo e-mail de alerta tem o link <strong>"Cancelar alerta"</strong>. Ao clicar, o alerta e o seu e-mail são <strong>apagados imediatamente</strong>. Alertas não confirmados são apagados sozinhos em 7 dias.</p>
+
+    <h2>Facebook e Instagram</h2>
+    <p>Nosso app na Meta serve <strong>só para publicar ofertas nas páginas oficiais do ListaOferta</strong> (Instagram @listaofertas e Página do Facebook). Ele <strong>não oferece login com Facebook</strong> e <strong>não coleta dados de quem segue ou interage</strong> com as nossas páginas.</p>
+    <p>Mesmo assim, se você quiser confirmar que não temos nenhum dado seu ligado ao Facebook ou ao Instagram, ou pedir que apaguemos qualquer coisa, escreva para nós (veja abaixo). Você também pode remover apps conectados à sua conta em <strong>Facebook → Configurações e privacidade → Configurações → Apps e sites</strong>.</p>
+
+    <h2>Como pedir a exclusão</h2>
+    <ol>
+      <li>Envie um e-mail para <a href={`mailto:${CONTACT}?subject=Exclus%C3%A3o%20de%20dados`}>{CONTACT}</a> com o assunto <strong>"Exclusão de dados"</strong>.</li>
+      <li>Informe o e-mail usado no alerta de preço (se houver) ou o seu nome de usuário no Facebook/Instagram.</li>
+      <li>Apagamos os dados e confirmamos por e-mail em até <strong>15 dias</strong>.</li>
+    </ol>
+    <p>Você também pode pedir acesso, correção ou portabilidade dos seus dados, como prevê o art. 18 da LGPD, pelo mesmo e-mail.</p>
+  </article>
+</Base>
