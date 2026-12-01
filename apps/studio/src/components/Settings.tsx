@@ -204,6 +204,7 @@ function MetaCard() {
           </button>
         </>
       )}
+      <BioLink />
       <div className="rounded-xl bg-slate-50 p-3 text-sm">
         <label className="block">
           <span className="label">Grupo do Facebook (link)</span>
@@ -214,5 +215,23 @@ function MetaCard() {
       </div>
       {msg && <p className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-700"}`}>{msg.text}</p>}
     </section>
+  );
+}
+
+/** "Link na bio": página do site com as artes publicadas (atualiza sozinha). A Meta não deixa apps mudarem a bio. */
+export function BioLink({ compact = false }: { compact?: boolean }) {
+  const [copied, setCopied] = useState(false);
+  const url = "https://www.listaoferta.com.br/links";
+  return (
+    <div className={`rounded-xl border border-emerald-200 bg-emerald-50 text-sm ${compact ? "p-2" : "p-3"}`}>
+      <span className="label">Link da bio (coloque uma vez no Instagram e no Facebook)</span>
+      <div className="flex flex-wrap items-center gap-2">
+        <a href={url} target="_blank" rel="noreferrer" className="font-mono text-xs font-semibold text-emerald-800 underline">{url}</a>
+        <button className="btn-ghost !px-3 !py-1 text-xs" onClick={() => navigator.clipboard.writeText(url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); })}>
+          {copied ? "Copiado!" : "Copiar"}
+        </button>
+      </div>
+      {!compact && <p className="mt-1 text-xs text-slate-500">Página de links (site, cupons, KaBuM!, Instagram, Facebook, grupo) com as últimas artes publicadas, cada uma direto no produto. Atualiza sozinha.</p>}
+    </div>
   );
 }

@@ -109,7 +109,8 @@ async function publishPost(env: Env, brand: Brand, post: Post, targets: Target[]
     try {
       results[t] = t === "instagram"
         ? await publishInstagram(env, brand.social ?? {}, post.format, images, caption)
-        : await publishFacebook(env, brand.social ?? {}, post.format, images, caption);
+        : // no Facebook o link no texto é clicável: leva direto ao produto
+          await publishFacebook(env, brand.social ?? {}, post.format, images, `${caption}\n\n👉 Ver a oferta: ${post.product.url}${post.product.url.includes("?") ? "&" : "?"}utm_source=facebook&utm_medium=post`);
     } catch (e) {
       results[t] = { error: (e as Error).message, at: new Date().toISOString() };
     }

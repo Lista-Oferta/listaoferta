@@ -4,6 +4,7 @@ import { FORMATS, STYLES, TARGETS, type Brand, type Format, type Post, type Post
 import { fullCaption as captionOf } from "../../shared/caption";
 import { LIMITS } from "../../shared/copy-rules";
 import { api, getToken } from "../api";
+import { BioLink } from "./Settings";
 import { ratioOf, renderSvgs, svgToJpeg, svgToPng, toDataUrl } from "../render/render";
 
 const STATUS: Record<Post["status"], string> = {
@@ -352,6 +353,7 @@ export default function Editor({ id, brand, ai, onClose }: { id: string; brand: 
             {post.status === "agendado" && post.scheduled_at && (
               <p className="text-xs text-slate-600">Agendado para {new Date(post.scheduled_at).toLocaleString("pt-BR")}.</p>
             )}
+            <BioLink compact />
             {social.group_url && (
               <button className="btn-ghost w-full" disabled={!!busy || !svgs.length} onClick={toGroup}>
                 {busy === "grupo" ? "Preparando…" : "Postar no grupo do Facebook (manual)"}
