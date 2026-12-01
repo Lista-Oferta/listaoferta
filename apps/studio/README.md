@@ -23,7 +23,9 @@ Painel para criar posts de ofertas (Instagram) sempre no mesmo padrão visual.
 5. **Publicar:** no editor, escolha Instagram e/ou Página do Facebook, **agora** ou **agendado** (o cron confere a cada 10 min). Grupo do Facebook: só atalho manual (a Meta removeu a API de grupos em 2024).
 6. **Automático** (Configurações):
    - até **3 horários por dia** (Brasília), cada um com formato e chave **"Aprovar e publicar sozinho"** próprios;
-   - só cria post se a **foto do produto abrir** (senão pula para a próxima oferta);
+   - escolhe primeiro dos **destaques da home** ("Até R$ 500" e KaBuM; `fonte=destaques`), depois por desconto;
+   - **nunca comida nem medicamento** (filtrado na fonte: categoria e título);
+   - só cria post se a **foto abrir** e se a **oferta ainda existir** no site e na loja (`shared/link-check.ts`); a mesma checagem roda **antes de publicar** (produto buscado de novo): link quebrado não é publicado;
    - o Worker cria o post no horário (texto com IA); o **GitHub Actions** (`.github/workflows/studio-auto.yml`, aos 20 min de cada hora) gera a arte com os mesmos modelos (`scripts/auto-render.tsx`) e, se o horário publicar sozinho, aprova e publica;
    - **Rodar agora (teste)** cria 1 post na hora, que sempre espera aprovação;
    - nunca publica o mesmo produto duas vezes na mesma rede em 7 dias.
