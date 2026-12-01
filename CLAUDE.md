@@ -33,6 +33,8 @@ Toda divulgação de preço (De/Por, desconto) leva "Oferta válida enquanto dur
 - **Bio do Instagram/Facebook:** `/links` (página de links + últimas artes, cada uma direto no produto) e `/bio` (todas as artes publicadas). Dados: rpc `bio_posts`. No Facebook o post leva o link do produto no texto.
 - **Redes sociais:** `lib/social.ts` (rodapé e schema.org `sameAs`): Instagram @listaofertas, página e grupo no Facebook.
 - **Posts automáticos do Studio:** dos destaques da home, nunca comida/medicamento (`allowedForPost` em `lib/feed.ts`), e só com a oferta viva no site e na loja (checada ao criar e antes de publicar).
+- **Vitrines:** no máximo 2 produtos por loja (completa com mais da mesma loja só se faltar), prioridade para produto em mais de uma loja (`store_over` e bônus em `refresh_home_curation`); exclua itens técnicos/peças por `home_sections.exclude_terms`.
+- **Links mortos:** `apps/ingest/scripts/check-links.ts` (GitHub Actions diário, ~4 mil ofertas, as mais antigas primeiro) marca `offers.link_dead_at` quando a loja dá 404/410; o gatilho `offers_dead_link_guard` mantém essas ofertas fora do estoque mesmo que o feed insista. Para uma loja: `--store=nome`.
 - **Perfume do Cebolinha:** sempre na "Até R$ 500" quando existir (`home_sections.pin_terms`).
 - **Ofertas do momento (topo):** vagas fixas em `public.home_hero` (hoje: perfume do Cebolinha, kit teclado e mouse, notebook até R$ 4 mil), calculadas por `refresh_home_hero` (cron a cada 2 h). Sem vagas, cai no automático caro/médio/barato (`pickHeroDeals`).
 - **Cupons em destaque:** até 2 da KaBuM (o melhor + o de menor valor), depois 1 por loja — `homeCoupons`.
