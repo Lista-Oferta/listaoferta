@@ -83,3 +83,4 @@ export {
 export { createRakutenAdapter, rakutenStoreName, type RakutenConfig } from "./rakuten";
 export { parseCsv, csvObjects } from "./csv";
 export { decodeEntities, normalizeGtin, parseDiscount, slugify } from "./util";
+export { livePrice, type LivePrice } from "./live-price";
