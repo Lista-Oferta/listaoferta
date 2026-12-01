@@ -26,6 +26,7 @@ import { db } from "./db";
 import { clean, type Env } from "./env";
 import { sourceFor } from "./sources";
 import { discover, metaConfigured, publishFacebook, publishInstagram } from "./meta";
+import { dispatchRoutines, dispatchWorkflow } from "./github";
 import { fullCaption } from "../shared/caption";
 import { linkCheck } from "../shared/link-check";
 import { livePrice } from "../shared/live-price";
@@ -391,6 +392,7 @@ async function autoRun(env: Env, force = false): Promise<{ skipped?: string; cre
   // "Rodar agora": 1 post de teste, que sempre espera a sua aprovação
   if (force) {
     await make(slots[0]?.format ?? "feed", null, false);
+    if (created.length) await dispatchWorkflow(env, "studio-auto.yml");
     return { created, error };
   }
   const hourBrt = (new Date().getUTCHours() + 21) % 24;
@@ -402,7 +404,9 @@ async function autoRun(env: Env, force = false): Promise<{ skipped?: string; cre
     if (already.length) continue;
     await make(s.format, s.i, s.publish);
   }
-  // a arte e o "aprovar e publicar sozinho" ficam com o GitHub Actions (scripts/auto-render.tsx)
+  // a arte e o "aprovar e publicar sozinho" ficam com o GitHub Actions (scripts/auto-render.tsx),
+  // acionado aqui na hora: o agendamento do próprio GitHub atrasa horas
+  if (created.length) await dispatchWorkflow(env, "studio-auto.yml");
   return { created, error };
 }
 
@@ -422,5 +426,6 @@ export default {
   async scheduled(_c, env, ctx) {
     ctx.waitUntil(autoRun(env).then((r) => console.log("[studio] auto", JSON.stringify(r))));
     ctx.waitUntil(publishDue(env).then((r) => console.log("[studio] agendados", JSON.stringify(r))));
+    ctx.waitUntil(dispatchRoutines(env).then((r) => r.length && console.log("[studio] rotinas", r.join(" · "))));
   },
 } satisfies ExportedHandler<Env>;

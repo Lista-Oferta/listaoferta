@@ -25,6 +25,10 @@ export interface Env {
   META_ACCESS_TOKEN?: string;
   /** Versão da Graph API, ex.: v25.0 */
   META_GRAPH_VERSION?: string;
+  /** Token do GitHub (fine-grained, só este repositório, Actions: leitura e escrita) para acionar os workflows. Segredo. */
+  GITHUB_DISPATCH_TOKEN?: string;
+  /** dono/repositório (padrão Lista-Oferta/listaoferta) */
+  GITHUB_REPO?: string;
 }
 
 /** Remove BOM, espaços e aspas coladas por engano (ver apps/web/src/lib/env.ts). */
