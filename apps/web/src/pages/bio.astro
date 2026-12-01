@@ -1,0 +1,87 @@
+---
+/**
+ * "Link na bio" do Instagram/Facebook: as mesmas artes publicadas pelo Studio, da mais nova para a mais antiga,
+ * cada uma levando para a página do produto (com todas as lojas e os avisos). Dados: rpc bio_posts (só publicados).
+ * Endereço para colocar na bio: https://www.listaoferta.com.br/bio
+ */
+import Base from "../layouts/Base.astro";
+import { publicDb } from "../lib/db";
+import { STOCK_NOTICE } from "../lib/disclaimers";
+import { SOCIAL } from "../lib/social";
+
+interface BioPost {
+  id: string;
+  slug: string;
+  title: string;
+  image: string;
+  price: string | null;
+  old_price: string | null;
+  store: string | null;
+  published_at: string;
+}
+
+let posts: BioPost[] = [];
+const db = publicDb();
+if (db) {
+  const { data, error } = await db.rpc("bio_posts", { p_limit: 30 });
+  if (error) console.error("[bio]", error.message || error.code);
+  posts = (data as BioPost[] | null) ?? [];
+}
+const utm = "utm_source=instagram&utm_medium=bio";
+const group = SOCIAL.find((s) => s.key === "facebook-group");
+const when = (d: string) => {
+  const days = Math.floor((Date.now() - Date.parse(d)) / 86_400_000);
+  return days <= 0 ? "hoje" : days === 1 ? "ontem" : `há ${days} dias`;
+};
+
+// atualiza rápido quando sai post novo, sem pesar no banco
+Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=300, stale-while-revalidate=600");
+---
+
+<Base
+  title="Ofertas do Instagram | ListaOferta"
+  description="As ofertas que postamos no Instagram e no Facebook, com o link direto para cada uma."
+  canonical={new URL("/bio", Astro.site).href}
+  noindex
+>
+  <section class="hero-grid text-white">
+    <div class="mx-auto max-w-3xl px-4 py-7 text-center md:py-10">
+      <h1 class="text-2xl font-bold md:text-3xl">Ofertas do nosso Instagram</h1>
+      <p class="mt-1 text-sm text-brand-100">Toque na arte que você viu para ir direto à oferta.</p>
+      <nav class="mt-5 flex flex-wrap justify-center gap-2 text-sm" aria-label="Atalhos">
+        <a href={`/?${utm}`} class="press rounded-full bg-accent-500 px-4 py-2 font-bold text-brand-900">Ofertas do dia</a>
+        <a href={`/cupons?${utm}`} class="press rounded-full border border-white/25 px-4 py-2 font-semibold">Cupons</a>
+        <a href={`/?secao=tecnologia&${utm}#destaques`} class="press rounded-full border-2 border-[#c44400] bg-[#c44400] px-4 py-2 font-semibold">Ofertas KaBuM!</a>
+        {group && <a href={group.url} target="_blank" rel="noopener" class="press rounded-full border border-white/25 px-4 py-2 font-semibold">Grupo no Facebook</a>}
+      </nav>
+    </div>
+  </section>
+
+  <div class="mx-auto max-w-3xl px-3 py-6 md:px-4">
+    {posts.length ? (
+      <ul class="grid grid-cols-2 gap-3 md:grid-cols-3">
+        {posts.map((p) => (
+          <li>
+            <a href={`/produto/${p.slug}?${utm}`} class="lift group block overflow-hidden rounded-2xl border border-brand-100 bg-white">
+              <img src={p.image} alt={p.title} width="540" height="675" loading="lazy" decoding="async" class="aspect-[4/5] w-full bg-paper object-cover" />
+              <span class="block p-2.5">
+                <span class="line-clamp-2 text-[13px] font-medium leading-snug text-brand-900">{p.title}</span>
+                <span class="mt-1 flex items-baseline gap-1.5">
+                  {p.price && <span class="tnum font-display font-bold text-brand-900">{p.price}</span>}
+                  {p.old_price && <span class="tnum text-[11px] text-muted line-through">{p.old_price}</span>}
+                </span>
+                <span class="mt-0.5 block text-[11px] text-muted">{p.store ? `${p.store} · ` : ""}{when(p.published_at)}</span>
+                <span class="mt-2 block rounded-lg bg-brand-900 py-1.5 text-center text-xs font-bold text-white group-hover:bg-brand-600">Ver oferta</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <p class="rounded-2xl bg-brand-50 p-8 text-center text-sm text-muted">
+        As próximas ofertas do Instagram aparecem aqui. Enquanto isso, veja as <a href={`/?${utm}`} class="font-semibold text-brand-600 underline">ofertas do dia</a>.
+      </p>
+    )}
+    <p class="mt-6 text-center text-xs text-muted">Preços conferidos na hora da postagem; podem mudar nas lojas. {STOCK_NOTICE}</p>
+  </div>
+</Base>
