@@ -1,0 +1,35 @@
+# Rotina de preços: confere direto na loja o preço e o estoque das ofertas que aparecem (vitrines, topo,
+# posts recentes) e corrige o atraso dos feeds de afiliados. Leve: poucas centenas de ofertas, grava só o que mudou.
+name: Ofertas — atualizar preços em destaque
+
+on:
+  schedule:
+    - cron: "45 */3 * * *" # a cada 3 h
+  workflow_dispatch:
+
+concurrency:
+  group: prices-refresh
+  cancel-in-progress: false
+
+# Token do GitHub só com leitura
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @listaoferta/ingest...
+      - name: Conferir preços na loja
+        working-directory: apps/ingest
+        env:
+          SUPABASE_URL: https://bcavddmyxkodslzhlnzl.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: pnpm exec tsx scripts/refresh-prices.ts

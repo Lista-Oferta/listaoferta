@@ -28,9 +28,10 @@ import { sourceFor } from "./sources";
 import { discover, metaConfigured, publishFacebook, publishInstagram } from "./meta";
 import { fullCaption } from "../shared/caption";
 import { linkCheck } from "../shared/link-check";
+import { livePrice } from "../shared/live-price";
 import { clampCopy, ruleCopy } from "../shared/copy-rules";
 import { finalizeCopy } from "../shared/disclaimers";
-import { autoSlots, FORMATS, MAX_AUTO_SLOTS, STYLES, TARGETS, type AutoSlot, type Brand, type Format, type Post, type PostCopy, type PublishResult, type StyleKey, type Target } from "../shared/types";
+import { autoSlots, FORMATS, MAX_AUTO_SLOTS, STYLES, TARGETS, type AutoSlot, type Brand, type Format, type Post, type PostCopy, type PublishResult, type SourceProduct, type StyleKey, type Target } from "../shared/types";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const bad = (msg: string, status = 400) => json({ error: msg }, status);
@@ -64,19 +65,48 @@ async function imageOk(url: string | null | undefined) {
   }
 }
 
+/**
+ * Regra de todo post: confere na LOJA (não no nosso banco) se o produto existe, tem estoque e qual o preço.
+ * Se a loja informar o preço, o post usa o preço real (o feed de afiliado pode estar atrasado).
+ * Lojas que não informam (ex.: KaBuM bloqueia robôs) seguem com o preço do feed, que é atualizado todo dia.
+ */
+async function verifyAtStore(p: SourceProduct): Promise<{ ok: true; product: SourceProduct; changed: boolean } | { ok: false; reason: string }> {
+  const link = await linkCheck(p);
+  if (!link.ok) return { ok: false, reason: link.reason ?? "o produto saiu da loja" };
+  const live = p.storeUrl ? await livePrice(p.storeUrl).catch(() => null) : null;
+  if (!live) return { ok: true, product: p, changed: false };
+  if (!live.inStock || !live.price) return { ok: false, reason: "o produto está sem estoque na loja" };
+  if (Math.abs(live.price - p.price) < 0.01) return { ok: true, product: p, changed: false };
+  const listPrice = live.listPrice ?? (p.listPrice && p.listPrice > live.price ? p.listPrice : null);
+  return {
+    ok: true,
+    changed: true,
+    product: { ...p, price: live.price, listPrice, discountPct: listPrice ? Math.round((1 - live.price / listPrice) * 100) : 0 },
+  };
+}
+
 async function createPost(env: Env, brand: Brand, opts: { link?: string; auto?: boolean; format: Format; origin: "manual" | "auto"; style?: StyleKey; slot?: number | null; autoPublish?: boolean }) {
   const src = sourceFor(brand, clean(env.FEED_TOKEN));
   let product = null;
-  if (opts.link) product = await src.fromLink(opts.link);
-  else {
+  if (opts.link) {
+    product = await src.fromLink(opts.link);
+    // Regra (manual também): o produto precisa estar na loja, com estoque; o preço vem da loja
+    if (product) {
+      const v = await verifyAtStore(product);
+      if (!v.ok) throw Object.assign(new Error(`Não dá para postar: ${v.reason}.`), { status: 409 });
+      product = v.product;
+    }
+  } else {
     const exclude = await usedRefs(env, brand.id);
     // Regras do automático: destaques da home primeiro (sem comida/medicamento, filtrado na fonte);
-    // só cria se a foto abrir e se o produto ainda existir no site e na loja
+    // só cria se a foto abrir e se o produto estiver na loja, com estoque (preço corrigido pela loja)
     const base = { minDiscount: brand.auto.minDiscount ?? 25, minPrice: brand.auto.minPrice ?? 30, exclude, limit: 6 };
     for (const highlights of [true, false]) {
       for (const c of await src.suggest({ ...base, highlights })) {
-        if ((await imageOk(c.image)) && (await linkCheck(c)).ok) {
-          product = c;
+        if (!(await imageOk(c.image))) continue;
+        const v = await verifyAtStore(c);
+        if (v.ok) {
+          product = v.product;
           break;
         }
       }
@@ -107,10 +137,17 @@ async function publishPost(env: Env, brand: Brand, post: Post, targets: Target[]
   const d = db(env);
   // Regra: só publica se a oferta ainda existir (busca o produto de novo no site e confere site + loja)
   const fresh = await sourceFor(brand, clean(env.FEED_TOKEN)).fromLink(post.product_ref).catch(() => null);
-  const check = fresh ? await linkCheck(fresh) : { ok: false, reason: "o produto não está mais no site" };
-  if (!check.ok) {
-    const [saved] = await d.update<Post>("studio_posts", `id=eq.${post.id}`, { status: "erro", error: `Não publicado: ${check.reason}.` });
+  const check = fresh ? await verifyAtStore(fresh) : ({ ok: false, reason: "o produto não está mais no site" } as const);
+  const block = async (reason: string) => {
+    const [saved] = await d.update<Post>("studio_posts", `id=eq.${post.id}`, { status: "erro", error: `Não publicado: ${reason}.` });
     return saved!;
+  };
+  if (!check.ok) return block(check.reason);
+  // Regra: o preço da arte não pode estar abaixo do preço atual da loja (+1% de folga)
+  const artPrice = Number(String(post.copy.price ?? "").replace(/[^\d,]/g, "").replace(",", ".")) || post.product.price;
+  if (check.product.price > artPrice * 1.01) {
+    const brlF = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    return block(`o preço subiu de ${brlF(artPrice)} para ${brlF(check.product.price)} na loja; crie o post de novo`);
   }
   await d.update<Post>("studio_posts", `id=eq.${post.id}`, { status: "publicando", targets });
   const results: Partial<Record<Target, PublishResult>> = { ...post.publish_results };
