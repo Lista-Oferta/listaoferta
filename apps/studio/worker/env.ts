@@ -4,6 +4,8 @@ export interface Env {
   SUPABASE_SERVICE_ROLE_KEY: string;
   /** Senha de acesso ao painel (Bearer). */
   STUDIO_TOKEN: string;
+  /** Token do feed do site (/api/feed/*). Segredo, o mesmo FEED_TOKEN do apps/web. */
+  FEED_TOKEN?: string;
   /** IA de texto (ver worker/ai/providers.ts). Ordem: AI_PROVIDERS="gemini,workersai,groq,openrouter,openai" */
   AI_PROVIDERS?: string;
   /** Cloudflare Workers AI (binding, grátis, sem chave) */

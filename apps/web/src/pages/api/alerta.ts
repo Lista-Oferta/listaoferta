@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { serviceDb } from "../../lib/db";
 import { emailEnabled, emailLayout, esc, sendEmail } from "../../lib/email";
 import { formatPrice } from "../../lib/format";
+import { rateLimited, tooMany } from "../../lib/security";
 
 /**
  * Cria (ou atualiza) um alerta de preço e envia o e-mail de confirmação.
@@ -10,9 +11,16 @@ import { formatPrice } from "../../lib/format";
 export const POST: APIRoute = async ({ request, site }) => {
   const json = (body: object, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
   if (!emailEnabled()) return json({ ok: false, error: "Alertas indisponíveis no momento." }, 503);
-  // Só aceita envio do próprio site
-  const origin = request.headers.get("origin");
-  if (origin && site && new URL(origin).host !== site.host && !origin.includes("localhost")) return json({ ok: false, error: "Origem inválida." }, 403);
+  // Só aceita envio do próprio site (Origin obrigatório: o navegador sempre manda em POST)
+  let originHost = "";
+  try {
+    originHost = new URL(request.headers.get("origin") ?? "").hostname;
+  } catch {
+    return json({ ok: false, error: "Origem inválida." }, 403);
+  }
+  if (!site || (originHost !== site.hostname && originHost !== "localhost" && originHost !== "127.0.0.1")) return json({ ok: false, error: "Origem inválida." }, 403);
+  // Limite por IP (Cloudflare; o IP não é gravado)
+  if (await rateLimited(request, "ALERT_LIMITER")) return tooMany();
 
   let body: { email?: string; product?: string; target?: number | string; website?: string };
   try {
@@ -36,9 +44,24 @@ export const POST: APIRoute = async ({ request, site }) => {
   const { count } = await db.from("price_alerts").select("id", { count: "exact", head: true }).eq("email", email).eq("active", true);
   if ((count ?? 0) >= 30) return json({ ok: false, error: "Você já tem muitos alertas ativos." }, 429);
 
+  const DAY = 86_400_000;
+  const { data: existing } = await db.from("price_alerts").select("confirmed, confirm_sent_at").eq("email", email).eq("product_id", product.id).maybeSingle();
+  // Alerta já confirmado não é alterado por aqui (quem sabe o e-mail de alguém não muda o alerta dessa pessoa)
+  if (existing?.confirmed) return json({ ok: true, message: "Você já tem um alerta confirmado para este produto. Para mudar o preço, cancele pelo link do e-mail e crie de novo." });
+  // Não reenviar a confirmação por 24 h
+  if (existing?.confirm_sent_at && Date.now() - Date.parse(existing.confirm_sent_at) < DAY)
+    return json({ ok: true, message: "Já enviamos o e-mail de confirmação. Confira sua caixa de entrada e o spam." });
+  // No máximo 5 e-mails de confirmação por endereço a cada 24 h
+  const { count: sentToday } = await db
+    .from("price_alerts")
+    .select("id", { count: "exact", head: true })
+    .eq("email", email)
+    .gte("confirm_sent_at", new Date(Date.now() - DAY).toISOString());
+  if ((sentToday ?? 0) >= 5) return json({ ok: false, error: "Limite de alertas novos por hoje atingido. Tente amanhã." }, 429);
+
   const { data: alert, error } = await db
     .from("price_alerts")
-    .upsert({ email, product_id: product.id, target_price: target, active: true }, { onConflict: "email,product_id" })
+    .upsert({ email, product_id: product.id, target_price: target, active: true, confirm_sent_at: new Date().toISOString() }, { onConflict: "email,product_id" })
     .select("token, confirmed")
     .single();
   if (error || !alert) {

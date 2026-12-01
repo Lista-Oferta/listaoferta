@@ -16,6 +16,10 @@ concurrency:
   group: awin-feeds
   cancel-in-progress: false
 
+# Token do GitHub só com leitura (nenhum workflow precisa escrever no repositório)
+permissions:
+  contents: read
+
 jobs:
   import:
     runs-on: ubuntu-latest
@@ -37,6 +41,9 @@ jobs:
           AWIN_FEED_KEY: ${{ secrets.AWIN_FEED_KEY }}
           FEEDS: ${{ github.event.inputs.feeds }}
         run: |
+          # só números separados por espaço (evita injetar outros argumentos)
+          re='^[0-9 ]*$'
+          if ! [[ "$FEEDS" =~ $re ]]; then echo "FEEDS inválido"; exit 1; fi
           ARGS=""
           for f in $FEEDS; do ARGS="$ARGS --feed=$f"; done
           pnpm --filter @listaoferta/ingest awin:feeds -- $ARGS

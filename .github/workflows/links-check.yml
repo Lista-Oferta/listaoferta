@@ -20,6 +20,10 @@ concurrency:
   group: links-check
   cancel-in-progress: false
 
+# Token do GitHub só com leitura (nenhum workflow precisa escrever no repositório)
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -40,6 +44,13 @@ jobs:
           STORE: ${{ github.event.inputs.store }}
         working-directory: apps/ingest
         run: |
-          ARGS="--limit=$LIMIT"
-          if [ -n "$STORE" ]; then ARGS="$ARGS --store=$STORE"; fi
-          pnpm exec tsx scripts/check-links.ts $ARGS
+          # valida as entradas manuais (evita injetar outros argumentos)
+          re_n='^[0-9]+$'
+          re_s='^[A-Za-z0-9 -]*$'
+          if ! [[ "$LIMIT" =~ $re_n ]]; then echo "LIMIT inválido"; exit 1; fi
+          if ! [[ "$STORE" =~ $re_s ]]; then echo "STORE inválido"; exit 1; fi
+          if [ -n "$STORE" ]; then
+            pnpm exec tsx scripts/check-links.ts "--limit=$LIMIT" "--store=$STORE"
+          else
+            pnpm exec tsx scripts/check-links.ts "--limit=$LIMIT"
+          fi

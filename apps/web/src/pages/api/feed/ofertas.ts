@@ -1,12 +1,14 @@
 import type { APIRoute } from "astro";
 import { feedDeals, feedHighlights } from "../../../lib/feed";
+import { feedAuthorized } from "../../../lib/security";
 
 /**
  * GET /api/feed/ofertas?desconto_min=25&preco_min=30&limite=5&excluir=slug1,slug2[&fonte=destaques]
  * Ofertas boas para post automático. fonte=destaques: das vitrines da home (campeões de venda e KaBuM).
  * Sempre sem comida e sem medicamento (allowedForPost).
  */
-export const GET: APIRoute = async ({ url, site }) => {
+export const GET: APIRoute = async ({ url, site, request }) => {
+  if (!(await feedAuthorized(request))) return Response.json({ error: "Não autorizado" }, { status: 401 });
   const n = (k: string, d: number, max: number) => Math.min(max, Math.max(0, Number(url.searchParams.get(k)) || d));
   const exclude = (url.searchParams.get("excluir") ?? "").split(",").map((s) => s.trim()).filter((s) => /^[a-z0-9-]{1,200}$/.test(s));
   const opts = { minDiscount: n("desconto_min", 25, 90), minPrice: n("preco_min", 30, 100000), limit: n("limite", 5, 10) || 5, exclude };

@@ -13,6 +13,10 @@ concurrency:
   group: studio-auto
   cancel-in-progress: false
 
+# Token do GitHub só com leitura (nenhum workflow precisa escrever no repositório)
+permissions:
+  contents: read
+
 jobs:
   render:
     runs-on: ubuntu-latest
@@ -29,4 +33,5 @@ jobs:
         working-directory: apps/studio
         env:
           STUDIO_TOKEN: ${{ secrets.STUDIO_TOKEN }}
+          FEED_TOKEN: ${{ secrets.FEED_TOKEN }}
         run: pnpm exec tsx scripts/auto-render.tsx

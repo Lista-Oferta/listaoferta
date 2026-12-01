@@ -65,7 +65,7 @@ async function imageOk(url: string | null | undefined) {
 }
 
 async function createPost(env: Env, brand: Brand, opts: { link?: string; auto?: boolean; format: Format; origin: "manual" | "auto"; style?: StyleKey; slot?: number | null; autoPublish?: boolean }) {
-  const src = sourceFor(brand);
+  const src = sourceFor(brand, clean(env.FEED_TOKEN));
   let product = null;
   if (opts.link) product = await src.fromLink(opts.link);
   else {
@@ -106,7 +106,7 @@ async function createPost(env: Env, brand: Brand, opts: { link?: string; auto?: 
 async function publishPost(env: Env, brand: Brand, post: Post, targets: Target[]): Promise<Post> {
   const d = db(env);
   // Regra: só publica se a oferta ainda existir (busca o produto de novo no site e confere site + loja)
-  const fresh = await sourceFor(brand).fromLink(post.product_ref).catch(() => null);
+  const fresh = await sourceFor(brand, clean(env.FEED_TOKEN)).fromLink(post.product_ref).catch(() => null);
   const check = fresh ? await linkCheck(fresh) : { ok: false, reason: "o produto não está mais no site" };
   if (!check.ok) {
     const [saved] = await d.update<Post>("studio_posts", `id=eq.${post.id}`, { status: "erro", error: `Não publicado: ${check.reason}.` });
