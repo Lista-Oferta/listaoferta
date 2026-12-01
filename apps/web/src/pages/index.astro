@@ -29,7 +29,8 @@ const current = sections.find((x) => x.key === selected) ?? sections[0] ?? null;
 const poolKeys = [...new Set([current?.key, PARTNER.section, sections[0]?.key].filter(Boolean))] as string[];
 const [pools, trending] = await Promise.all([Promise.all(poolKeys.map((k) => getSection(k))), getTrending().catch(() => [] as string[])]);
 const dealProducts = pools[0] ?? [];
-const heroDeals = pickHeroDeals(pools.flat());
+// Vagas fixas do banco (home_hero); sem elas, caro + médio + barato automático
+const heroDeals = curation.hero.length >= 3 ? curation.hero.slice(0, 3) : pickHeroDeals([...curation.hero, ...pools.flat()]);
 // Cupons em destaque: até 2 da KaBuM! (o melhor + o de menor valor), depois 1 por loja, sem repetir
 const coupons = homeCoupons(curation.coupons, curation.partnerCoupons, 6);
 const isPartner = (key: string) => key === PARTNER.section;

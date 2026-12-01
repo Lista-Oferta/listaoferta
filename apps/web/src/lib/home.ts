@@ -34,11 +34,13 @@ async function readCache(keys: string[]) {
 
 export async function getHomeCuration() {
   const partnerKey = `coupons:store:${PARTNER.slug}`;
-  const base = await readCache(["coupons:home", "stores:featured", "sections", partnerKey]);
+  const base = await readCache(["coupons:home", "stores:featured", "sections", partnerKey, "hero"]);
   const sections = ((base.get("sections") as HomeSection[]) ?? []).filter(Boolean);
   return {
     coupons: (base.get("coupons:home") as Coupon[]) ?? [],
     partnerCoupons: (base.get(partnerKey) as Coupon[]) ?? [],
+    /** vagas fixas do topo (public.home_hero → refresh_home_hero) */
+    hero: (base.get("hero") as ProductDoc[]) ?? [],
     stores: (base.get("stores:featured") as FeaturedStore[]) ?? [],
     sections,
   };
