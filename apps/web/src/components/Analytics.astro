@@ -1,0 +1,49 @@
+---
+/**
+ * Google Tag Manager (GA4 configurado dentro do GTM) com o Modo de Consentimento v2 + LGPD:
+ * - tudo começa NEGADO; o GTM só é carregado depois que a pessoa aceita Estatística ou Marketing
+ *   na barra de cookies (CookieConsent.astro → window.loConsent / evento "lo:consent");
+ * - Estatística libera analytics_storage; Marketing libera ad_storage, ad_user_data e ad_personalization.
+ * Trocar o contêiner: GTM_ID abaixo.
+ */
+const GTM_ID = "GTM-5XHSZGPJ";
+---
+
+<script is:inline define:vars={{ GTM_ID }}>
+  window.dataLayer = window.dataLayer || [];
+  function gtag() {
+    dataLayer.push(arguments);
+  }
+  window.gtag = gtag;
+  gtag("consent", "default", {
+    analytics_storage: "denied",
+    ad_storage: "denied",
+    ad_user_data: "denied",
+    ad_personalization: "denied",
+    wait_for_update: 500,
+  });
+  gtag("js", new Date());
+
+  let loaded = false;
+  const apply = (c) => {
+    if (!c) return;
+    const g = (on) => (on ? "granted" : "denied");
+    gtag("consent", "update", {
+      analytics_storage: g(c.analytics),
+      ad_storage: g(c.marketing),
+      ad_user_data: g(c.marketing),
+      ad_personalization: g(c.marketing),
+    });
+    // só carrega o GTM com alguma permissão
+    if (!loaded && (c.analytics || c.marketing)) {
+      loaded = true;
+      dataLayer.push({ "gtm.start": Date.now(), event: "gtm.js" });
+      const s = document.createElement("script");
+      s.async = true;
+      s.src = "https://www.googletagmanager.com/gtm.js?id=" + GTM_ID;
+      document.head.appendChild(s);
+    }
+  };
+  document.addEventListener("lo:consent", (e) => apply(e.detail));
+  if (window.loConsent) apply(window.loConsent);
+</script>
