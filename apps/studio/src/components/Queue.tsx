@@ -7,6 +7,7 @@ const FILTERS: [string, string][] = [
   ["aguardando", "Aguardando aprovação"],
   ["rascunho", "Rascunhos"],
   ["aprovado", "Aprovados"],
+  ["agendado", "Agendados"],
   ["publicado", "Publicados"],
   ["descartado", "Descartados"],
 ];
@@ -15,6 +16,8 @@ const BADGE: Record<Post["status"], string> = {
   rascunho: "bg-slate-100 text-slate-700",
   aguardando: "bg-amber-100 text-amber-800",
   aprovado: "bg-emerald-100 text-emerald-800",
+  agendado: "bg-violet-100 text-violet-800",
+  publicando: "bg-sky-50 text-sky-700",
   publicado: "bg-sky-100 text-sky-800",
   descartado: "bg-slate-100 text-slate-400",
   erro: "bg-red-100 text-red-700",

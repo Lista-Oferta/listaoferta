@@ -33,7 +33,8 @@ export async function renderSvgs(input: RenderInput): Promise<string[]> {
   return Promise.all(slides(input).map((el) => satori(el, { width, height, fonts: f })));
 }
 
-export async function svgToPng(svg: string, width: number, height: number): Promise<Blob> {
+/** SVG → imagem. JPEG (fundo branco por baixo) é o que o Instagram aceita; PNG para baixar. */
+export async function svgToImage(svg: string, width: number, height: number, type: "image/png" | "image/jpeg" = "image/png"): Promise<Blob> {
   const img = new Image();
   img.decoding = "async";
   img.src = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(svg)));
@@ -41,9 +42,17 @@ export async function svgToPng(svg: string, width: number, height: number): Prom
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
-  canvas.getContext("2d")!.drawImage(img, 0, 0, width, height);
-  return new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error("falha ao gerar PNG"))), "image/png"));
+  const ctx = canvas.getContext("2d")!;
+  if (type === "image/jpeg") {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, width, height);
+  }
+  ctx.drawImage(img, 0, 0, width, height);
+  return new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(new Error("falha ao gerar a imagem"))), type, 0.92));
 }
+
+export const svgToPng = (svg: string, width: number, height: number) => svgToImage(svg, width, height, "image/png");
+export const svgToJpeg = (svg: string, width: number, height: number) => svgToImage(svg, width, height, "image/jpeg");
 
 /** Busca uma imagem pelo proxy do Studio e devolve data URL (o Satori embute no SVG). */
 export async function toDataUrl(url: string | null, token: string): Promise<string | null> {
