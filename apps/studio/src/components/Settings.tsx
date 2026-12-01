@@ -70,6 +70,27 @@ export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: AiI
             </label>
           ))}
         </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            className="btn-ghost"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              setMsg(null);
+              try {
+                const r = await api.autoRun();
+                setMsg({ ok: true, text: `Post automático criado (${r.created?.length ?? 0}). Veja em "Aguardando aprovação".` });
+              } catch (e) {
+                setMsg({ ok: false, text: (e as Error).message });
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Rodar agora (teste)
+          </button>
+          <span className="text-xs text-slate-500">Cria 1 post agora com os critérios acima, sem esperar o horário.</span>
+        </div>
         <div className="rounded-xl bg-slate-50 p-3 text-sm">
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={auto.publish} onChange={(e) => setAuto({ publish: e.target.checked })} /> Postar sozinho, sem aprovação

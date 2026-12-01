@@ -35,6 +35,7 @@ export const api = {
   background: (id: string) => call<{ post: Post }>(`posts/${id}/fundo`, { method: "POST" }),
   uploadImage: (id: string, n: number, img: Blob) => call<{ post: Post }>(`posts/${id}/imagens/${n}`, { method: "PUT", body: img, headers: { "Content-Type": img.type || "image/png" } }),
   publish: (id: string, targets: Target[], when?: string | null) => call<{ post: Post }>(`posts/${id}/publicar`, { method: "POST", body: JSON.stringify({ targets, when }) }),
+  autoRun: () => call<{ created?: string[] }>("auto/rodar", { method: "POST" }),
   meta: () => call<{ configured: boolean; social: Social }>("meta"),
   metaConnect: (page_id?: string) => call<{ configured: boolean; social: Social }>("meta/conectar", { method: "POST", body: JSON.stringify({ page_id }) }),
   metaGroup: (group_url: string) => call<{ configured: boolean; social: Social }>("meta/grupo", { method: "PUT", body: JSON.stringify({ group_url }) }),
