@@ -105,7 +105,18 @@ export async function getCoupons(opts: { limit?: number; storeSlug?: string } = 
     return [];
   }
   // Ordem pela nota de qualidade (coupons.score: desconto real, compra mínima, peso da loja)
-  return (data ?? []) as unknown as Coupon[];
+  return dedupeCoupons((data ?? []) as unknown as Coupon[]);
+}
+
+/** Regra: não repetir cupons (mesma loja + mesmo código, ou mesmo título quando não há código). */
+export function dedupeCoupons<T extends Pick<Coupon, "code" | "title" | "stores">>(list: T[]): T[] {
+  const seen = new Set<string>();
+  return list.filter((c) => {
+    const k = `${c.stores?.slug ?? ""}|${(c.code ?? c.title).trim().toLowerCase()}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
 }
 
 export function couponBadge(c: Pick<Coupon, "discount_type" | "discount_value">): string {
@@ -149,6 +160,7 @@ export async function getFeaturedStores(limit = 12) {
     .from("stores")
     .select("name, slug, logo_url")
     .not("logo_url", "is", null)
+    .eq("has_products", true) // regra: só lojas com produtos cadastrados
     .order("name")
     .limit(limit);
   return (data ?? []) as { name: string; slug: string; logo_url: string }[];

@@ -9,7 +9,7 @@ import LogoLoop from "../components/LogoLoop.astro";
 import ProductImage from "../components/ProductImage.astro";
 import SearchBox from "../components/SearchBox";
 import { categoryUrl, getMenuCategories, getFeaturedStores, getStats } from "../lib/catalog";
-import { getHomeCuration, getSection, getTrending } from "../lib/home";
+import { PARTNER, getHomeCuration, getSection, getTrending } from "../lib/home";
 
 const [categories, curation, stats, stores] = await Promise.all([
   getMenuCategories(),
@@ -26,7 +26,8 @@ const sections = curation.sections;
 const selected = Astro.url.searchParams.get("secao");
 const current = sections.find((x) => x.key === selected) ?? sections[0] ?? null;
 const [dealProducts, trending] = await Promise.all([getSection(current?.key), getTrending().catch(() => [] as string[])]);
-const coupons = curation.coupons.slice(0, 6);
+// Parceira principal (KaBuM!) primeiro nos cupons em destaque
+const coupons = [...curation.coupons].sort((a, b) => Number(b.stores?.slug === PARTNER.slug) - Number(a.stores?.slug === PARTNER.slug)).slice(0, 6);
 const heroDeals = dealProducts.filter((p) => p.imageUrl && p.minPrice).slice(0, 3);
 const brl = (n: number | null | undefined) => (n == null ? "" : Number(n).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
 const fmt = (n: number) => n.toLocaleString("pt-BR");

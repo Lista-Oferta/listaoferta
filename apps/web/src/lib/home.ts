@@ -58,6 +58,9 @@ export async function getSection(key: string | null | undefined): Promise<Produc
   return ((m.get(`section:${key}`) as ProductDoc[]) ?? []).slice(0, 16);
 }
 
+/** Loja parceira principal em tecnologia: prioridade na vitrine "Tecnologia em destaque" (boost_stores no banco) e 1º cupom da home. */
+export const PARTNER = { slug: "kabum", name: "KaBuM!" } as const;
+
 /** Texto do logo sobre a cor: claro ou escuro conforme a luminância do fundo. */
 export function isLight(hex: string) {
   const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
