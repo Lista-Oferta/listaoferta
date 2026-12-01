@@ -58,14 +58,20 @@ export async function getTrending(): Promise<string[]> {
 
 export async function getSection(key: string | null | undefined): Promise<ProductDoc[]> {
   if (!key) return [];
+  if (key === PARTNER.section) {
+    // Regra: "Ofertas KaBuM!" = 8 até R$ 500 + 8 acima, do mais barato ao mais caro
+    const cheapKey = `section:${PARTNER.cheapSection}`;
+    const m = await readCache([`section:${key}`, cheapKey]);
+    const cheap = ((m.get(cheapKey) as ProductDoc[]) ?? []).slice(0, 8);
+    const rest = ((m.get(`section:${key}`) as ProductDoc[]) ?? []).filter((p) => !cheap.some((c) => c.id === p.id));
+    return [...cheap, ...rest.slice(0, 16 - cheap.length)].sort((a, b) => Number(a.minPrice ?? 0) - Number(b.minPrice ?? 0));
+  }
   const m = await readCache([`section:${key}`]);
-  const list = ((m.get(`section:${key}`) as ProductDoc[]) ?? []).slice(0, 16);
-  // Regra: "Ofertas KaBuM!" do mais barato ao mais caro
-  return key === PARTNER.section ? [...list].sort((a, b) => Number(a.minPrice ?? 0) - Number(b.minPrice ?? 0)) : list;
+  return ((m.get(`section:${key}`) as ProductDoc[]) ?? []).slice(0, 16);
 }
 
 /** Loja parceira principal em tecnologia: prioridade na vitrine "Tecnologia em destaque" (boost_stores no banco) e 1º cupom da home. */
-export const PARTNER = { slug: "kabum", name: "KaBuM!", section: "tecnologia" } as const;
+export const PARTNER = { slug: "kabum", name: "KaBuM!", section: "tecnologia", cheapSection: "kabum-ate-500" } as const;
 
 /**
  * Regra dos cupons em destaque: até 2 da parceira (o de maior nota + o de menor valor, mais fácil de usar),
