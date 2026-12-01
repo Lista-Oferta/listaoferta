@@ -29,7 +29,7 @@ import { discover, metaConfigured, publishFacebook, publishInstagram } from "./m
 import { fullCaption } from "../shared/caption";
 import { clampCopy, ruleCopy } from "../shared/copy-rules";
 import { finalizeCopy } from "../shared/disclaimers";
-import { FORMATS, STYLES, TARGETS, type Brand, type Format, type Post, type PostCopy, type PublishResult, type StyleKey, type Target } from "../shared/types";
+import { autoSlots, FORMATS, MAX_AUTO_SLOTS, STYLES, TARGETS, type AutoSlot, type Brand, type Format, type Post, type PostCopy, type PublishResult, type StyleKey, type Target } from "../shared/types";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const bad = (msg: string, status = 400) => json({ error: msg }, status);
@@ -50,15 +50,35 @@ async function usedRefs(env: Env, brandId: string) {
   return rows.map((r) => r.product_ref);
 }
 
-async function createPost(env: Env, brand: Brand, opts: { link?: string; auto?: boolean; format: Format; origin: "manual" | "auto"; style?: StyleKey }) {
+/** A foto abre? (responde 200, é imagem e não está vazia/quebrada) */
+async function imageOk(url: string | null | undefined) {
+  if (!url || !/^https?:\/\//.test(url)) return false;
+  try {
+    const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (listaoferta-studio)" }, signal: AbortSignal.timeout(8000) });
+    if (!res.ok || !/^image\//.test(res.headers.get("content-type") ?? "")) return false;
+    const size = (await res.arrayBuffer()).byteLength;
+    return size > 3000;
+  } catch {
+    return false;
+  }
+}
+
+async function createPost(env: Env, brand: Brand, opts: { link?: string; auto?: boolean; format: Format; origin: "manual" | "auto"; style?: StyleKey; slot?: number | null; autoPublish?: boolean }) {
   const src = sourceFor(brand);
   let product = null;
   if (opts.link) product = await src.fromLink(opts.link);
   else {
     const exclude = await usedRefs(env, brand.id);
-    product = (await src.suggest({ minDiscount: brand.auto.minDiscount ?? 25, minPrice: brand.auto.minPrice ?? 30, exclude, limit: 1 }))[0] ?? null;
+    // Regra: o automático só cria post se a foto do produto abrir de verdade
+    const candidates = await src.suggest({ minDiscount: brand.auto.minDiscount ?? 25, minPrice: brand.auto.minPrice ?? 30, exclude, limit: 8 });
+    for (const c of candidates) {
+      if (await imageOk(c.image)) {
+        product = c;
+        break;
+      }
+    }
   }
-  if (!product) throw Object.assign(new Error(opts.link ? "Produto não encontrado ou sem oferta. Cole o link de um produto do ListaOferta." : "Nenhuma oferta nova encontrada com esses critérios."), { status: 404 });
+  if (!product) throw Object.assign(new Error(opts.link ? "Produto não encontrado ou sem oferta. Cole o link de um produto do ListaOferta." : "Nenhuma oferta nova com foto válida encontrada com esses critérios."), { status: 404 });
   const { copy, by, error, model } = await generateCopy(env, brand, product, opts.format);
   const post = await db(env).insert<Post>("studio_posts", {
     brand_id: brand.id,
@@ -71,6 +91,8 @@ async function createPost(env: Env, brand: Brand, opts: { link?: string; auto?: 
     copy,
     status: opts.origin === "auto" ? "aguardando" : "rascunho",
     error: error ? `Textos por regras (IA falhou: ${error})` : null,
+    auto_slot: opts.slot ?? null,
+    auto_publish: !!opts.autoPublish,
   });
   return { post, copyBy: by, model };
 }
@@ -127,16 +149,20 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       if (isStyle(b.style)) changes.style = b.style;
       if (b.auto && typeof b.auto === "object") {
         const a = b.auto;
+        // até 3 horários por dia, cada um com formato e "aprovar e publicar sozinho" próprios
+        const slots: AutoSlot[] = (Array.isArray(a.slots) ? a.slots : autoSlots({ ...brand.auto, ...a })).slice(0, MAX_AUTO_SLOTS).map((x) => ({
+          enabled: !!x.enabled,
+          hour: Math.min(23, Math.max(0, Math.round(Number(x.hour)) || 0)),
+          format: isFormat(x.format) ? x.format : "feed",
+          publish: !!x.publish,
+        }));
         changes.auto = {
           enabled: !!a.enabled,
-          perDay: Math.min(10, Math.max(1, Number(a.perDay) || 2)),
-          publish: !!a.publish,
           minDiscount: Math.min(90, Math.max(0, Number(a.minDiscount) || 25)),
           minPrice: Math.max(0, Number(a.minPrice) || 30),
-          formats: (Array.isArray(a.formats) ? a.formats.filter(isFormat) : ["feed"]) as Format[],
-          hour: Math.min(23, Math.max(0, Number(a.hour) || 11)),
+          slots,
+          targets: (Array.isArray(a.targets) ? a.targets.filter(isTarget) : ["instagram", "facebook"]) as Target[],
         };
-        if (!changes.auto.formats.length) changes.auto.formats = ["feed"];
       }
       if (b.ai && typeof b.ai === "object") changes.ai = { copy: b.ai.copy === "regras" ? "regras" : "auto", background: b.ai.background === "ia" ? "ia" : "modelo" };
       const [saved] = await d.update<Brand>("studio_brands", `id=eq.${brand.id}`, changes);
@@ -300,26 +326,33 @@ async function publishDue(env: Env) {
 async function autoRun(env: Env, force = false): Promise<{ skipped?: string; created?: string[]; error?: string }> {
   const brand = await getBrand(env);
   if (!brand.auto?.enabled && !force) return { skipped: "automático desligado" };
-  const hourBrt = (new Date().getUTCHours() + 21) % 24;
-  if (!force && hourBrt !== brand.auto.hour) return { skipped: `fora do horário (${hourBrt}h)` };
-  const today = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
-  const done = await db(env).select<{ id: string }>("studio_posts", `select=id&brand_id=eq.${brand.id}&origin=eq.auto&created_at=gte.${today}T03:00:00Z`);
+  const slots = autoSlots(brand.auto);
   const created: string[] = [];
   let error: string | undefined;
-  // "Rodar agora" cria sempre 1 (para testar), mesmo que a cota do dia já esteja cheia
-  const target = force ? done.length + 1 : brand.auto.perDay;
-  for (let i = done.length; i < target; i++) {
-    const format = brand.auto.formats[i % brand.auto.formats.length] ?? "feed";
+  const make = async (format: Format, slot: number | null, autoPublish: boolean) => {
     try {
-      const { post } = await createPost(env, brand, { auto: true, format, origin: "auto" });
+      const { post } = await createPost(env, brand, { auto: true, format, origin: "auto", slot, autoPublish });
       created.push(post.id);
     } catch (e) {
       console.error("[studio] auto", e);
       error = (e as Error).message;
-      break;
     }
+  };
+  // "Rodar agora": 1 post de teste, que sempre espera a sua aprovação
+  if (force) {
+    await make(slots[0]?.format ?? "feed", null, false);
+    return { created, error };
   }
-  // "postar sozinho" (brand.auto.publish) entra quando as artes forem geradas no servidor.
+  const hourBrt = (new Date().getUTCHours() + 21) % 24;
+  const due = slots.map((s, i) => ({ ...s, i })).filter((s) => s.enabled && s.hour === hourBrt);
+  if (!due.length) return { skipped: `nenhum horário às ${hourBrt}h` };
+  const today = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+  for (const s of due) {
+    const already = await db(env).select<{ id: string }>("studio_posts", `select=id&brand_id=eq.${brand.id}&origin=eq.auto&auto_slot=eq.${s.i}&created_at=gte.${today}T03:00:00Z&limit=1`);
+    if (already.length) continue;
+    await make(s.format, s.i, s.publish);
+  }
+  // a arte e o "aprovar e publicar sozinho" ficam com o GitHub Actions (scripts/auto-render.tsx)
   return { created, error };
 }
 

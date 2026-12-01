@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FORMATS, STYLES, type Brand, type Format, type Social, type StyleKey } from "../../shared/types";
+import { autoSlots, FORMATS, MAX_AUTO_SLOTS, STYLES, TARGETS, type AutoSlot, type Brand, type Format, type Social, type StyleKey, type Target } from "../../shared/types";
 import { api, type AiInfo } from "../api";
 
 export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: AiInfo; onSaved: (b: Brand) => void }) {
@@ -8,6 +8,13 @@ export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: AiI
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const auto = b.auto;
   const setAuto = (patch: Partial<Brand["auto"]>) => setB({ ...b, auto: { ...auto, ...patch } });
+  const slots = autoSlots(auto);
+  const setSlot = (i: number, s: AutoSlot) => {
+    const next = Array.from({ length: MAX_AUTO_SLOTS }, (_, k) => slots[k] ?? { enabled: false, hour: 11 + k * 4, format: "feed" as Format, publish: false });
+    next[i] = s;
+    setAuto({ slots: next });
+  };
+  const targets: Target[] = auto.targets?.length ? auto.targets : ["instagram", "facebook"];
 
   async function save() {
     setBusy(true);
@@ -49,26 +56,35 @@ export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: AiI
       <section className="card space-y-3">
         <p className="font-semibold">Modo automático</p>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={auto.enabled} onChange={(e) => setAuto({ enabled: e.target.checked })} /> Criar posts automaticamente todo dia
+          <input type="checkbox" checked={auto.enabled} onChange={(e) => setAuto({ enabled: e.target.checked })} /> Criar posts automaticamente todo dia (nos horários marcados abaixo)
         </label>
-        <div className="grid gap-3 sm:grid-cols-4">
-          <label><span className="label">Posts por dia</span><input type="number" min={1} max={10} className="field" value={auto.perDay} onChange={(e) => setAuto({ perDay: Number(e.target.value) })} /></label>
-          <label><span className="label">Horário (Brasília)</span><input type="number" min={0} max={23} className="field" value={auto.hour} onChange={(e) => setAuto({ hour: Number(e.target.value) })} /></label>
+        <div className="grid gap-3 sm:grid-cols-2">
           <label><span className="label">Desconto mínimo (%)</span><input type="number" min={0} max={90} className="field" value={auto.minDiscount} onChange={(e) => setAuto({ minDiscount: Number(e.target.value) })} /></label>
           <label><span className="label">Preço mínimo (R$)</span><input type="number" min={0} className="field" value={auto.minPrice} onChange={(e) => setAuto({ minPrice: Number(e.target.value) })} /></label>
         </div>
-        <span className="label">Formatos (alterna entre eles)</span>
-        <div className="flex flex-wrap gap-3 text-sm">
-          {(Object.keys(FORMATS) as Format[]).map((f) => (
-            <label key={f} className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={auto.formats.includes(f)}
-                onChange={(e) => setAuto({ formats: e.target.checked ? [...auto.formats, f] : auto.formats.filter((x) => x !== f) })}
-              />
-              {FORMATS[f].name}
-            </label>
-          ))}
+        <span className="label">Horários do dia (até {MAX_AUTO_SLOTS}, Brasília)</span>
+        <div className="space-y-2">
+          {Array.from({ length: MAX_AUTO_SLOTS }, (_, i) => {
+            const s = slots[i] ?? { enabled: false, hour: 11 + i * 4, format: "feed" as Format, publish: false };
+            return (
+              <div key={i} className={`grid items-center gap-3 rounded-xl border p-3 text-sm sm:grid-cols-[auto_110px_160px_1fr] ${s.enabled ? "border-slate-300" : "border-slate-200 opacity-70"}`}>
+                <label className="flex items-center gap-2 font-semibold">
+                  <input type="checkbox" checked={s.enabled} onChange={(e) => setSlot(i, { ...s, enabled: e.target.checked })} /> Post {i + 1}
+                </label>
+                <label className="flex items-center gap-2">
+                  às
+                  <input type="number" min={0} max={23} className="field !w-16" value={s.hour} onChange={(e) => setSlot(i, { ...s, hour: Number(e.target.value) })} />h
+                </label>
+                <select className="field" value={s.format} onChange={(e) => setSlot(i, { ...s, format: e.target.value as Format })}>
+                  {(Object.keys(FORMATS) as Format[]).map((f) => <option key={f} value={f}>{FORMATS[f].name}</option>)}
+                </select>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={s.publish} onChange={(e) => setSlot(i, { ...s, publish: e.target.checked })} />
+                  <span>Aprovar e publicar sozinho</span>
+                </label>
+              </div>
+            );
+          })}
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <button
@@ -92,11 +108,18 @@ export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: AiI
           <span className="text-xs text-slate-500">Cria 1 post agora com os critérios acima, sem esperar o horário.</span>
         </div>
         <div className="rounded-xl bg-slate-50 p-3 text-sm">
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={auto.publish} onChange={(e) => setAuto({ publish: e.target.checked })} /> Postar sozinho, sem aprovação
-          </label>
-          <p className="mt-1 text-xs text-slate-500">
-            Desligado: os posts automáticos ficam em "Aguardando aprovação". O "postar sozinho" entra quando as artes forem geradas no servidor (próxima etapa).
+          <span className="label">Onde publicar sozinho</span>
+          <div className="flex flex-wrap gap-3">
+            {(Object.keys(TARGETS) as Target[]).map((tg) => (
+              <label key={tg} className="flex items-center gap-2">
+                <input type="checkbox" checked={targets.includes(tg)} onChange={(e) => setAuto({ targets: e.target.checked ? [...targets, tg] : targets.filter((x) => x !== tg) })} />
+                {TARGETS[tg]}
+              </label>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-slate-500">
+            Com "Aprovar e publicar sozinho" ligado, o post daquele horário é criado, ganha a arte e é publicado sem passar por você (a arte é gerada em até 1 hora).
+            Desligado, ele fica em "Aguardando aprovação", já com a arte pronta. Nunca publica o mesmo produto duas vezes na mesma rede em 7 dias.
           </p>
         </div>
       </section>

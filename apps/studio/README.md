@@ -22,9 +22,11 @@ Painel para criar posts de ofertas (Instagram) sempre no mesmo padrão visual.
 4. **Editor:** prévia ao vivo, edição de todos os textos, troca de estilo, cores e formato, **Baixar PNG** e **Aprovar**. Aprovar gera as artes em **JPEG** (o Instagram só aceita JPEG) e salva no Storage com URL pública.
 5. **Publicar:** no editor, escolha Instagram e/ou Página do Facebook, **agora** ou **agendado** (o cron confere a cada 10 min). Grupo do Facebook: só atalho manual (a Meta removeu a API de grupos em 2024).
 6. **Automático** (Configurações):
-   - cria N posts por dia no horário escolhido;
-   - os posts ficam em "Aguardando aprovação";
-   - o "postar sozinho" entra quando as artes forem geradas no servidor (próxima etapa).
+   - até **3 horários por dia** (Brasília), cada um com formato e chave **"Aprovar e publicar sozinho"** próprios;
+   - só cria post se a **foto do produto abrir** (senão pula para a próxima oferta);
+   - o Worker cria o post no horário (texto com IA); o **GitHub Actions** (`.github/workflows/studio-auto.yml`, aos 20 min de cada hora) gera a arte com os mesmos modelos (`scripts/auto-render.tsx`) e, se o horário publicar sozinho, aprova e publica;
+   - **Rodar agora (teste)** cria 1 post na hora, que sempre espera aprovação;
+   - nunca publica o mesmo produto duas vezes na mesma rede em 7 dias.
 7. **Fundo com IA:** desligado e escondido no painel (código mantido em `worker/ai/background.ts` para ativar no futuro).
 
 ## Arquitetura (pronta para separar)
@@ -107,4 +109,4 @@ Pré-requisitos: Instagram **profissional** (Empresa ou Criador) ligado à **Pá
 
 ## Próximas etapas
 
-- **Artes no servidor + "postar sozinho":** gerar as artes sem abrir o editor (Satori + resvg, como em `scripts/render-node.tsx`) para o automático publicar sozinho.
+- Escolha dos produtos do automático com as regras da home (campeões de venda, foco em tecnologia/KaBuM).
