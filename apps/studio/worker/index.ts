@@ -16,6 +16,7 @@
  *   GET    /api/meta                      conexão com a Meta (Instagram + Página)
  *   POST   /api/meta/conectar {page_id?}  descobre Página e Instagram pelo token e salva
  *   PUT    /api/meta/grupo {group_url}    link do grupo (só atalho manual: a Meta não tem API de grupos)
+ *   POST   /api/auto/rodar                roda o automático agora (cria 1 post, ignora o horário)
  *   cron   (a cada 10 min) publica os agendados; na hora configurada, cria os posts do automático
  */
 import { generateBackground } from "./ai/background";
@@ -155,6 +156,12 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     return new Response(res.body, { headers: { "Content-Type": type, "Cache-Control": "private, max-age=86400" } });
   }
 
+  // ---- automático: rodar agora (teste)
+  if (parts[0] === "auto" && parts[1] === "rodar" && req.method === "POST") {
+    const r = await autoRun(env, true);
+    return r.error ? bad(r.error, 404) : json(r);
+  }
+
   // ---- conexão Meta
   if (parts[0] === "meta") {
     const brand = await getBrand(env);
@@ -240,8 +247,16 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     }
     if (parts[2] === "publicar" && req.method === "POST") {
       const b = await body<{ targets?: string[]; when?: string | null }>();
-      const targets = (b.targets ?? []).filter(isTarget);
-      if (!targets.length) return bad("Escolha onde publicar.");
+      // Regra: não duplicar. Destino já publicado neste post é ignorado...
+      const asked = (b.targets ?? []).filter(isTarget);
+      if (!asked.length) return bad("Escolha onde publicar.");
+      const targets = asked.filter((t) => !post.publish_results?.[t]?.id);
+      if (!targets.length) return bad(`Já publicado em: ${asked.map((t) => TARGETS[t]).join(" e ")}.`, 409);
+      // ...e o mesmo produto não sai de novo na mesma rede em 7 dias (outro post)
+      const since = new Date(Date.now() - 7 * 86400_000).toISOString();
+      const twins = await d.select<Post>("studio_posts", `select=id,publish_results&brand_id=eq.${brand.id}&product_ref=eq.${encodeURIComponent(post.product_ref)}&id=neq.${post.id}&published_at=gte.${since}`);
+      const dup = targets.filter((t) => twins.some((x) => x.publish_results?.[t]?.id));
+      if (dup.length) return bad(`Este produto já foi publicado nos últimos 7 dias em: ${dup.map((t) => TARGETS[t]).join(" e ")}.`, 409);
       if (!metaConfigured(env)) return bad("Conecte a Meta primeiro (Configurações).", 409);
       if (!post.images.length || !["aprovado", "agendado", "erro"].includes(post.status)) return bad("Aprove o post antes de publicar.", 409);
       if (b.when) {
@@ -282,26 +297,30 @@ async function publishDue(env: Env) {
 }
 
 /** Modo automático: na hora configurada (BRT), cria os posts do dia e deixa aguardando aprovação. */
-async function autoRun(env: Env) {
+async function autoRun(env: Env, force = false): Promise<{ skipped?: string; created?: string[]; error?: string }> {
   const brand = await getBrand(env);
-  if (!brand.auto?.enabled) return { skipped: "automático desligado" };
+  if (!brand.auto?.enabled && !force) return { skipped: "automático desligado" };
   const hourBrt = (new Date().getUTCHours() + 21) % 24;
-  if (hourBrt !== brand.auto.hour) return { skipped: `fora do horário (${hourBrt}h)` };
+  if (!force && hourBrt !== brand.auto.hour) return { skipped: `fora do horário (${hourBrt}h)` };
   const today = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
   const done = await db(env).select<{ id: string }>("studio_posts", `select=id&brand_id=eq.${brand.id}&origin=eq.auto&created_at=gte.${today}T03:00:00Z`);
   const created: string[] = [];
-  for (let i = done.length; i < brand.auto.perDay; i++) {
+  let error: string | undefined;
+  // "Rodar agora" cria sempre 1 (para testar), mesmo que a cota do dia já esteja cheia
+  const target = force ? done.length + 1 : brand.auto.perDay;
+  for (let i = done.length; i < target; i++) {
     const format = brand.auto.formats[i % brand.auto.formats.length] ?? "feed";
     try {
       const { post } = await createPost(env, brand, { auto: true, format, origin: "auto" });
       created.push(post.id);
     } catch (e) {
       console.error("[studio] auto", e);
+      error = (e as Error).message;
       break;
     }
   }
-  // "postar sozinho" (brand.auto.publish) entra junto com a conexão do Instagram (fase 2).
-  return { created };
+  // "postar sozinho" (brand.auto.publish) entra quando as artes forem geradas no servidor.
+  return { created, error };
 }
 
 export default {

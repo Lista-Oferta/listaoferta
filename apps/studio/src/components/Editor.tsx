@@ -147,11 +147,14 @@ export default function Editor({ id, brand, ai, onClose }: { id: string; brand: 
 
   const fullCaption = captionOf(copy);
   const social = brand.social ?? {};
+  // Regra: não duplicar. Destino já publicado fica travado.
+  const done = (t: Target) => !!post.publish_results?.[t]?.id;
+  const pending = targets.filter((t) => !done(t));
   const canPublish = !!meta?.configured && post.images.length > 0 && ["aprovado", "agendado", "erro"].includes(post.status);
   const publish = () =>
     run("publicar", async () => {
       const at = when ? new Date(when).toISOString() : null;
-      const { post: p } = await api.publish(post.id, targets, at);
+      const { post: p } = await api.publish(post.id, pending, at);
       setPost(p);
       setMsg(
         p.status === "agendado"
@@ -319,9 +322,10 @@ export default function Editor({ id, brand, ai, onClose }: { id: string; brand: 
                 <div className="flex flex-wrap gap-3 text-sm">
                   {(Object.keys(TARGETS) as Target[]).map((t) => (
                     <label key={t} className="flex items-center gap-2">
-                      <input type="checkbox" checked={targets.includes(t)} onChange={(ev) => setTargets(ev.target.checked ? [...targets, t] : targets.filter((x) => x !== t))} />
+                      <input type="checkbox" disabled={done(t)} checked={!done(t) && targets.includes(t)} onChange={(ev) => setTargets(ev.target.checked ? [...targets, t] : targets.filter((x) => x !== t))} />
                       {TARGETS[t]}
                       {t === "instagram" && social.ig_username ? ` (@${social.ig_username})` : ""}
+                      {done(t) && <span className="text-xs text-emerald-700">(já publicado)</span>}
                     </label>
                   ))}
                 </div>
@@ -329,7 +333,7 @@ export default function Editor({ id, brand, ai, onClose }: { id: string; brand: 
                   <span className="label">Quando (vazio = agora)</span>
                   <input type="datetime-local" className="field" value={when} onChange={(ev) => setWhen(ev.target.value)} />
                 </label>
-                <button className="btn-accent w-full" disabled={!!busy || !canPublish || !targets.length} onClick={publish}>
+                <button className="btn-accent w-full" disabled={!!busy || !canPublish || !pending.length} onClick={publish}>
                   {busy === "publicar" ? "Publicando…" : when ? "Agendar" : "Publicar agora"}
                 </button>
                 {!canPublish && <p className="text-xs text-slate-500">Aprove o post antes (gera as imagens em JPEG).</p>}
