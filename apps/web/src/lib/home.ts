@@ -66,9 +66,21 @@ export async function getSection(key: string | null | undefined): Promise<Produc
     const rest = ((m.get(`section:${key}`) as ProductDoc[]) ?? []).filter((p) => !cheap.some((c) => c.id === p.id));
     return [...cheap, ...rest.slice(0, 16 - cheap.length)].sort((a, b) => Number(a.minPrice ?? 0) - Number(b.minPrice ?? 0));
   }
+  if (key === "destaques") {
+    // Regra: "Destaques do dia" = 3 produtos de cada persona, intercalados (ela 30, gamer, ela 50+, ele 30–50)
+    const keys = PERSONAS.map((p) => `section:${p}`);
+    const m = await readCache(keys);
+    const lists = keys.map((k) => ((m.get(k) as ProductDoc[]) ?? []).slice(0, 3));
+    const out: ProductDoc[] = [];
+    for (let i = 0; i < 3; i++) for (const l of lists) if (l[i] && !out.some((x) => x.id === l[i]!.id)) out.push(l[i]!);
+    return out;
+  }
   const m = await readCache([`section:${key}`]);
   return ((m.get(`section:${key}`) as ProductDoc[]) ?? []).slice(0, 16);
 }
+
+/** Personas (vitrines ocultas em home_sections) que montam os "Destaques do dia". */
+export const PERSONAS = ["persona-ela-30", "persona-gamer", "persona-ela-50", "persona-ele-30-50"] as const;
 
 /** Loja parceira principal em tecnologia: prioridade na vitrine "Tecnologia em destaque" (boost_stores no banco) e 1º cupom da home. */
 export const PARTNER = { slug: "kabum", name: "KaBuM!", section: "tecnologia", cheapSection: "kabum-ate-500" } as const;

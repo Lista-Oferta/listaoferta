@@ -98,7 +98,7 @@ const BLOCKED_TITLE = /(^|[^a-zà-ú])(comprimidos?|c[aá]psulas?|xarope|rem[eé
 export const allowedForPost = (p: FeedProduct) => !(p.rootCategory && BLOCKED_ROOTS.has(p.rootCategory)) && !BLOCKED_TITLE.test(p.title);
 
 /** Vitrines da home usadas como "destaques" no automático (campeões de venda e KaBuM). */
-const HIGHLIGHT_KEYS = ["section:ate-500", "section:kabum-ate-500", "section:tecnologia"];
+const HIGHLIGHT_KEYS = ["section:persona-ela-30", "section:persona-gamer", "section:persona-ela-50", "section:persona-ele-30-50", "section:ate-500", "section:kabum-ate-500", "section:tecnologia"];
 
 /** Candidatos dos destaques da home (já curados); sem filtro de desconto. */
 export async function feedHighlights(opts: { minPrice: number; exclude: string[]; limit: number }, site: URL) {
