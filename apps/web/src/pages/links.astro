@@ -80,6 +80,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=300, s
           <li>
             <a
               href={l.href}
+              data-ga-link={l.label}
               target={l.ext ? "_blank" : undefined}
               rel={l.ext ? "noopener" : undefined}
               class={`press flex min-h-16 items-center gap-3 rounded-2xl px-4 py-3 shadow-lg shadow-black/20 transition ${
@@ -103,10 +104,10 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=300, s
             <h2 id="h-ult" class="font-display text-base font-bold">Últimas ofertas postadas</h2>
             <a href={`/bio?${utm}`} class="text-xs font-semibold text-accent-200 underline">ver todas</a>
           </div>
-          <ul class="grid grid-cols-3 gap-2">
+          <ul class="grid grid-cols-3 gap-2" data-ga-list="Links: últimas postadas">
             {posts.map((p) => (
               <li>
-                <a href={`/produto/${p.slug}?${utm}`} class="press block overflow-hidden rounded-xl bg-white" title={p.title}>
+                <a href={`/produto/${p.slug}?${utm}`} data-ga-item={JSON.stringify({ item_id: p.slug, item_name: p.title.slice(0, 100) })} class="press block overflow-hidden rounded-xl bg-white" title={p.title}>
                   <img src={p.image} alt={p.title} width="240" height="300" loading="lazy" decoding="async" class="aspect-[4/5] w-full object-cover" />
                   {p.price && <span class="tnum block bg-white px-1.5 py-1 text-center text-[11px] font-bold text-brand-900">{p.price}</span>}
                 </a>

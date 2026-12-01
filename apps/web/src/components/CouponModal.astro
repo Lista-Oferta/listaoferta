@@ -65,6 +65,9 @@ import { COUPON_NOTICE, STOCK_NOTICE } from "../lib/disclaimers";
       codeInput.value = d.code ?? "";
       copyBtn.textContent = "Copiar";
       ($<HTMLAnchorElement>("cm-go")).href = `/go/c/${d.id}`;
+      $("cm-go").dataset.gaStore = d.store ?? ""; // GA4: ir_para_loja com a loja do cupom
+      copyBtn.dataset.store = d.store ?? "";
+      copyBtn.dataset.id = d.id ?? "";
       $("cm-go").textContent = d.code ? "Ir para a loja e usar o cupom" : "Ativar oferta na loja";
       modal.showModal();
       history.replaceState(null, "", `#cupom-${d.id}`);
@@ -76,6 +79,7 @@ import { COUPON_NOTICE, STOCK_NOTICE } from "../lib/disclaimers";
     });
 
     copyBtn.addEventListener("click", async () => {
+      (window as unknown as { loTrack?: (n: string, p: object) => void }).loTrack?.("copiar_cupom", { coupon_id: copyBtn.dataset.id, store: copyBtn.dataset.store });
       try {
         await navigator.clipboard.writeText(codeInput.value);
       } catch {

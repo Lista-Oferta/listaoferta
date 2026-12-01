@@ -10,6 +10,7 @@ import { STOCK_NOTICE } from "../lib/disclaimers";
  *  3. loja · categoria (na busca)
  */
 import ProductCard from "./ProductCard.astro";
+import GaEvent from "./GaEvent.astro";
 import {
   DISCOUNT_STEPS,
   FACETS,
@@ -38,6 +39,15 @@ interface Props {
 }
 
 const { params, result, error, action, hiddenFacet, categorySlug } = Astro.props;
+
+// GA4: nome da lista e filtros em uso (para ver quais filtros as pessoas usam)
+const gaList = params.q ? "Busca" : action.startsWith("/loja/") ? `Loja: ${action.slice(6)}` : `Categoria: ${action.replace(/^\//, "") || "todas"}`;
+const gaFilters = (() => {
+  const u = new URL(Astro.url);
+  ["q", "pagina", "ordem"].forEach((k) => u.searchParams.delete(k));
+  [...u.searchParams.keys()].filter((k) => /^(utm_|gclid|fbclid)/.test(k)).forEach((k) => u.searchParams.delete(k));
+  return decodeURIComponent(u.searchParams.toString()).slice(0, 100);
+})();
 
 function urlWith(changes: Record<string, string | string[] | null>) {
   const u = new URL(Astro.url);
@@ -98,6 +108,9 @@ const activeChips: { label: string; href: string }[] = [
 const clearHref = params.q ? `${action}?q=${encodeURIComponent(params.q)}` : action;
 const SHOW = 8;
 ---
+
+{params.q && result && <GaEvent name="search" params={{ search_term: params.q.slice(0, 100), results: result.totalHits, item_list_name: gaList }} />}
+{gaFilters && <GaEvent name="filtrar" params={{ filtros: gaFilters, item_list_name: gaList }} />}
 
 {
   !result && !error && (
@@ -317,7 +330,7 @@ const SHOW = 8;
         {result.hits.length === 0 ? (
           <p class="py-16 text-center text-muted">Nenhum produto encontrado. Tente outros termos ou remova filtros.</p>
         ) : (
-          <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-ga-list={gaList}>
             {result.hits.map((p) => <ProductCard product={p} />)}
           </div>
           <p class="mt-4 text-xs text-muted">{STOCK_NOTICE}</p>
