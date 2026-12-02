@@ -13,6 +13,10 @@ on:
         description: "Rodar mesmo com o automático desligado"
         required: false
         default: "false"
+      override:
+        description: "Gerar mesmo que já tenha saído post hoje"
+        required: false
+        default: "false"
 
 concurrency:
   group: blog-auto
@@ -46,4 +50,5 @@ jobs:
           # entradas manuais passam por variável (nunca direto no comando)
           TOPIC: ${{ github.event.inputs.topic }}
           FORCE: ${{ github.event.inputs.force }}
+          OVERRIDE: ${{ github.event.inputs.override }}
         run: pnpm exec tsx scripts/blog-generate.ts

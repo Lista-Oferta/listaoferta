@@ -126,7 +126,7 @@ const ctx = await http<{ keywords: string[]; titles: string[]; categories: { slu
 
 const todayBrt = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
 const postedToday = ctx.posts.some((p) => p.status !== "descartado" && new Date(new Date(p.publish_at).getTime() - 3 * 3600_000).toISOString().slice(0, 10) === todayBrt);
-if (postedToday && !DRY) {
+if (postedToday && !DRY && env("OVERRIDE") !== "true") {
   log("já existe post do blog hoje (máximo 1 por dia). Nada a fazer.");
   process.exit(0);
 }
