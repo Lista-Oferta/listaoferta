@@ -12,7 +12,7 @@
  * worker/ai/providers.ts), PEXELS_API_KEY (opcional). Uso: tsx scripts/blog-generate.ts [--force] [--topic="..."] [--dry-run]
  */
 import { existsSync, readFileSync } from "node:fs";
-import sharp from "sharp";
+import { searchPhotos, storePhoto } from "./blog-photos";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { textModels, type ModelChoice } from "../worker/ai/providers";
@@ -118,56 +118,6 @@ async function products(q: string, categoria?: string, de?: number, ate?: number
   return (await http<{ items: Item[] }>(`${SITE}/api/feed/blog/produtos?${qs}`, { token: env("FEED_TOKEN") })).items;
 }
 
-// ---------- fotos (banco gratuito → WebP no Storage)
-interface Photo { url: string; alt: string; credit: string; creditUrl: string }
-/** Tenta a busca inteira e depois versões mais curtas ("gamer headset desk" → "gamer headset" → "gamer"). */
-async function searchPhotos(query: string, n: number): Promise<Photo[]> {
-  const words = query.trim().split(/\s+/);
-  for (let k = words.length; k >= 1; k--) {
-    const found = await searchPhotosOnce(words.slice(0, k).join(" "), n);
-    if (found.length) return found;
-  }
-  return [];
-}
-async function searchPhotosOnce(query: string, n: number): Promise<Photo[]> {
-  const key = env("PEXELS_API_KEY");
-  if (key) {
-    const r = await fetch(`https://api.pexels.com/v1/search?${new URLSearchParams({ query, per_page: "15", orientation: "landscape", locale: "pt-BR" })}`, { headers: { Authorization: key } });
-    if (r.ok) {
-      const j = (await r.json()) as { photos?: { src: { large2x: string }; alt: string; photographer: string; photographer_url: string; width: number }[] };
-      const list = (j.photos ?? []).filter((p) => p.width >= 1200).map((p) => ({ url: p.src.large2x, alt: p.alt, credit: `${p.photographer} / Pexels`, creditUrl: p.photographer_url }));
-      if (list.length) return list.slice(0, n);
-    } else log(`Pexels ${r.status}`);
-  }
-  // Openverse (sem chave): só licenças de uso comercial
-  const r = await fetch(`https://api.openverse.org/v1/images/?${new URLSearchParams({ q: query, license_type: "commercial", page_size: "20", mature: "false" })}`, { headers: { "User-Agent": "listaoferta-blog/1.0" } });
-  if (!r.ok) return [];
-  const j = (await r.json()) as { results?: { url: string; title: string; creator?: string; foreign_landing_url: string; license: string; width?: number; height?: number }[] };
-  return (j.results ?? [])
-    .filter((p) => (p.width ?? 0) >= 1000 && (p.height ?? 0) > 0 && (p.width ?? 0) / (p.height ?? 1) >= 1.2 && /^https:\/\//.test(p.url))
-    .slice(0, n)
-    .map((p) => ({ url: p.url, alt: p.title, credit: `${p.creator ?? "Autor"} (${p.license.toUpperCase()}) via Openverse`, creditUrl: p.foreign_landing_url }));
-}
-
-async function storePhoto(photo: Photo, path: string, w: number, h: number): Promise<string | null> {
-  try {
-    const res = await fetch(photo.url, { headers: { "User-Agent": "listaoferta-blog/1.0" }, signal: AbortSignal.timeout(30_000) });
-    if (!res.ok) return null;
-    const webp = await sharp(Buffer.from(await res.arrayBuffer())).resize(w, h, { fit: "cover", position: "attention" }).webp({ quality: 78 }).toBuffer();
-    if (DRY) return photo.url;
-    const up = await fetch(`${SUPA}/storage/v1/object/blog/${path}`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${env("SUPABASE_SERVICE_ROLE_KEY")}`, "Content-Type": "image/webp", "x-upsert": "true", "Cache-Control": "max-age=31536000" },
-      body: new Uint8Array(webp),
-    });
-    if (!up.ok) throw new Error(`storage ${up.status} ${await up.text()}`);
-    return `${SUPA}/storage/v1/object/public/blog/${path}`;
-  } catch (e) {
-    log(`foto falhou: ${(e as Error).message}`);
-    return null;
-  }
-}
-
 // ---------- 0. contexto
 const { brand } = await studio<{ brand: Brand }>("marca");
 const cfg: BlogConfig = { ...DEFAULT_BLOG, ...(brand.blog ?? {}) };
@@ -202,7 +152,8 @@ const PLAN = z.object({
   siteCategory: z.string().describe("slug de uma categoria da lista, ou vazio"),
   priceMin: z.number().describe("preço mínimo para cortar acessórios (0 se não precisar)"),
   priceMax: z.number().describe("preço máximo (0 se não precisar)"),
-  imageQuery: z.string().describe("busca em INGLÊS para foto de banco de imagens, 2 a 3 palavras, do mais importante para o menos (ex.: 'air fryer kitchen')"),
+  imageQuery: z.string().describe("tema AMPLO em INGLÊS para foto de banco de imagens, 1 a 2 palavras, a cena/estilo de vida e não o produto (ex.: headset → 'gamer'; air fryer → 'kitchen cooking'; tênis → 'running'; presentes → 'christmas gifts')"),
+  imageQueryAlt: z.string().describe("outro tema amplo em INGLÊS, 1 palavra (ex.: 'gaming', 'food', 'sport', 'shopping')"),
   angle: z.string().describe("ângulo do post em 1 frase (o que o leitor vai aprender)"),
 });
 type Plan = z.infer<typeof PLAN>;
@@ -359,14 +310,14 @@ for (let i = 0; i < 2; i++) {
 
 // ---------- 4. fotos
 const slug = norm(plan.keyword).replace(/\s+/g, "-").slice(0, 80);
-const photos = await searchPhotos(plan.imageQuery, 3);
-log(`${photos.length} foto(s) para "${plan.imageQuery}"`);
+const photos = await searchPhotos([plan.imageQuery, plan.imageQueryAlt], 3, log);
+log(`${photos.length} foto(s)`);
 const stamp = Date.now().toString(36);
-const cover = photos[0] ? await storePhoto(photos[0], `${slug}/${stamp}-capa.webp`, 1200, 630) : null;
+const cover = photos[0] ? await storePhoto(photos[0], `${slug}/${stamp}-capa.webp`, 1200, 630, DRY).catch(() => null) : null;
 const inline: { url: string; alt: string; credit: string }[] = [];
 for (const [n, ph] of photos.slice(1).entries()) {
-  const url = await storePhoto(ph, `${slug}/${stamp}-${n + 1}.webp`, 1200, 675);
-  if (url) inline.push({ url, alt: ph.alt || `${plan.searchQuery} (foto ilustrativa)`, credit: ph.credit });
+  const url = await storePhoto(ph, `${slug}/${stamp}-${n + 1}.webp`, 1200, 675, DRY).catch(() => null);
+  if (url) inline.push({ url, alt: `${plan.keyword}: ${n === 0 ? "dicas para escolher" : "como economizar"}`, credit: ph.credit });
 }
 const body = assemble(art, inline);
 const words = countWords(body);

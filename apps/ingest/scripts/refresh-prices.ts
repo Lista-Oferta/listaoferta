@@ -29,10 +29,42 @@ const { data: posts } = await db.from("studio_posts").select("product_ref").gte(
 for (const p of (posts ?? []) as { product_ref: string }[]) slugs.add(p.product_ref);
 
 const ids: string[] = [];
+const imgs: { id: string; image_url: string | null }[] = [];
 const slugList = [...slugs];
 for (let i = 0; i < slugList.length; i += 200) {
-  const { data } = await db.from("products").select("id").in("slug", slugList.slice(i, i + 200));
-  ids.push(...((data ?? []) as { id: string }[]).map((r) => r.id));
+  const { data } = await db.from("products").select("id, image_url").in("slug", slugList.slice(i, i + 200));
+  const rows = (data ?? []) as { id: string; image_url: string | null }[];
+  ids.push(...rows.map((r) => r.id));
+  imgs.push(...rows);
+}
+
+// 1b. Foto real? (placeholder ou foto quebrada → apaga a foto; o produto sai das vitrines, do topo e do blog)
+const PLACEHOLDER_IMG = /noimage|no-image|no_image|sem[-_]?(foto|imagem)|placeholder|ilustrativ|indisponivel|default[-_.]|image-not-found|notfound/i;
+async function imageOk(url: string) {
+  if (PLACEHOLDER_IMG.test(url)) return false;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0", Referer: "https://www.listaoferta.com.br/" }, signal: AbortSignal.timeout(15_000) });
+      const type = r.headers.get("content-type") ?? "";
+      await r.body?.cancel();
+      if (r.ok) return type.startsWith("image/") && Number(r.headers.get("content-length") ?? 1000) > 400;
+      if (r.status >= 400 && r.status < 500 && r.status !== 429) return false;
+    } catch {
+      // rede: tenta de novo; na dúvida, mantém a foto
+    }
+  }
+  return true;
+}
+let badImages = 0;
+for (let k = 0; k < imgs.length; k += 8) {
+  await Promise.all(
+    imgs.slice(k, k + 8).map(async (p) => {
+      if (!p.image_url || (await imageOk(p.image_url))) return;
+      badImages++;
+      console.log(`[preços] FOTO RUIM · ${p.image_url.slice(0, 90)}`);
+      if (!DRY) await db.from("products").update({ image_url: null }).eq("id", p.id);
+    }),
+  );
 }
 type Offer = { id: string; url: string | null; price: number; list_price: number | null; in_stock: boolean };
 const offers: Offer[] = [];
@@ -80,10 +112,10 @@ for (const c of changes) {
 }
 
 // 4. Vitrines e topo da home com os preços novos
-if (changes.length && !DRY) {
+if ((changes.length || badImages) && !DRY) {
   for (const fn of ["refresh_home_curation", "refresh_home_hero"]) {
     const { error } = await db.rpc(fn);
     if (error) console.error(`[preços] ${fn}: ${error.message}`);
   }
 }
-console.log(`[preços] fim · mudaram ${changes.length} · loja não informa ${unknown} · iguais ${offers.length - changes.length - unknown}`);
+console.log(`[preços] fim · fotos ruins ${badImages} · mudaram ${changes.length} · loja não informa ${unknown} · iguais ${offers.length - changes.length - unknown}`);
