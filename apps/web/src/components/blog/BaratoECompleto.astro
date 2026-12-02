@@ -13,7 +13,7 @@ import ProductCard from "../ProductCard.astro";
 import { publicDb } from "../../lib/db";
 import { formatPrice } from "../../lib/format";
 import { parseSearchParams, searchProducts, type SortKey } from "../../lib/search";
-import { blogProductOk } from "../../lib/blog-rules";
+import { blogProductOk, notExcluded } from "../../lib/blog-rules";
 
 interface Props {
   busca?: string;
@@ -23,8 +23,11 @@ interface Props {
   barato?: string;
   completo?: string;
   titulo?: string;
+  /** palavras que tiram produtos (ex.: "infantil,kids") */
+  excluir?: string;
 }
-const { busca, categoria, de, ate, barato, completo, titulo = "Do mais barato ao mais completo" } = Astro.props;
+const { busca, categoria, de, ate, barato, completo, titulo = "Do mais barato ao mais completo", excluir } = Astro.props;
+const allowed = notExcluded(excluir);
 
 async function bySlug(slug: string): Promise<ProductDoc | null> {
   const db = publicDb();
@@ -59,7 +62,7 @@ async function first(sort: SortKey): Promise<ProductDoc | null> {
   params.maxPrice = ate;
   params.sort = sort;
   const r = await searchProducts(params).catch(() => null);
-  return r?.hits?.find(blogProductOk) ?? null;
+  return r?.hits?.find((h) => blogProductOk(h) && allowed(h)) ?? null;
 }
 
 // produto fixado que saiu do ar (sem estoque, sem foto) dá lugar ao da busca, quando o post informa busca/categoria

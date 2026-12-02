@@ -66,6 +66,8 @@ export function countWords(body: string) {
     .split(/\s+/)
     .filter((w) => /[\p{L}\d]/u.test(w)).length;
 }
+/** Palavras de produto infantil (saem dos blocos quando o post não é sobre criança). */
+const KIDS_WORDS = "infantil,kids,juvenil,bebe,baby,menino,menina,crianca";
 const attr = (v: string | number) => String(v).replace(/["\n\r{}]/g, " ").trim();
 
 // ---------- IA (mesma fila do Studio: Gemini → Groq → OpenRouter → OpenAI)
@@ -229,7 +231,9 @@ let art = await ai(ARTICLE, RULES, writePrompt());
 const img = (alt: string, url: string, credit: string) => `![${alt.replace(/[[\]]/g, "")}](${url} "Foto: ${credit.replace(/"/g, "")}")`;
 function assemble(a: Article, inline: { url: string; alt: string; credit: string }[] = []) {
   const p = plan!;
-  const q = `busca="${attr(p.searchQuery)}"${p.siteCategory ? ` categoria="${attr(p.siteCategory)}"` : ""}${p.priceMin ? ` de="${p.priceMin}"` : ""}${p.priceMax ? ` ate="${p.priceMax}"` : ""}`;
+  // regra: post que não é sobre criança não mostra produto infantil
+  const kids = /crianc|infantil|kids|bebe|menin|escolar|juvenil|dia das criancas/.test(norm(`${p.keyword} ${topic} ${p.angle}`));
+  const q = `busca="${attr(p.searchQuery)}"${p.siteCategory ? ` categoria="${attr(p.siteCategory)}"` : ""}${p.priceMin ? ` de="${p.priceMin}"` : ""}${p.priceMax ? ` ate="${p.priceMax}"` : ""}${kids ? "" : ` excluir="${KIDS_WORDS}"`}`;
   const out: string[] = [a.intro.trim(), ""];
   a.sections.forEach((s, i) => {
     out.push(`## ${s.h2.replace(/^#+\s*/, "").trim()}`, "", s.body.replace(/^#{1,2}\s/gm, "### ").trim(), "");

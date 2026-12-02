@@ -18,3 +18,16 @@ export function blogProductOk(p: ProductDoc | null | undefined): p is ProductDoc
   if (!(p.offerCount > 0) || !(Number(p.minPrice) > 0)) return false;
   return !!p.imageUrl && /^https:\/\//.test(p.imageUrl) && !PLACEHOLDER_IMG.test(p.imageUrl);
 }
+
+/**
+ * Palavras que tiram produtos de um bloco do post (ex.: excluir="infantil,kids" num post para adultos).
+ * Compara palavras inteiras, sem acento e sem diferença de maiúsculas.
+ */
+export function notExcluded(excluir?: string) {
+  const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  // só letras, números e espaços nas palavras (nada de caracteres especiais de expressão regular)
+  const words = (excluir ?? "").split(",").map((w) => norm(w).replace(/[^a-z0-9 ]/g, "").trim()).filter(Boolean);
+  if (!words.length) return () => true;
+  const re = new RegExp(`(^|[^a-z0-9])(${words.join("|")})([^a-z0-9]|$)`);
+  return (p: { title: string }) => !re.test(norm(p.title));
+}

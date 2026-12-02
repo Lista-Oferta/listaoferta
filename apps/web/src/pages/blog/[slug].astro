@@ -99,8 +99,8 @@ Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=1800,
         ) : (
           parsed!.blocks.map((b) =>
             b.kind === "html" ? <Fragment set:html={b.html} />
-            : b.kind === "ofertas" ? <Ofertas busca={b.props.busca} categoria={b.props.categoria} de={Number(b.props.de) || undefined} ate={Number(b.props.ate) || undefined} limite={Number(b.props.limite) || 6} ordem={(b.props.ordem as never) || "relevancia"} titulo={b.props.titulo} />
-            : b.kind === "barato-e-completo" ? <BaratoECompleto busca={b.props.busca} categoria={b.props.categoria} de={Number(b.props.de) || undefined} ate={Number(b.props.ate) || undefined} barato={b.props.barato} completo={b.props.completo} titulo={b.props.titulo} />
+            : b.kind === "ofertas" ? <Ofertas busca={b.props.busca} categoria={b.props.categoria} de={Number(b.props.de) || undefined} ate={Number(b.props.ate) || undefined} limite={Number(b.props.limite) || 6} ordem={(b.props.ordem as never) || "relevancia"} titulo={b.props.titulo} excluir={b.props.excluir} />
+            : b.kind === "barato-e-completo" ? <BaratoECompleto busca={b.props.busca} categoria={b.props.categoria} de={Number(b.props.de) || undefined} ate={Number(b.props.ate) || undefined} barato={b.props.barato} completo={b.props.completo} titulo={b.props.titulo} excluir={b.props.excluir} />
             : b.kind === "produtos" ? <Produtos slugs={(b.props.slugs ?? "").split(",").map((x) => x.trim()).filter(Boolean)} />
             : b.kind === "cupons" ? <CuponsDaLoja loja={b.props.loja ?? ""} limite={Number(b.props.limite) || 4} />
             : <Dica titulo={b.props.titulo} tipo={b.props.tipo === "atencao" ? "atencao" : "dica"}>{b.props.texto}</Dica>,

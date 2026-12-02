@@ -3,6 +3,7 @@
  *   Post do banco (blog automático): tsx scripts/blog-images.ts --slug=headset-gamer-barato --q="gamer,gaming"
  *   Post MDX (repositório):          tsx scripts/blog-images.ts --mdx=melhor-air-fryer --q="kitchen cooking,food"
  * --q = temas amplos em inglês, do preferido ao reserva. --dry-run mostra as fotos sem gravar.
+ * Só a capa, com uma foto escolhida: --slug=... --only-cover --photo=https://cdn.stocksnap.io/... [--credit-url=https://stocksnap.io/photo/...]
  * Variáveis: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (PEXELS_API_KEY opcional).
  */
 import { readFileSync, writeFileSync } from "node:fs";
@@ -16,13 +17,17 @@ const SUPA = env("SUPABASE_URL").replace(/\/$/, "");
 const KEY = env("SUPABASE_SERVICE_ROLE_KEY");
 const log = (...a: unknown[]) => console.log("[fotos]", ...a);
 const queries = (arg("q") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-if (!queries.length) throw new Error('informe --q="tema amplo em inglês"');
+const ONLY_COVER = process.argv.includes("--only-cover");
+const chosen = arg("photo");
+if (!queries.length && !chosen) throw new Error('informe --q="tema amplo em inglês" ou --photo=URL');
 
 // linha de foto em Markdown (o crédito pode ter parênteses, ex.: "StockSnap (CC0)")
 const IMG_LINE = /^!\[[^\]]*\]\(.*\)\s*$/;
 const cap = (c: string) => c.replace(/"/g, "");
 
-const photos = await searchPhotos(queries, 3, log);
+const photos = chosen
+  ? [{ url: chosen, alt: "", credit: /stocksnap/.test(chosen) ? "StockSnap (CC0)" : "Banco de imagens", creditUrl: arg("credit-url") ?? chosen }]
+  : await searchPhotos(queries, ONLY_COVER ? 1 : 3, log);
 if (!photos.length) throw new Error("nenhuma foto encontrada");
 for (const p of photos) log(`${p.credit} · ${p.url}`);
 if (DRY) process.exit(0);
@@ -38,6 +43,16 @@ if (slug) {
   const [post] = (await (await rest(`blog_posts?slug=eq.${encodeURIComponent(slug)}&select=slug,body,title,keyword`)).json()) as { body: string; title: string; keyword: string }[];
   if (!post) throw new Error(`post ${slug} não encontrado`);
   const cover = await storePhoto(photos[0]!, `${slug}/${stamp}-capa.webp`, 1200, 630);
+  if (!cover) throw new Error("não consegui baixar a foto da capa");
+  if (ONLY_COVER) {
+    const res = await rest(`blog_posts?slug=eq.${encodeURIComponent(slug)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ cover, cover_alt: post.title.slice(0, 200), cover_credit: photos[0]!.credit, cover_credit_url: photos[0]!.creditUrl, updated_at: new Date().toISOString() }),
+    });
+    if (!res.ok) throw new Error(`PATCH ${res.status} ${await res.text()}`);
+    log(`OK: ${slug} com capa nova`);
+    process.exit(0);
+  }
   const inline: string[] = [];
   for (const [n, ph] of photos.slice(1).entries()) {
     const url = await storePhoto(ph, `${slug}/${stamp}-${n + 1}.webp`, 1200, 675);

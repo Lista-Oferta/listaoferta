@@ -1,6 +1,6 @@
 /**
  * Corpo dos posts do banco (blog automático): Markdown + blocos de produtos ao vivo, cada um numa linha:
- *   ::ofertas{busca="air fryer" categoria="cozinha-eletro" de="100" ate="500" ordem="desconto" limite="6" titulo="..."}
+ *   ::ofertas{busca="air fryer" categoria="cozinha-eletro" de="100" ate="500" ordem="desconto" limite="6" titulo="..." excluir="infantil,kids"}
  *   ::barato-e-completo{busca="air fryer" categoria="cozinha-eletro" de="100" barato="slug" completo="slug"}
  *   ::produtos{slugs="slug-1,slug-2"}
  *   ::cupons{loja="kabum" limite="4"}
