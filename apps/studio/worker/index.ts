@@ -233,6 +233,12 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     return new Response(res.body, { headers: { "Content-Type": type, "Cache-Control": "private, max-age=86400" } });
   }
 
+  // ---- testa o token do GitHub (dispara a geração das artes pendentes)
+  if (parts[0] === "github" && parts[1] === "testar" && req.method === "POST") {
+    const r = await dispatchWorkflow(env, "studio-auto.yml");
+    return r === "ok" ? json({ ok: true }) : bad(r, 502);
+  }
+
   // ---- automático: rodar agora (teste)
   if (parts[0] === "auto" && parts[1] === "rodar" && req.method === "POST") {
     const r = await autoRun(env, true);
