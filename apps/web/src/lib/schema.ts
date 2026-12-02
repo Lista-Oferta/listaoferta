@@ -168,7 +168,7 @@ export const productItems = (hits: ProductDoc[] | undefined) =>
   (hits ?? []).map((h) => ({ name: h.title, url: `/produto/${h.slug}`, image: h.imageUrl }));
 
 export function articleLd(
-  a: { title: string; description: string; url: string; image?: string; date: Date; updated?: Date; author: string; section?: string; tags?: string[] },
+  a: { title: string; description: string; url: string; image?: string; date: Date; updated?: Date; author: string; section?: string; tags?: string[]; wordCount?: number },
   site: URL,
 ) {
   const url = abs(a.url, site);
@@ -188,6 +188,17 @@ export function articleLd(
     inLanguage: "pt-BR",
     articleSection: a.section,
     keywords: a.tags?.length ? a.tags.join(", ") : undefined,
+    wordCount: a.wordCount,
     isPartOf: { "@id": WEBSITE_ID(site) },
   });
+}
+
+/** Perguntas frequentes do post (FAQPage). */
+export function faqLd(faq: { q: string; a: string }[], url: string, site: URL) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "@id": `${abs(url, site)}#faq`,
+    mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+  };
 }

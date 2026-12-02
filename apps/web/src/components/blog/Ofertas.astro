@@ -6,6 +6,7 @@ import { STOCK_NOTICE } from "../../lib/disclaimers";
  */
 import ProductCard from "../ProductCard.astro";
 import { parseSearchParams, searchProducts, type SortKey } from "../../lib/search";
+import { blogProductOk } from "../../lib/blog-rules";
 
 interface Props {
   /** slug da categoria (ex.: "smartphones") */
@@ -26,7 +27,7 @@ params.minPrice = de;
 params.maxPrice = ate;
 params.sort = ordem;
 const result = await searchProducts(params).catch(() => null);
-const hits = (result?.hits ?? []).slice(0, Math.min(limite, 12));
+const hits = (result?.hits ?? []).filter(blogProductOk).slice(0, Math.min(limite, 12));
 const qs = new URLSearchParams();
 if (busca) qs.set("q", busca);
 if (categoria) qs.set("categoria", categoria);

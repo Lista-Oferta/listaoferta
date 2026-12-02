@@ -1,4 +1,4 @@
-import type { Brand, Format, Post, Social, StyleKey, Target } from "../shared/types";
+import type { BlogConfig, BlogPostRow, Brand, Format, Post, Social, StyleKey, Target } from "../shared/types";
 
 const KEY = "studio-token";
 export const getToken = () => localStorage.getItem(KEY) ?? "";
@@ -38,5 +38,8 @@ export const api = {
   autoRun: () => call<{ created?: string[] }>("auto/rodar", { method: "POST" }),
   meta: () => call<{ configured: boolean; social: Social }>("meta"),
   metaConnect: (page_id?: string) => call<{ configured: boolean; social: Social }>("meta/conectar", { method: "POST", body: JSON.stringify({ page_id }) }),
+  blog: () => call<{ posts: BlogPostRow[]; config: BlogConfig }>("blog"),
+  blogGenerate: (topic?: string) => call<{ ok: boolean }>("blog/gerar", { method: "POST", body: JSON.stringify({ topic }) }),
+  blogStatus: (slug: string, status: BlogPostRow["status"]) => call<{ ok: boolean }>(`blog/${slug}`, { method: "PATCH", body: JSON.stringify({ status }) }),
   metaGroup: (group_url: string) => call<{ configured: boolean; social: Social }>("meta/grupo", { method: "PUT", body: JSON.stringify({ group_url }) }),
 };
