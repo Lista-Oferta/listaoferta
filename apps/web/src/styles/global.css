@@ -187,3 +187,16 @@ h1, h2, h3, .font-display {
   .partner-chip[data-on="true"] svg { animation: partner-zap 2.4s ease-in-out infinite; }
 }
 @keyframes partner-zap { 0%, 80%, 100% { opacity: 1; } 88% { opacity: .35; } }
+
+/* Setas da faixa de vitrines (Ofertas em destaque): só aparecem quando há botões escondidos daquele lado */
+.chips-arrow {
+  position: absolute; top: 0; bottom: 4px; z-index: 2; width: 44px;
+  display: flex; align-items: center; color: var(--color-brand-900, #03183a);
+  transition: opacity .2s;
+}
+.chips-arrow svg { width: 30px; height: 30px; padding: 6px; border-radius: 9999px; background: #fff; box-shadow: 0 2px 8px rgb(3 24 58 / .18); }
+.chips-arrow:hover svg { background: #eef3ff; }
+.chips-arrow-l { left: 0; justify-content: flex-start; background: linear-gradient(to right, #fff 45%, transparent); }
+.chips-arrow-r { right: 0; justify-content: flex-end; background: linear-gradient(to left, #fff 45%, transparent); }
+.chips-wrap[data-start="true"] .chips-arrow-l, .chips-wrap[data-end="true"] .chips-arrow-r { opacity: 0; pointer-events: none; }
+@media (max-width: 767px) { .chips-arrow-l { left: -16px; } .chips-arrow-r { right: -16px; } }
