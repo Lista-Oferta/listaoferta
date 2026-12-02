@@ -19,7 +19,7 @@ const queries = (arg("q") ?? "").split(",").map((s) => s.trim()).filter(Boolean)
 if (!queries.length) throw new Error('informe --q="tema amplo em inglês"');
 
 // linha de foto em Markdown (o crédito pode ter parênteses, ex.: "StockSnap (CC0)")
-const IMG_LINE = /^![[^]]*](.*)s*$/;
+const IMG_LINE = /^!\[[^\]]*\]\(.*\)\s*$/;
 const cap = (c: string) => c.replace(/"/g, "");
 
 const photos = await searchPhotos(queries, 3, log);
