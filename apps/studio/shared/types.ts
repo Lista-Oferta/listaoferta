@@ -79,13 +79,15 @@ export interface Brand {
   blog?: BlogConfig;
 }
 
-/** Blog automático: no máximo 1 post por dia, nos dias escolhidos. */
+/** Blog automático: nos dias escolhidos, escreve perDay posts no horário (o "Gerar agora" não tem limite). */
 export interface BlogConfig {
   enabled: boolean;
   /** dias da semana (0 = domingo … 6 = sábado) */
   days: number[];
   /** hora em Brasília (0–23) */
   hour: number;
+  /** quantos posts o automático escreve em cada dia escolhido (1–5) */
+  perDay: number;
   /** assuntos em fila (o 1º é usado e sai da lista); vazia + autoTopics = a IA escolhe pelo catálogo */
   topics: string[];
   autoTopics: boolean;
@@ -94,7 +96,8 @@ export interface BlogConfig {
   /** último dia (aaaa-mm-dd, Brasília) em que o automático rodou */
   lastRun?: string;
 }
-export const DEFAULT_BLOG: BlogConfig = { enabled: false, days: [1, 3, 5], hour: 9, topics: [], autoTopics: true, publish: true };
+export const DEFAULT_BLOG: BlogConfig = { enabled: false, days: [1, 3, 5], hour: 9, perDay: 1, topics: [], autoTopics: true, publish: true };
+export const MAX_BLOG_PER_DAY = 5;
 export const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 /** Post do blog (como a API do site devolve). */

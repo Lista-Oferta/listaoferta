@@ -7,7 +7,7 @@
 import { clean, type Env } from "./env";
 import { db } from "./db";
 import { dispatchWorkflow } from "./github";
-import { DEFAULT_BLOG, type BlogConfig, type Brand } from "../shared/types";
+import { DEFAULT_BLOG, MAX_BLOG_PER_DAY, type BlogConfig, type Brand } from "../shared/types";
 
 export function sanitizeBlog(b: Partial<BlogConfig>, prev?: BlogConfig): BlogConfig {
   const base = { ...DEFAULT_BLOG, ...(prev ?? {}) };
@@ -15,6 +15,7 @@ export function sanitizeBlog(b: Partial<BlogConfig>, prev?: BlogConfig): BlogCon
     enabled: typeof b.enabled === "boolean" ? b.enabled : base.enabled,
     days: Array.isArray(b.days) ? [...new Set(b.days.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : base.days,
     hour: b.hour == null ? base.hour : Math.min(23, Math.max(0, Math.round(Number(b.hour)) || 0)),
+    perDay: b.perDay == null ? (base.perDay ?? 1) : Math.min(MAX_BLOG_PER_DAY, Math.max(1, Math.round(Number(b.perDay)) || 1)),
     topics: Array.isArray(b.topics) ? b.topics.map((t) => String(t).replace(/\s+/g, " ").trim().slice(0, 120)).filter(Boolean).slice(0, 60) : base.topics,
     autoTopics: typeof b.autoTopics === "boolean" ? b.autoTopics : base.autoTopics,
     publish: typeof b.publish === "boolean" ? b.publish : base.publish,
@@ -24,7 +25,7 @@ export function sanitizeBlog(b: Partial<BlogConfig>, prev?: BlogConfig): BlogCon
 
 const brtNow = () => new Date(Date.now() - 3 * 3600_000);
 
-/** Cron (a cada 10 min): no dia e na hora escolhidos, dispara 1 post (no máximo 1 por dia). */
+/** Cron (a cada 10 min): no dia e na hora escolhidos, dispara 1 vez (o job escreve perDay posts em sequência). */
 export async function blogRun(env: Env, brand: Brand): Promise<string> {
   const cfg = sanitizeBlog(brand.blog ?? {});
   if (!cfg.enabled) return "blog desligado";
@@ -35,7 +36,7 @@ export async function blogRun(env: Env, brand: Brand): Promise<string> {
   if (cfg.lastRun === today) return "já rodou hoje";
   if (!cfg.topics.length && !cfg.autoTopics) return "sem assuntos na fila";
   await db(env).update("studio_brands", `id=eq.${brand.id}`, { blog: { ...cfg, lastRun: today } });
-  return `disparado: ${await dispatchWorkflow(env, "blog-auto.yml")}`;
+  return `disparado (${cfg.perDay} post(s)): ${await dispatchWorkflow(env, "blog-auto.yml", { count: String(cfg.perDay) })}`;
 }
 
 /** Chama a API de blog do site (FEED_TOKEN). */
