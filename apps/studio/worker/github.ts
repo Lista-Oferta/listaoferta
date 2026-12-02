@@ -37,5 +37,6 @@ export async function dispatchRoutines(env: Env, now = new Date()): Promise<stri
   const out: string[] = [];
   if (h % 3 === 0 && m >= 45 && m < 55) out.push(`preços: ${await dispatchWorkflow(env, "prices-refresh.yml")}`);
   if (h === 7 && m >= 30 && m < 40) out.push(`links: ${await dispatchWorkflow(env, "links-check.yml")}`);
+  if (h === 5 && m < 10) out.push(`awin: ${await dispatchWorkflow(env, "awin-feeds.yml")}`);
   return out;
 }

@@ -214,7 +214,14 @@ const firstOf = (...v: (string | undefined)[]) => v.find((x) => x && x.trim())?.
 
 /** images*.productserve.com aceita outro tamanho (a assinatura não cobre w/h). */
 const awinImage = (u: string | undefined) =>
-  u && /productserve\.com/.test(u) ? u.replace(/([?&])w=\d+/, "$1w=400").replace(/([?&])h=\d+/, "$1h=400") : u;
+  !u || /noimage/i.test(u) ? undefined // a Awin não tem a foto (ex.: Fast Shop): usa a da loja
+  : /productserve\.com/.test(u) ? u.replace(/([?&])w=\d+/, "$1w=400").replace(/([?&])h=\d+/, "$1h=400") : u;
+/** Foto da loja: https; nas lojas VTEX pede 400 px (/ids/123/ → /ids/123-400-400/). */
+const storeImage = (u: string | undefined) => {
+  if (!u || /noimage/i.test(u)) return undefined;
+  const https = u.replace(/^http:\/\//, "https://");
+  return /vteximg\.com\.br|vtexassets\.com/.test(https) ? https.replace(/\/ids\/(\d+)\//, "/ids/$1-400-400/") : https;
+};
 
 function finish(o: Omit<NormalizedOffer, "network" | "raw">): NormalizedOffer | null {
   if (!o.title || !o.affiliateUrl || !o.url || !o.externalId || !o.price) return null;
@@ -238,7 +245,7 @@ function fromAwinRow(r: Record<string, string>): NormalizedOffer | null {
     url: firstOf(r.merchant_deep_link) ?? "",
     affiliateUrl: firstOf(r.aw_deep_link) ?? "",
     // Cópia da Awin (https e sem bloqueio de hotlink da loja), em 400 px; senão a foto da loja
-    imageUrl: firstOf(awinImage(r.aw_image_url), r.large_image, r.merchant_image_url),
+    imageUrl: firstOf(awinImage(r.aw_image_url), storeImage(r.large_image), storeImage(r.merchant_image_url)),
     price: price ?? 0,
     listPrice: money(firstOf(r.rrp_price, r.product_price_old)),
     shippingPrice: money(r.delivery_cost),
