@@ -6,7 +6,7 @@ import { STOCK_NOTICE } from "../../lib/disclaimers";
  */
 import ProductCard from "../ProductCard.astro";
 import { parseSearchParams, searchProducts, type SortKey } from "../../lib/search";
-import { blogProductOk, notExcluded } from "../../lib/blog-rules";
+import { BLOG_PRIORITY_STORES, blogProductOk, diversify, notExcluded } from "../../lib/blog-rules";
 
 interface Props {
   /** slug da categoria (ex.: "smartphones") */
@@ -28,8 +28,12 @@ if (categoria) params.facets.category = [categoria];
 params.minPrice = de;
 params.maxPrice = ate;
 params.sort = ordem;
-const result = await searchProducts(params).catch(() => null);
-const hits = (result?.hits ?? []).filter(blogProductOk).filter(notExcluded(excluir)).slice(0, Math.min(limite, 12));
+// 2 buscas em paralelo: só nas lojas parceiras (prioridade) e a geral
+const partnerParams = { ...params, facets: { ...params.facets, stores: [...BLOG_PRIORITY_STORES] } };
+const [partner, result] = await Promise.all([searchProducts(partnerParams).catch(() => null), searchProducts(params).catch(() => null)]);
+// variedade: 1 por modelo, até 2 por marca, adidas/Centauro/KaBuM! primeiro
+const pool = [...(partner?.hits ?? []), ...(result?.hits ?? [])].filter((h, i, all) => all.findIndex((x) => x.id === h.id) === i);
+const hits = diversify(pool.filter(blogProductOk).filter(notExcluded(excluir)), Math.min(limite, 12));
 const qs = new URLSearchParams();
 if (busca) qs.set("q", busca);
 if (categoria) qs.set("categoria", categoria);
