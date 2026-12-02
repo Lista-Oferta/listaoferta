@@ -164,6 +164,12 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
               <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg>
               {x.title}
             </a>
+          ) : x.key === "adidas" ? (
+            <a href={`/?secao=${x.key}#destaques`} data-sec={x.key} data-sub={x.subtitle ?? ""} data-on={String(current?.key === x.key)}
+              class="adidas-chip inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-black bg-white px-3.5 py-1 font-bold text-black transition hover:bg-neutral-100 data-[on=true]:bg-black data-[on=true]:text-white">
+              <svg width="16" height="14" viewBox="0 0 24 20" fill="currentColor" aria-hidden="true"><path d="M2 17.5 6.2 15l2.3 4H3.6zM8 12l4.5-2.6L18 19h-5.4zM14.3 5.4 19.6 2.3 24 10l-.1 9h-3.5z" /></svg>
+              {x.title}
+            </a>
           ) : (
             <a href={`/?secao=${x.key}#destaques`} data-sec={x.key} data-sub={x.subtitle ?? ""} data-on={String(current?.key === x.key)}
               class="shrink-0 rounded-full border border-brand-100 bg-white px-3.5 py-1.5 font-semibold text-brand-900 hover:border-brand-600 data-[on=true]:border-brand-900 data-[on=true]:bg-brand-900 data-[on=true]:text-white">{x.title}</a>
