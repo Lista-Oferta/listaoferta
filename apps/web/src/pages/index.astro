@@ -156,7 +156,11 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
         </div>
         <a href="/busca?ordem=desconto" class="text-sm font-semibold text-brand-600 hover:underline">Ver todas ›</a>
       </div>
-      <nav class="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 text-sm md:mx-0 md:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Vitrines" id="deal-chips">
+      <div class="chips-wrap relative mb-4" id="deal-chips-wrap" data-start="true" data-end="true">
+      <button type="button" class="chips-arrow chips-arrow-l" data-dir="-1" aria-label="Vitrines anteriores" tabindex="-1">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+      </button>
+      <nav class="-mx-4 flex gap-2 overflow-x-auto scroll-smooth px-4 pb-1 text-sm md:mx-0 md:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Vitrines" id="deal-chips">
         {sections.map((x) =>
           isPartner(x.key) ? (
             <a href={`/?secao=${x.key}#destaques`} data-sec={x.key} data-sub={x.subtitle ?? ""} data-on={String(current?.key === x.key)}
@@ -176,6 +180,10 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
           ),
         )}
       </nav>
+      <button type="button" class="chips-arrow chips-arrow-r" data-dir="1" aria-label="Mais vitrines" tabindex="-1">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+      </button>
+      </div>
       <div id="deals-grid" class="transition-opacity max-sm:[&_.grid>*:nth-child(n+9)]:hidden" aria-live="polite">
         <DealsGrid products={dealProducts} listName={`Vitrine: ${current?.key ?? "padrão"}`} />
       </div>
@@ -277,6 +285,23 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
 
     // Vitrines dos destaques: troca a grade sem recarregar a página
     const chips = document.getElementById("deal-chips");
+    // Setas da faixa de vitrines: aparecem só quando há botões escondidos daquele lado
+    const wrap = document.getElementById("deal-chips-wrap");
+    if (chips && wrap) {
+      const update = () => {
+        wrap.dataset.start = String(chips.scrollLeft <= 4);
+        wrap.dataset.end = String(chips.scrollLeft + chips.clientWidth >= chips.scrollWidth - 4);
+      };
+      wrap.querySelectorAll<HTMLButtonElement>(".chips-arrow").forEach((b) =>
+        b.addEventListener("click", () => chips.scrollBy({ left: Number(b.dataset.dir) * chips.clientWidth * 0.7, behavior: "smooth" })),
+      );
+      chips.addEventListener("scroll", update, { passive: true });
+      addEventListener("resize", update);
+      // vitrine escolhida visível na faixa (sem rolar a página)
+      const on = chips.querySelector<HTMLElement>('a[data-on="true"]');
+      if (on && on.offsetLeft + on.offsetWidth > chips.clientWidth) chips.scrollLeft = on.offsetLeft - chips.clientWidth / 2 + on.offsetWidth / 2;
+      update();
+    }
     const grid = document.getElementById("deals-grid");
     const sub = document.getElementById("deals-sub");
     chips?.addEventListener("click", async (e) => {
