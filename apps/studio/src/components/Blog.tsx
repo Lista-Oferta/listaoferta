@@ -15,6 +15,7 @@ export default function Blog({ brand, onSaved }: { brand: Brand; onSaved: (b: Br
   const [topicsText, setTopicsText] = useState((brand.blog?.topics ?? []).join("\n"));
   const [posts, setPosts] = useState<BlogPostRow[] | null>(null);
   const [topic, setTopic] = useState("");
+  const [override, setOverride] = useState(false);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState("");
 
@@ -45,11 +46,14 @@ export default function Blog({ brand, onSaved }: { brand: Brand; onSaved: (b: Br
     setBusy("gerar");
     setMsg("");
     try {
-      await api.blogGenerate(topic.trim() || undefined);
+      await api.blogGenerate(topic.trim() || undefined, override);
       setMsg("Pedido enviado: o post fica pronto em 2 a 5 minutos e aparece na lista abaixo (atualize a página).");
       setTopic("");
+      setOverride(false);
     } catch (e) {
       setMsg((e as Error).message);
+      const { brand: b } = await api.brand().catch(() => ({ brand: null }));
+      if (b?.blog) setTopicsText((b.blog.topics ?? []).join("\n"));
     } finally {
       setBusy("");
     }
@@ -142,11 +146,15 @@ export default function Blog({ brand, onSaved }: { brand: Brand; onSaved: (b: Br
 
       <section className="card space-y-3">
         <h2 className="font-display text-lg font-bold">Gerar agora</h2>
-        <p className="text-sm text-slate-600">Escreve 1 post agora (respeita o máximo de 1 por dia). Assunto vazio usa a fila ou a escolha da IA.</p>
+        <p className="text-sm text-slate-600">Escreve 1 post agora. Se já saiu post hoje, o assunto vai para o topo da fila (ou marque a opção abaixo). Assunto vazio usa a fila ou a escolha da IA.</p>
         <div className="flex flex-wrap gap-2">
           <input className="field max-w-md flex-1" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Assunto (opcional)" />
           <button className="btn-accent" onClick={generate} disabled={!!busy}>{busy === "gerar" ? "Enviando…" : "Gerar post"}</button>
         </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} />
+          Gerar mesmo que já tenha saído post hoje
+        </label>
       </section>
 
       {msg && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{msg}</p>}
