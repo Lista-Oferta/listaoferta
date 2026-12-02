@@ -140,7 +140,7 @@ async function searchPhotosOnce(query: string, n: number): Promise<Photo[]> {
     } else log(`Pexels ${r.status}`);
   }
   // Openverse (sem chave): só licenças de uso comercial
-  const r = await fetch(`https://api.openverse.org/v1/images/?${new URLSearchParams({ q: query, license_type: "commercial", page_size: "30", mature: "false" })}`, { headers: { "User-Agent": "listaoferta-blog/1.0" } });
+  const r = await fetch(`https://api.openverse.org/v1/images/?${new URLSearchParams({ q: query, license_type: "commercial", page_size: "20", mature: "false" })}`, { headers: { "User-Agent": "listaoferta-blog/1.0" } });
   if (!r.ok) return [];
   const j = (await r.json()) as { results?: { url: string; title: string; creator?: string; foreign_landing_url: string; license: string; width?: number; height?: number }[] };
   return (j.results ?? [])
@@ -296,12 +296,32 @@ function assemble(a: Article, inline: { url: string; alt: string; credit: string
   return out.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
 }
 
-// mínimo de palavras: pede para aprofundar até 2 vezes
-for (let i = 0; i < 2 && countWords(assemble(art)) < MIN_WORDS; i++) {
+// mínimo de palavras (com folga: meta 1.350): aprofunda UMA SEÇÃO POR VEZ, começando pela mais curta
+const TARGET = MIN_WORDS + 150;
+const SECTION = z.object({ body: z.string().describe("seção reescrita em Markdown, 280 a 380 palavras, com ### subtítulos, lista ou tabela") });
+for (let round = 0; round < 12 && countWords(assemble(art)) < TARGET; round++) {
   const w = countWords(assemble(art));
-  log(`texto com ${w} palavras, pedindo para aprofundar`);
-  art = await ai(ARTICLE, RULES, writePrompt(`\n\nA versão anterior ficou com ${w} palavras, abaixo do mínimo. Reescreva mais completo e aprofundado (cada seção com 220 a 320 palavras, exemplos práticos e uma tabela), mantendo a qualidade. Versão anterior para aproveitar:\n${JSON.stringify(art).slice(0, 12000)}`));
+  const idx = art.sections.map((sec, k) => [k, countWords(sec.body)] as const).sort((a, b) => a[1] - b[1])[0]![0];
+  const sec = art.sections[idx]!;
+  log(`texto com ${w} palavras: aprofundando a seção "${sec.h2}" (${countWords(sec.body)} palavras)`);
+  try {
+    const out = await ai(
+      SECTION,
+      RULES,
+      `Post sobre "${plan.keyword}" (${plan.angle}). Reescreva e APROFUNDE esta seção para 280 a 380 palavras, com exemplos práticos, critérios objetivos e, se fizer sentido, uma lista ou tabela. Não use # nem ##; use ### para subtítulos. Não repita o que já está nas outras seções (${art.sections.map((x) => x.h2).join("; ")}).
+
+## ${sec.h2}
+${sec.body}`,
+      0.6,
+    );
+    if (countWords(out.body) <= countWords(sec.body)) break;
+    art.sections[idx] = { h2: sec.h2, body: out.body };
+  } catch (e) {
+    log(`não deu para aprofundar: ${(e as Error).message}`);
+    break;
+  }
 }
+if (countWords(assemble(art)) < MIN_WORDS) throw new Error(`texto ficou com ${countWords(assemble(art))} palavras (mínimo ${MIN_WORDS}); nada publicado`);
 
 // limites de caracteres (title 30–60, description 110–160) e palavra-chave presente
 const has = (s: string) => norm(s).includes(norm(plan.keyword));
