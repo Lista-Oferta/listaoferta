@@ -243,25 +243,16 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       return json({ posts: r.posts, config: sanitizeBlog(brand.blog ?? {}) });
     }
     if (parts[1] === "gerar" && req.method === "POST") {
-      const b = await body<{ topic?: string; override?: boolean }>();
+      const b = await body<{ topic?: string }>();
       const topic = String(b.topic ?? "").replace(/[^\p{L}\p{N} ,.!?'-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 120);
-      // regra: no máximo 1 post por dia (a não ser que marque "gerar mesmo assim")
-      if (!b.override) {
-        const { posts } = await siteBlog<{ posts: { status: string; publish_at: string }[] }>(env, brand, "");
-        const day = (d: number) => new Date(d - 3 * 3600_000).toISOString().slice(0, 10);
-        if (posts.some((p) => p.status !== "descartado" && day(Date.parse(p.publish_at)) === day(Date.now()))) {
-          let queued = false;
-          if (topic) {
-            const cfg = sanitizeBlog(brand.blog ?? {});
-            if (!cfg.topics.includes(topic)) {
-              await db(env).update("studio_brands", `id=eq.${brand.id}`, { blog: { ...cfg, topics: [topic, ...cfg.topics].slice(0, 60) } });
-              queued = true;
-            }
-          }
-          return bad(`Já saiu 1 post hoje (máximo 1 por dia).${queued ? ` "${topic}" foi para o topo da fila e sai no próximo dia de post.` : ""} Para gerar agora mesmo assim, marque "Gerar mesmo que já tenha saído post hoje".`, 409);
-        }
+      // sem assunto digitado: o próximo da fila já sai dela aqui (pedidos em paralelo não repetem assunto)
+      let pick = topic;
+      const cfg = sanitizeBlog(brand.blog ?? {});
+      if (!pick && cfg.topics.length) {
+        pick = cfg.topics[0]!;
+        await db(env).update("studio_brands", `id=eq.${brand.id}`, { blog: { ...cfg, topics: cfg.topics.slice(1) } });
       }
-      const r = await dispatchWorkflow(env, "blog-auto.yml", { force: "true", ...(b.override ? { override: "true" } : {}), ...(topic ? { topic } : {}) });
+      const r = await dispatchWorkflow(env, "blog-auto.yml", { force: "true", ...(pick ? { topic: pick } : {}) });
       return r === "ok" ? json({ ok: true }) : bad(r, 502);
     }
     if (parts[1] && req.method === "PATCH") {
