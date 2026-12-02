@@ -149,7 +149,7 @@ const PLAN = z.object({
   siteCategory: z.string().describe("slug de uma categoria da lista, ou vazio"),
   priceMin: z.number().describe("preço mínimo para cortar acessórios (0 se não precisar)"),
   priceMax: z.number().describe("preço máximo (0 se não precisar)"),
-  imageQuery: z.string().describe("tema AMPLO em INGLÊS para foto de banco de imagens, 1 a 2 palavras, a cena/estilo de vida e não o produto (ex.: headset → 'gamer'; air fryer → 'kitchen cooking'; tênis → 'running'; presentes → 'christmas gifts')"),
+  imageQuery: z.string().describe("tema AMPLO em INGLÊS para foto de banco de imagens, 1 a 2 palavras, a cena/estilo de vida e não o produto (ex.: headset → 'gamer'; air fryer → 'kitchen cooking'; tênis → 'running'; presentes → 'christmas gifts'). Futebol é SEMPRE 'soccer' (nunca 'football', que é futebol americano)"),
   imageQueryAlt: z.string().describe("outro tema amplo em INGLÊS, 1 palavra (ex.: 'gaming', 'food', 'sport', 'shopping')"),
   angle: z.string().describe("ângulo do post em 1 frase (o que o leitor vai aprender)"),
 });

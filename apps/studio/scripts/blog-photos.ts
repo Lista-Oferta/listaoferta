@@ -69,7 +69,8 @@ export async function searchPhotos(queries: string[], n: number, log: (s: string
     for (const p of list) if (out.length < n && !seen.has(p.url)) (seen.add(p.url), out.push(p));
   };
   // só os temas pedidos (encurtar dá errado: "french fries" → "french" traz café francês)
-  const tries = [...new Set(queries.map((q) => q.trim().toLowerCase()).filter(Boolean))];
+  // "football" em inglês dos EUA é futebol americano: o nosso futebol é "soccer"
+  const tries = [...new Set(queries.map((q) => q.trim().toLowerCase().replace(/\bfootball\b/g, "soccer")).filter(Boolean))];
   for (const source of ["stocksnap", "pexels", "openverse"] as const) {
     for (const q of tries) {
       if (out.length >= n) return out;
