@@ -7,6 +7,7 @@ import { STOCK_NOTICE } from "../../lib/disclaimers";
 import type { ProductDoc } from "@listaoferta/search";
 import ProductCard from "../ProductCard.astro";
 import { publicDb } from "../../lib/db";
+import { blogProductOk } from "../../lib/blog-rules";
 
 interface Props {
   slugs: string[];
@@ -35,7 +36,8 @@ if (db && slugs?.length) {
       discountPct: p!.discount_pct ?? undefined,
       imageUrl: p!.image_url ?? undefined,
       updatedAt: Math.floor(new Date(p!.updated_at).getTime() / 1000),
-    }));
+    }))
+    .filter(blogProductOk);
 }
 ---
 

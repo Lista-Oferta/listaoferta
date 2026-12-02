@@ -75,6 +75,38 @@ export interface Brand {
   ai: { copy: "auto" | "regras"; background: "modelo" | "ia" };
   /** contas conectadas (descobertas pelo token da Meta) */
   social: Social;
+  /** Blog automático (scripts/blog-generate.ts no GitHub Actions) */
+  blog?: BlogConfig;
+}
+
+/** Blog automático: no máximo 1 post por dia, nos dias escolhidos. */
+export interface BlogConfig {
+  enabled: boolean;
+  /** dias da semana (0 = domingo … 6 = sábado) */
+  days: number[];
+  /** hora em Brasília (0–23) */
+  hour: number;
+  /** assuntos em fila (o 1º é usado e sai da lista); vazia + autoTopics = a IA escolhe pelo catálogo */
+  topics: string[];
+  autoTopics: boolean;
+  /** true = publica direto; false = fica como rascunho para você publicar */
+  publish: boolean;
+  /** último dia (aaaa-mm-dd, Brasília) em que o automático rodou */
+  lastRun?: string;
+}
+export const DEFAULT_BLOG: BlogConfig = { enabled: false, days: [1, 3, 5], hour: 9, topics: [], autoTopics: true, publish: true };
+export const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+/** Post do blog (como a API do site devolve). */
+export interface BlogPostRow {
+  slug: string;
+  title: string;
+  keyword: string;
+  status: "rascunho" | "publicado" | "descartado";
+  word_count: number;
+  publish_at: string;
+  cover: string | null;
+  category: string;
 }
 
 /** Onde publicar automaticamente. Grupo do Facebook não tem API (a Meta removeu em 2024). */

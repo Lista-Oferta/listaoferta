@@ -1,0 +1,385 @@
+/**
+ * Blog automático (GitHub Actions, .github/workflows/blog-auto.yml; o Studio dispara na hora configurada).
+ *
+ * 1. Assunto: o informado no "Gerar agora", senão o 1º da fila do Studio, senão a IA escolhe pelo catálogo.
+ * 2. Planejamento (IA): palavra-chave principal INÉDITA (nunca repete as do blog), secundárias, busca de produtos.
+ * 3. Produtos: só os que passam nas regras do blog (ativos, com foto) — /api/feed/blog/produtos. Sem 3 produtos, troca o tema.
+ * 4. Texto (IA): mín. 1.200 palavras, 5–8 H2, FAQ, title ≤ 60, description 120–155, palavra-chave no H1/title/description/1º parágrafo.
+ * 5. Fotos de banco gratuito (Pexels; sem chave, Openverse), em WebP no Storage do Supabase, com crédito do autor.
+ * 6. Grava pelo site (POST /api/feed/blog, que confere as regras de SEO de novo) e tira o assunto da fila.
+ *
+ * Variáveis: STUDIO_TOKEN, FEED_TOKEN, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY (ou outra IA de
+ * worker/ai/providers.ts), PEXELS_API_KEY (opcional). Uso: tsx scripts/blog-generate.ts [--force] [--topic="..."] [--dry-run]
+ */
+import { existsSync, readFileSync } from "node:fs";
+import sharp from "sharp";
+import { generateText, Output } from "ai";
+import { z } from "zod";
+import { textModels, type ModelChoice } from "../worker/ai/providers";
+import type { Env } from "../worker/env";
+import { DEFAULT_BLOG, type BlogConfig, type Brand } from "../shared/types";
+
+// ---------- ambiente
+const vars: Record<string, string> = {};
+if (existsSync(".dev.vars")) for (const l of readFileSync(".dev.vars", "utf8").split(/\r?\n/)) { const i = l.indexOf("="); if (i > 0) vars[l.slice(0, i).trim()] = l.slice(i + 1).trim().replace(/^["']|["']$/g, ""); }
+const env = (k: string) => (process.env[k] ?? vars[k] ?? "").replace(/[^\x21-\x7E]/g, "");
+const arg = (k: string) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
+const DRY = process.argv.includes("--dry-run");
+const FORCE = process.argv.includes("--force") || env("FORCE") === "true";
+const STUDIO = (env("STUDIO_URL") || "https://listaoferta-studio.listaoferta-web.workers.dev").replace(/\/$/, "");
+const SUPA = env("SUPABASE_URL").replace(/\/$/, "");
+const MIN_WORDS = 1200;
+const log = (...a: unknown[]) => console.log("[blog]", ...a);
+
+async function http<T>(url: string, init: RequestInit & { token?: string } = {}): Promise<T> {
+  const res = await fetch(url, { ...init, headers: { ...(init.token ? { Authorization: `Bearer ${init.token}` } : {}), ...(typeof init.body === "string" ? { "Content-Type": "application/json" } : {}), ...(init.headers ?? {}) } });
+  const j = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw new Error(`${url.replace(/\?.*/, "")}: ${j.error ?? res.status}`);
+  return j;
+}
+const studio = <T>(path: string, init: RequestInit = {}) => http<T>(`${STUDIO}/api/${path}`, { ...init, token: env("STUDIO_TOKEN") });
+
+// ---------- texto
+export const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const STOP = new Set("de da do das dos e o a os as em para por com sem um uma no na nos nas qual quais como melhor melhores mais 2026 2027".split(" "));
+const tokens = (s: string) => new Set(norm(s).split(" ").filter((w) => w.length > 2 && !STOP.has(w)));
+/** Parecida demais com uma palavra-chave já usada (mesmas palavras importantes)? */
+function tooSimilar(kw: string, used: string[]) {
+  const a = tokens(kw);
+  if (!a.size) return null;
+  for (const u of used) {
+    const b = tokens(u);
+    if (norm(u) === norm(kw)) return u;
+    const inter = [...a].filter((x) => b.has(x)).length;
+    if (b.size && inter / Math.min(a.size, b.size) >= 0.8 && Math.abs(a.size - b.size) <= 1) return u;
+  }
+  return null;
+}
+export function countWords(body: string) {
+  return body
+    .split(/\r?\n/)
+    .filter((l) => !/^::[a-z-]+\{.*\}\s*$/.test(l.trim()))
+    .join(" ")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\]\([^)]*\)/g, " ")
+    .replace(/[#*_`>|[\]()-]/g, " ")
+    .split(/\s+/)
+    .filter((w) => /[\p{L}\d]/u.test(w)).length;
+}
+const attr = (v: string | number) => String(v).replace(/["\n\r{}]/g, " ").trim();
+
+// ---------- IA (mesma fila do Studio: Gemini → Groq → OpenRouter → OpenAI)
+const aiEnv = Object.fromEntries(["AI_PROVIDERS", "GEMINI_API_KEY", "GEMINI_MODEL", "GROQ_API_KEY", "GROQ_MODEL", "OPENROUTER_API_KEY", "OPENROUTER_MODEL", "OPENAI_API_KEY", "OPENAI_MODEL"].map((k) => [k, env(k) || undefined])) as unknown as Env;
+const MODELS: ModelChoice[] = textModels(aiEnv);
+if (!MODELS.length) throw new Error("nenhuma IA configurada (GEMINI_API_KEY, GROQ_API_KEY…)");
+
+async function ai<T>(schema: z.ZodType<T>, system: string, prompt: string, temperature = 0.7): Promise<T> {
+  let last = "";
+  for (const m of MODELS) {
+    try {
+      const { output } = await generateText({
+        model: m.get(),
+        system,
+        prompt,
+        output: Output.object({ schema }),
+        temperature,
+        maxRetries: 1,
+        maxOutputTokens: 16_000,
+        timeout: 240_000,
+        ...(m.provider === "gemini" ? { providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } } } : m.providerOptions ? { providerOptions: m.providerOptions as never } : {}),
+      });
+      if (!output) throw new Error("resposta vazia");
+      log(`IA: ${m.provider}/${m.model}`);
+      return output as T;
+    } catch (e) {
+      last = `${m.provider}/${m.model}: ${(e as Error).message.slice(0, 160)}`;
+      log(`IA falhou (${last}), tentando a próxima`);
+    }
+  }
+  throw new Error(`todas as IAs falharam (${last})`);
+}
+
+const RULES = `Você escreve para o blog do ListaOferta (www.listaoferta.com.br), comparador de preços e cupons do Brasil.
+Regras fixas:
+- Português do Brasil, natural e útil. Nunca termos de Portugal (use celular, tela, usuário, tênis, geladeira, baixar, time, "talvez").
+- Público: quem quer comprar bem e pagar menos. Tom próximo, direto, sem exageros e sem clickbait.
+- Nada de comida, bebida, remédio, medicamento ou suplemento.
+- Não invente especificações de modelos específicos nem preços exatos (os preços aparecem ao vivo nos blocos do site).
+- Conteúdo original, com critérios práticos de escolha, prós e contras, erros comuns, faixas de preço e dicas de economia.
+- SEO: palavra-chave principal no H1, no title, na description e na 1ª frase; secundárias espalhadas nos H2 e no texto, sem repetição forçada.`;
+
+// ---------- produtos (regras do blog: ativos e com foto)
+interface Item { slug: string; title: string; price: number; stores: string[]; offers: number; discount: number }
+async function products(q: string, categoria?: string, de?: number, ate?: number) {
+  const qs = new URLSearchParams({ q });
+  if (categoria) qs.set("categoria", categoria);
+  if (de) qs.set("de", String(de));
+  if (ate) qs.set("ate", String(ate));
+  return (await http<{ items: Item[] }>(`${SITE}/api/feed/blog/produtos?${qs}`, { token: env("FEED_TOKEN") })).items;
+}
+
+// ---------- fotos (banco gratuito → WebP no Storage)
+interface Photo { url: string; alt: string; credit: string; creditUrl: string }
+/** Tenta a busca inteira e depois versões mais curtas ("gamer headset desk" → "gamer headset" → "gamer"). */
+async function searchPhotos(query: string, n: number): Promise<Photo[]> {
+  const words = query.trim().split(/\s+/);
+  for (let k = words.length; k >= 1; k--) {
+    const found = await searchPhotosOnce(words.slice(0, k).join(" "), n);
+    if (found.length) return found;
+  }
+  return [];
+}
+async function searchPhotosOnce(query: string, n: number): Promise<Photo[]> {
+  const key = env("PEXELS_API_KEY");
+  if (key) {
+    const r = await fetch(`https://api.pexels.com/v1/search?${new URLSearchParams({ query, per_page: "15", orientation: "landscape", locale: "pt-BR" })}`, { headers: { Authorization: key } });
+    if (r.ok) {
+      const j = (await r.json()) as { photos?: { src: { large2x: string }; alt: string; photographer: string; photographer_url: string; width: number }[] };
+      const list = (j.photos ?? []).filter((p) => p.width >= 1200).map((p) => ({ url: p.src.large2x, alt: p.alt, credit: `${p.photographer} / Pexels`, creditUrl: p.photographer_url }));
+      if (list.length) return list.slice(0, n);
+    } else log(`Pexels ${r.status}`);
+  }
+  // Openverse (sem chave): só licenças de uso comercial
+  const r = await fetch(`https://api.openverse.org/v1/images/?${new URLSearchParams({ q: query, license_type: "commercial", page_size: "30", mature: "false" })}`, { headers: { "User-Agent": "listaoferta-blog/1.0" } });
+  if (!r.ok) return [];
+  const j = (await r.json()) as { results?: { url: string; title: string; creator?: string; foreign_landing_url: string; license: string; width?: number; height?: number }[] };
+  return (j.results ?? [])
+    .filter((p) => (p.width ?? 0) >= 1000 && (p.height ?? 0) > 0 && (p.width ?? 0) / (p.height ?? 1) >= 1.2 && /^https:\/\//.test(p.url))
+    .slice(0, n)
+    .map((p) => ({ url: p.url, alt: p.title, credit: `${p.creator ?? "Autor"} (${p.license.toUpperCase()}) via Openverse`, creditUrl: p.foreign_landing_url }));
+}
+
+async function storePhoto(photo: Photo, path: string, w: number, h: number): Promise<string | null> {
+  try {
+    const res = await fetch(photo.url, { headers: { "User-Agent": "listaoferta-blog/1.0" }, signal: AbortSignal.timeout(30_000) });
+    if (!res.ok) return null;
+    const webp = await sharp(Buffer.from(await res.arrayBuffer())).resize(w, h, { fit: "cover", position: "attention" }).webp({ quality: 78 }).toBuffer();
+    if (DRY) return photo.url;
+    const up = await fetch(`${SUPA}/storage/v1/object/blog/${path}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env("SUPABASE_SERVICE_ROLE_KEY")}`, "Content-Type": "image/webp", "x-upsert": "true", "Cache-Control": "max-age=31536000" },
+      body: new Uint8Array(webp),
+    });
+    if (!up.ok) throw new Error(`storage ${up.status} ${await up.text()}`);
+    return `${SUPA}/storage/v1/object/public/blog/${path}`;
+  } catch (e) {
+    log(`foto falhou: ${(e as Error).message}`);
+    return null;
+  }
+}
+
+// ---------- 0. contexto
+const { brand } = await studio<{ brand: Brand }>("marca");
+const cfg: BlogConfig = { ...DEFAULT_BLOG, ...(brand.blog ?? {}) };
+const SITE = (env("SITE_URL") || brand.source?.baseUrl || "https://www.listaoferta.com.br").replace(/\/$/, "");
+const ctx = await http<{ keywords: string[]; titles: string[]; categories: { slug: string; path: string; name: string; products: number; root: string }[]; posts: { publish_at: string; status: string }[] }>(`${SITE}/api/feed/blog`, { token: env("FEED_TOKEN") });
+
+const todayBrt = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+const postedToday = ctx.posts.some((p) => p.status !== "descartado" && new Date(new Date(p.publish_at).getTime() - 3 * 3600_000).toISOString().slice(0, 10) === todayBrt);
+if (postedToday && !DRY) {
+  log("já existe post do blog hoje (máximo 1 por dia). Nada a fazer.");
+  process.exit(0);
+}
+if (!cfg.enabled && !FORCE) {
+  log("blog automático desligado no Studio.");
+  process.exit(0);
+}
+const inputTopic = (arg("topic") ?? process.env.TOPIC ?? "").replace(/[\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+const queueTopic = !inputTopic ? cfg.topics[0] : undefined;
+const topic = inputTopic || queueTopic || "";
+if (!topic && !cfg.autoTopics) {
+  log("fila de assuntos vazia e assuntos automáticos desligados.");
+  process.exit(0);
+}
+log(`assunto: ${topic || "(automático)"} · ${ctx.keywords.length} palavras-chave já usadas`);
+
+// ---------- 1. planejamento + 2. produtos
+const PLAN = z.object({
+  keyword: z.string().describe("palavra-chave principal, 2 a 5 palavras, como as pessoas buscam no Google (cauda longa), minúsculas"),
+  keywords: z.array(z.string()).describe("4 a 6 palavras-chave secundárias relacionadas"),
+  category: z.enum(["guias", "comparativos", "datas", "cupons"]),
+  searchQuery: z.string().describe("termo curto para buscar os produtos no site, ex.: 'air fryer', 'headset gamer'"),
+  siteCategory: z.string().describe("slug de uma categoria da lista, ou vazio"),
+  priceMin: z.number().describe("preço mínimo para cortar acessórios (0 se não precisar)"),
+  priceMax: z.number().describe("preço máximo (0 se não precisar)"),
+  imageQuery: z.string().describe("busca em INGLÊS para foto de banco de imagens, 2 a 3 palavras, do mais importante para o menos (ex.: 'air fryer kitchen')"),
+  angle: z.string().describe("ângulo do post em 1 frase (o que o leitor vai aprender)"),
+});
+type Plan = z.infer<typeof PLAN>;
+
+const catList = ctx.categories.map((c) => `${c.slug} (${c.name}, ${c.root}, ${c.products} produtos)`).join("\n");
+let plan: Plan | null = null;
+let items: Item[] = [];
+let feedback = "";
+for (let attempt = 1; attempt <= 4 && !plan; attempt++) {
+  const p = await ai(
+    PLAN,
+    RULES,
+    `${topic ? `Assunto pedido: "${topic}".` : "Escolha você um assunto com boa busca no Google e que venda bem no Brasil agora (época do ano, presentes, casa, tecnologia, moda, beleza…), usando as categorias com mais produtos."}
+Data de hoje: ${todayBrt}.
+Categorias do site (slug, nome, principal, quantidade):
+${catList}
+
+Palavras-chave JÁ USADAS no blog (proibido repetir ou fazer variação quase igual):
+${ctx.keywords.join(" | ") || "(nenhuma)"}
+${feedback ? `\nATENÇÃO, a tentativa anterior foi recusada: ${feedback}` : ""}`,
+    0.9,
+  );
+  p.keyword = norm(p.keyword).replace(/\s+/g, " ");
+  const dup = tooSimilar(p.keyword, ctx.keywords);
+  if (dup) {
+    feedback = `a palavra-chave "${p.keyword}" é igual ou parecida demais com "${dup}", já usada. Escolha outra.`;
+    log(`recusado: ${feedback}`);
+    continue;
+  }
+  const cat = ctx.categories.some((c) => c.slug === p.siteCategory) ? p.siteCategory : undefined;
+  items = await products(p.searchQuery, cat, p.priceMin || undefined, p.priceMax || undefined);
+  if (items.length < 3 && cat) items = await products(p.searchQuery, undefined, p.priceMin || undefined, p.priceMax || undefined);
+  if (items.length < 3) {
+    feedback = `a busca "${p.searchQuery}" achou só ${items.length} produto(s) ativo(s) com foto no site. Escolha um tema com produtos no catálogo.`;
+    log(`recusado: ${feedback}`);
+    continue;
+  }
+  if (!cat) p.siteCategory = "";
+  plan = p;
+}
+if (!plan) throw new Error(`não achei um tema válido: ${feedback}`);
+log(`palavra-chave: "${plan.keyword}" · ${items.length} produtos · busca "${plan.searchQuery}"`);
+
+// ---------- 3. texto
+const ARTICLE = z.object({
+  title: z.string().describe("H1, 40 a 90 caracteres, começa pela palavra-chave ou a contém por inteiro"),
+  seoTitle: z.string().describe("<title> do Google: 45 a 58 caracteres, com a palavra-chave por inteiro, atrativo"),
+  description: z.string().describe("meta description: 125 a 155 caracteres, com a palavra-chave por inteiro e um convite ao clique"),
+  intro: z.string().describe("2 parágrafos em Markdown (sem título); a 1ª frase contém a palavra-chave exata"),
+  sections: z
+    .array(z.object({ h2: z.string(), body: z.string().describe("Markdown: parágrafos, listas, tabelas e ### subtítulos; 180 a 300 palavras") }))
+    .describe("6 a 8 seções"),
+  conclusion: z.string().describe("parágrafo final (sem título), com chamada para comparar preços no ListaOferta"),
+  faq: z.array(z.object({ q: z.string(), a: z.string().describe("resposta de 2 a 4 frases") })).describe("4 a 6 perguntas que as pessoas fazem no Google"),
+  coverAlt: z.string().describe("texto alternativo da foto de capa, descritivo, até 120 caracteres"),
+  tags: z.array(z.string()).describe("3 a 6 etiquetas curtas"),
+});
+type Article = z.infer<typeof ARTICLE>;
+
+const facts = items.slice(0, 12).map((i) => `- ${i.title} · a partir de R$ ${i.price.toFixed(2).replace(".", ",")} · ${i.offers} oferta(s) · ${i.stores.slice(0, 3).join(", ")}`).join("\n");
+const relCat = ctx.categories.find((c) => c.slug === plan!.siteCategory);
+const writePrompt = (extra = "") => `Escreva um post completo para o blog.
+Palavra-chave principal (use exatamente assim): "${plan!.keyword}"
+Secundárias: ${plan!.keywords.join(", ")}
+Tipo: ${plan!.category} · Ângulo: ${plan!.angle}
+Produtos reais do site hoje (só para você entender a faixa de preço e os modelos; os blocos com preços ao vivo entram sozinhos no post):
+${facts}
+${relCat ? `Categoria do site: ${relCat.name} (link interno: /${relCat.path})` : ""}
+
+Estrutura: introdução, 6 a 8 seções H2 (ex.: como escolher, o que observar, faixas de preço, mais barato x mais completo, erros comuns, quando comprar mais barato, cuidados/manutenção), conclusão e FAQ.
+Tamanho: o texto todo (introdução + seções + conclusão) precisa ter NO MÍNIMO 1.500 palavras.
+Use pelo menos 1 lista e 1 tabela em Markdown. ${relCat ? `Inclua 1 link interno em Markdown para [${relCat.name}](/${relCat.path}).` : ""}
+Não use # nem ## dentro de "body" (o H2 vem do campo h2); use ### para subtítulos.
+${plan!.category === "cupons" ? 'Ao falar de cupons, inclua a frase "Sujeito a disponibilidade do lote de cupons."' : ""}${extra}`;
+
+let art = await ai(ARTICLE, RULES, writePrompt());
+
+const img = (alt: string, url: string, credit: string) => `![${alt.replace(/[[\]]/g, "")}](${url} "Foto: ${credit.replace(/"/g, "")}")`;
+function assemble(a: Article, inline: { url: string; alt: string; credit: string }[] = []) {
+  const p = plan!;
+  const q = `busca="${attr(p.searchQuery)}"${p.siteCategory ? ` categoria="${attr(p.siteCategory)}"` : ""}${p.priceMin ? ` de="${p.priceMin}"` : ""}${p.priceMax ? ` ate="${p.priceMax}"` : ""}`;
+  const out: string[] = [a.intro.trim(), ""];
+  a.sections.forEach((s, i) => {
+    out.push(`## ${s.h2.replace(/^#+\s*/, "").trim()}`, "", s.body.replace(/^#{1,2}\s/gm, "### ").trim(), "");
+    if (i === 0 && inline[0]) out.push(img(inline[0].alt, inline[0].url, inline[0].credit), "");
+    if (i === 1) out.push(`::barato-e-completo{${q}}`, "");
+    if (i === 3 && inline[1]) out.push(img(inline[1].alt, inline[1].url, inline[1].credit), "");
+    if (i === Math.min(4, a.sections.length - 1)) out.push(`::ofertas{${q} ordem="desconto" limite="6" titulo="${attr(`Ofertas de ${p.searchQuery} hoje`)}"}`, "");
+  });
+  out.push("## Vale a pena?", "", a.conclusion.trim(), "");
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").trim() + "\n";
+}
+
+// mínimo de palavras: pede para aprofundar até 2 vezes
+for (let i = 0; i < 2 && countWords(assemble(art)) < MIN_WORDS; i++) {
+  const w = countWords(assemble(art));
+  log(`texto com ${w} palavras, pedindo para aprofundar`);
+  art = await ai(ARTICLE, RULES, writePrompt(`\n\nA versão anterior ficou com ${w} palavras, abaixo do mínimo. Reescreva mais completo e aprofundado (cada seção com 220 a 320 palavras, exemplos práticos e uma tabela), mantendo a qualidade. Versão anterior para aproveitar:\n${JSON.stringify(art).slice(0, 12000)}`));
+}
+
+// limites de caracteres (title 30–60, description 110–160) e palavra-chave presente
+const has = (s: string) => norm(s).includes(norm(plan.keyword));
+function fixMeta(a: Article) {
+  const cut = (s: string, max: number) => (s.length <= max ? s : s.slice(0, max + 1).replace(/\s+\S*$/, "").replace(/[\s,;:–-]+$/, ""));
+  a.title = cut(a.title.trim(), 110);
+  a.seoTitle = cut(a.seoTitle.trim(), 60);
+  a.description = cut(a.description.trim(), 158);
+  if (!/[.!?]$/.test(a.description) && a.description.length < 158) a.description += ".";
+}
+for (let i = 0; i < 2; i++) {
+  fixMeta(art);
+  const firstSentence = art.intro.split(/(?<=[.!?])\s/)[0] ?? "";
+  const bad = [
+    art.seoTitle.length < 30 && "title curto",
+    art.description.length < 115 && "description curta",
+    !has(art.title) && "palavra-chave fora do H1",
+    !has(art.seoTitle) && "palavra-chave fora do title",
+    !has(art.description) && "palavra-chave fora da description",
+    !has(firstSentence) && "palavra-chave fora da 1ª frase",
+  ].filter(Boolean);
+  if (!bad.length) break;
+  log(`ajustando: ${bad.join(", ")}`);
+  const META = z.object({ title: z.string(), seoTitle: z.string(), description: z.string(), firstSentence: z.string() });
+  const m = await ai(META, RULES, `Palavra-chave: "${plan.keyword}". Reescreva respeitando os limites e com a palavra-chave EXATA em todos:
+- title (H1): 40 a 90 caracteres. Atual: ${art.title}
+- seoTitle: 45 a 58 caracteres. Atual: ${art.seoTitle}
+- description: 125 a 155 caracteres. Atual: ${art.description}
+- firstSentence: nova 1ª frase da introdução com a palavra-chave. Atual: ${firstSentence}`, 0.4);
+  art.title = m.title;
+  art.seoTitle = m.seoTitle;
+  art.description = m.description;
+  art.intro = art.intro.replace(firstSentence, m.firstSentence);
+}
+
+// ---------- 4. fotos
+const slug = norm(plan.keyword).replace(/\s+/g, "-").slice(0, 80);
+const photos = await searchPhotos(plan.imageQuery, 3);
+log(`${photos.length} foto(s) para "${plan.imageQuery}"`);
+const stamp = Date.now().toString(36);
+const cover = photos[0] ? await storePhoto(photos[0], `${slug}/${stamp}-capa.webp`, 1200, 630) : null;
+const inline: { url: string; alt: string; credit: string }[] = [];
+for (const [n, ph] of photos.slice(1).entries()) {
+  const url = await storePhoto(ph, `${slug}/${stamp}-${n + 1}.webp`, 1200, 675);
+  if (url) inline.push({ url, alt: ph.alt || `${plan.searchQuery} (foto ilustrativa)`, credit: ph.credit });
+}
+const body = assemble(art, inline);
+const words = countWords(body);
+log(`"${art.title}" · ${words} palavras · title ${art.seoTitle.length} · description ${art.description.length}`);
+
+// ---------- 5. gravar
+const payload = {
+  slug,
+  title: art.title,
+  seoTitle: art.seoTitle,
+  description: art.description,
+  keyword: plan.keyword,
+  keywords: plan.keywords,
+  category: plan.category,
+  cover: cover ?? undefined,
+  coverAlt: art.coverAlt,
+  coverCredit: cover ? photos[0]!.credit : undefined,
+  coverCreditUrl: cover ? photos[0]!.creditUrl : undefined,
+  tags: art.tags,
+  relatedCategory: relCat?.path,
+  body,
+  faq: art.faq,
+  status: cfg.publish ? "publicado" : "rascunho",
+};
+if (DRY) {
+  log("dry-run: nada gravado.\n" + JSON.stringify({ ...payload, body: body.slice(0, 1500) + "…" }, null, 2));
+  process.exit(0);
+}
+const saved = await http<{ slug: string; url: string; words: number }>(`${SITE}/api/feed/blog`, { method: "POST", body: JSON.stringify(payload), token: env("FEED_TOKEN") });
+log(`${payload.status === "publicado" ? "PUBLICADO" : "RASCUNHO"}: ${SITE}${saved.url} (${saved.words} palavras)`);
+
+// tira o assunto usado da fila
+if (queueTopic) {
+  const fresh = (await studio<{ brand: Brand }>("marca")).brand.blog ?? cfg;
+  await studio("marca", { method: "PUT", body: JSON.stringify({ blog: { ...fresh, topics: (fresh.topics ?? []).filter((t) => t !== queueTopic) } }) });
+}

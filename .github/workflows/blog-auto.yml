@@ -1,0 +1,49 @@
+# Blog automático: escreve e publica 1 post (mín. 1.200 palavras, SEO, fotos de banco gratuito).
+# O Studio dispara nos dias e na hora configurados (aba Blog) ou pelo botão "Gerar agora".
+name: Blog — post automático
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: "Assunto (vazio = fila do Studio ou automático)"
+        required: false
+        default: ""
+      force:
+        description: "Rodar mesmo com o automático desligado"
+        required: false
+        default: "false"
+
+concurrency:
+  group: blog-auto
+  cancel-in-progress: false
+
+# Token do GitHub só com leitura
+permissions:
+  contents: read
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @listaoferta/studio...
+      - name: Escrever e publicar
+        working-directory: apps/studio
+        env:
+          STUDIO_TOKEN: ${{ secrets.STUDIO_TOKEN }}
+          FEED_TOKEN: ${{ secrets.FEED_TOKEN }}
+          SUPABASE_URL: https://bcavddmyxkodslzhlnzl.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          # entradas manuais passam por variável (nunca direto no comando)
+          TOPIC: ${{ github.event.inputs.topic }}
+          FORCE: ${{ github.event.inputs.force }}
+        run: pnpm exec tsx scripts/blog-generate.ts

@@ -75,3 +75,7 @@ alter table public.studio_posts add column if not exists publish_results jsonb n
 -- Automático: horários do dia (até 3)
 alter table public.studio_posts add column if not exists auto_slot smallint;
 alter table public.studio_posts add column if not exists auto_publish boolean not null default false;
+
+-- Blog automático: { enabled, days[0=dom..6], hour (BRT), topics[], autoTopics, publish, lastRun }
+alter table public.studio_brands
+  add column if not exists blog jsonb not null default '{"enabled":false,"days":[1,3,5],"hour":9,"topics":[],"autoTopics":true,"publish":true}';

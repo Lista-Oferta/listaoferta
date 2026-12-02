@@ -1,5 +1,5 @@
 ---
-/** Post do blog: /blog/{slug} — conteúdo em src/content/blog/{slug}.mdx */
+/** Post do blog: /blog/{slug} — src/content/blog/{slug}.mdx ou public.blog_posts (blog automático do Studio) */
 import { render } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import PostCard from "../../components/blog/PostCard.astro";
@@ -8,16 +8,20 @@ import Ofertas from "../../components/blog/Ofertas.astro";
 import CuponsDaLoja from "../../components/blog/CuponsDaLoja.astro";
 import Dica from "../../components/blog/Dica.astro";
 import BaratoECompleto from "../../components/blog/BaratoECompleto.astro";
-import { BLOG_CATEGORIES, formatDate, getPosts, postUrl, readingMinutes } from "../../lib/blog";
+import { BLOG_CATEGORIES, formatDate, getPosts, pageTitle, postUrl, readingMinutes } from "../../lib/blog";
+import { parseBlogBody } from "../../lib/blog-md";
 import { getCategory } from "../../lib/catalog";
 import { toJsonLd } from "../../lib/jsonld";
-import { articleLd, breadcrumbLd } from "../../lib/schema";
+import { articleLd, breadcrumbLd, faqLd } from "../../lib/schema";
 
 const posts = await getPosts();
 const post = posts.find((p) => p.id === Astro.params.slug);
 if (!post) return new Response(null, { status: 404 });
 
-const { Content, headings } = await render(post);
+const mdx = post.entry ? await render(post.entry) : null;
+const Content = mdx?.Content;
+const parsed = post.entry ? null : parseBlogBody(post.body);
+const headings = mdx?.headings ?? parsed!.headings;
 const d = post.data;
 const url = postUrl(post);
 const cat = BLOG_CATEGORIES[d.category];
@@ -34,13 +38,14 @@ const crumbs = [
 ];
 const ld = [
   breadcrumbLd(crumbs, Astro.site!),
-  articleLd({ title: d.title, description: d.description, url, image: d.cover, date: d.date, updated: d.updated, author: d.author, section: cat.name, tags: d.tags }, Astro.site!),
+  articleLd({ title: d.title, description: d.description, url, image: d.cover, date: d.date, updated: d.updated, author: d.author, section: cat.name, tags: d.keywords?.length ? [d.keyword!, ...d.keywords] : d.tags, wordCount: d.wordCount }, Astro.site!),
+  ...(d.faq?.length ? [faqLd(d.faq, url, Astro.site!)] : []),
 ];
 
 Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=1800, stale-while-revalidate=86400");
 ---
 
-<Base title={`${d.title} | ListaOferta`} description={d.description} canonical={new URL(url, Astro.site).href} ogImage={d.cover}>
+<Base title={pageTitle(d)} description={d.description} canonical={new URL(url, Astro.site).href} ogImage={d.cover}>
   {ld.map((x) => <script type="application/ld+json" slot="head" set:html={toJsonLd(x)} />)}
   <Fragment slot="head">
     <meta property="article:published_time" content={d.date.toISOString()} />
@@ -67,7 +72,14 @@ Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=1800,
 
     {d.cover && (
       <div class="mx-auto -mb-2 max-w-4xl px-4 pt-6">
-        <img src={d.cover} alt={d.coverAlt ?? ""} width="1200" height="630" class="w-full rounded-3xl object-cover" />
+        <figure>
+          <img src={d.cover} alt={d.coverAlt ?? ""} width="1200" height="630" fetchpriority="high" class="aspect-[1200/630] w-full rounded-3xl object-cover" />
+          {d.coverCredit && (
+            <figcaption class="mt-1 text-right text-xs text-muted">
+              Foto: {d.coverCreditUrl ? <a href={d.coverCreditUrl} rel="nofollow noopener" target="_blank" class="hover:underline">{d.coverCredit}</a> : d.coverCredit}
+            </figcaption>
+          )}
+        </figure>
       </div>
     )}
 
@@ -82,8 +94,33 @@ Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=1800,
       )}
 
       <div class="post-body">
-        <Content components={{ Produtos, Ofertas, CuponsDaLoja, Dica, BaratoECompleto }} />
+        {Content ? (
+          <Content components={{ Produtos, Ofertas, CuponsDaLoja, Dica, BaratoECompleto }} />
+        ) : (
+          parsed!.blocks.map((b) =>
+            b.kind === "html" ? <Fragment set:html={b.html} />
+            : b.kind === "ofertas" ? <Ofertas busca={b.props.busca} categoria={b.props.categoria} de={Number(b.props.de) || undefined} ate={Number(b.props.ate) || undefined} limite={Number(b.props.limite) || 6} ordem={(b.props.ordem as never) || "relevancia"} titulo={b.props.titulo} />
+            : b.kind === "barato-e-completo" ? <BaratoECompleto busca={b.props.busca} categoria={b.props.categoria} de={Number(b.props.de) || undefined} ate={Number(b.props.ate) || undefined} barato={b.props.barato} completo={b.props.completo} titulo={b.props.titulo} />
+            : b.kind === "produtos" ? <Produtos slugs={(b.props.slugs ?? "").split(",").map((x) => x.trim()).filter(Boolean)} />
+            : b.kind === "cupons" ? <CuponsDaLoja loja={b.props.loja ?? ""} limite={Number(b.props.limite) || 4} />
+            : <Dica titulo={b.props.titulo} tipo={b.props.tipo === "atencao" ? "atencao" : "dica"}>{b.props.texto}</Dica>,
+          )
+        )}
       </div>
+
+      {d.faq && d.faq.length > 0 && (
+        <section class="mt-10" aria-labelledby="h-faq">
+          <h2 id="h-faq" class="text-2xl font-bold">Perguntas frequentes</h2>
+          <div class="mt-4 space-y-3">
+            {d.faq.map((f) => (
+              <details class="rounded-2xl border border-brand-100 bg-white p-4">
+                <summary class="cursor-pointer font-semibold text-brand-900">{f.q}</summary>
+                <p class="mt-2 text-[0.95rem] leading-relaxed text-brand-900/85">{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
 
       {relatedCategory && (
         <a href={`/${relatedCategory.path}`} class="btn-cta press mt-10 flex items-center justify-center rounded-2xl px-6 py-4 text-center text-base">

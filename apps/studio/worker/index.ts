@@ -27,6 +27,7 @@ import { clean, type Env } from "./env";
 import { sourceFor } from "./sources";
 import { discover, metaConfigured, publishFacebook, publishInstagram } from "./meta";
 import { dispatchRoutines, dispatchWorkflow } from "./github";
+import { blogRun, sanitizeBlog, siteBlog } from "./blog";
 import { fullCaption } from "../shared/caption";
 import { linkCheck } from "../shared/link-check";
 import { livePrice } from "../shared/live-price";
@@ -215,6 +216,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
           targets: (Array.isArray(a.targets) ? a.targets.filter(isTarget) : ["instagram", "facebook"]) as Target[],
         };
       }
+      if (b.blog && typeof b.blog === "object") changes.blog = sanitizeBlog(b.blog, brand.blog);
       if (b.ai && typeof b.ai === "object") changes.ai = { copy: b.ai.copy === "regras" ? "regras" : "auto", background: b.ai.background === "ia" ? "ia" : "modelo" };
       const [saved] = await d.update<Brand>("studio_brands", `id=eq.${brand.id}`, changes);
       return json({ brand: saved });
@@ -231,6 +233,26 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const len = Number(res.headers.get("content-length") ?? 0);
     if (len > 10_000_000) return bad("Imagem grande demais", 413);
     return new Response(res.body, { headers: { "Content-Type": type, "Cache-Control": "private, max-age=86400" } });
+  }
+
+  // ---- blog automático: lista (do site), gerar agora, publicar/tirar do ar
+  if (parts[0] === "blog") {
+    const brand = await getBrand(env);
+    if (!parts[1] && req.method === "GET") {
+      const r = await siteBlog<{ posts: unknown[] }>(env, brand, "");
+      return json({ posts: r.posts, config: sanitizeBlog(brand.blog ?? {}) });
+    }
+    if (parts[1] === "gerar" && req.method === "POST") {
+      const b = await body<{ topic?: string }>();
+      const topic = String(b.topic ?? "").replace(/[^\p{L}\p{N} ,.!?'-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+      const r = await dispatchWorkflow(env, "blog-auto.yml", { force: "true", ...(topic ? { topic } : {}) });
+      return r === "ok" ? json({ ok: true }) : bad(r, 502);
+    }
+    if (parts[1] && req.method === "PATCH") {
+      const b = await body<{ status?: string }>();
+      await siteBlog(env, brand, `/${encodeURIComponent(parts[1])}`, { method: "PATCH", body: JSON.stringify({ status: b.status }) });
+      return json({ ok: true });
+    }
   }
 
   // ---- testa o token do GitHub (dispara a geração das artes pendentes)
@@ -432,6 +454,7 @@ export default {
   async scheduled(_c, env, ctx) {
     ctx.waitUntil(autoRun(env).then((r) => console.log("[studio] auto", JSON.stringify(r))));
     ctx.waitUntil(publishDue(env).then((r) => console.log("[studio] agendados", JSON.stringify(r))));
+    ctx.waitUntil(getBrand(env).then((b) => blogRun(env, b)).then((r) => r.startsWith("disparado") && console.log("[studio] blog", r)));
     ctx.waitUntil(dispatchRoutines(env).then((r) => r.length && console.log("[studio] rotinas", r.join(" · "))));
   },
 } satisfies ExportedHandler<Env>;

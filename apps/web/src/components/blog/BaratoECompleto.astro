@@ -13,6 +13,7 @@ import ProductCard from "../ProductCard.astro";
 import { publicDb } from "../../lib/db";
 import { formatPrice } from "../../lib/format";
 import { parseSearchParams, searchProducts, type SortKey } from "../../lib/search";
+import { blogProductOk } from "../../lib/blog-rules";
 
 interface Props {
   busca?: string;
@@ -35,7 +36,7 @@ async function bySlug(slug: string): Promise<ProductDoc | null> {
     .gt("offer_count", 0)
     .maybeSingle();
   if (!p) return null;
-  return {
+  const doc: ProductDoc = {
     id: p.id,
     slug: p.slug,
     title: p.title,
@@ -47,6 +48,7 @@ async function bySlug(slug: string): Promise<ProductDoc | null> {
     imageUrl: p.image_url ?? undefined,
     updatedAt: Math.floor(new Date(p.updated_at).getTime() / 1000),
   };
+  return blogProductOk(doc) ? doc : null;
 }
 
 async function first(sort: SortKey): Promise<ProductDoc | null> {
@@ -57,13 +59,13 @@ async function first(sort: SortKey): Promise<ProductDoc | null> {
   params.maxPrice = ate;
   params.sort = sort;
   const r = await searchProducts(params).catch(() => null);
-  return r?.hits?.[0] ?? null;
+  return r?.hits?.find(blogProductOk) ?? null;
 }
 
-const [cheap, full] = await Promise.all([
-  barato ? bySlug(barato) : first("menor-preco"),
-  completo ? bySlug(completo) : first("maior-preco"),
-]);
+// produto fixado que saiu do ar (sem estoque, sem foto) dá lugar ao da busca, quando o post informa busca/categoria
+const canSearch = !!(busca || categoria);
+const pick = async (slug: string | undefined, sort: SortKey) => (slug ? ((await bySlug(slug)) ?? (canSearch ? first(sort) : null)) : first(sort));
+const [cheap, full] = await Promise.all([pick(barato, "menor-preco"), pick(completo, "maior-preco")]);
 const show = cheap && full && cheap.slug !== full.slug;
 ---
 
