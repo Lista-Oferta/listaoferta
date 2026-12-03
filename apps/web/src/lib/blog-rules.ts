@@ -28,7 +28,8 @@ export function notExcluded(excluir?: string) {
   // só letras, números e espaços nas palavras (nada de caracteres especiais de expressão regular)
   const words = (excluir ?? "").split(",").map((w) => norm(w).replace(/[^a-z0-9 ]/g, "").trim()).filter(Boolean);
   if (!words.length) return () => true;
-  const re = new RegExp(`(^|[^a-z0-9])(${words.join("|")})([^a-z0-9]|$)`);
+  // aceita o plural ("crianca" tira "criancas")
+  const re = new RegExp(`(^|[^a-z0-9])(${words.join("|")})s?([^a-z0-9]|$)`);
   return (p: { title: string }) => !re.test(norm(p.title));
 }
 
