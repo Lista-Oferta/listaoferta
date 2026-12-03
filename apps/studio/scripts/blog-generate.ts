@@ -244,11 +244,12 @@ ${feedback ? `\nATENÇÃO, a tentativa anterior foi recusada: ${feedback}` : ""}
   const tryGroup = async (g: Plan["groups"][number]) => {
     if (valid.length >= 12 || valid.some((x) => norm(x.searchQuery) === norm(g.searchQuery))) return;
     const gcat = ctx.categories.some((c) => c.slug === g.siteCategory) ? g.siteCategory : "";
-    // busca curta primeiro como veio; se achar pouco, tira a última palavra ("tenis feminino corrida" → "tenis feminino")
-    const words = g.searchQuery.trim().split(/\s+/);
-    for (let n = words.length; n >= Math.min(2, words.length); n--) {
-      const q = words.slice(0, n).join(" ");
-      if (n < words.length && valid.some((x) => norm(x.searchQuery) === norm(q))) break;
+    // a busca como veio; se achar pouco, versões mais curtas: 1ª + última palavra ("tenis corrida masculino" → "tenis masculino")
+    // e depois sem a última ("tenis corrida"), pulando termos que outro bloco já usa
+    const words = g.searchQuery.trim().split(/\s+/).filter((w) => !/^(de|da|do|para|com|e)$/i.test(w));
+    const tries = [...new Set([g.searchQuery.trim(), ...(words.length > 2 ? [`${words[0]} ${words.at(-1)}`] : []), ...words.slice(0, -1).map((_, i, a) => a.slice(0, a.length - i).join(" ")).filter((q) => q.includes(" "))])];
+    for (const q of tries) {
+      if (q !== g.searchQuery.trim() && valid.some((x) => norm(x.searchQuery) === norm(q))) continue;
       let found = gcat ? await products(q, gcat, p.priceMin || undefined, p.priceMax || undefined).catch(() => []) : [];
       let cat = gcat;
       if (found.length < 3) (found = await products(q, undefined, p.priceMin || undefined, p.priceMax || undefined).catch(() => [])), (cat = "");
