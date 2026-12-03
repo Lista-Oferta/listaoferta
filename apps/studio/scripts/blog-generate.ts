@@ -141,6 +141,12 @@ if (!topic && !cfg.autoTopics) {
 log(`assunto: ${topic || "(automático)"} · ${ctx.keywords.length} palavras-chave já usadas`);
 
 // ---------- 1. planejamento + 2. produtos
+// personas do site (as mesmas dos "Destaques do dia" da home)
+const PERSONA_KEYS = ["ela-30", "gamer", "ela-50", "ele-30-50"] as const;
+const PERSONAS_TXT = `ela-30: mulher de 30 anos (cabelo, beleza, maquiagem, perfume, tênis de marca, smartwatch, fone, bolsa)
+gamer: homem gamer de 23 a 40 (jogos, consoles, headset, mouse, teclado, controle, cadeira e monitor gamer)
+ela-50: mulher 50+ (livros, roupas, air fryer e eletro de cozinha, cama/mesa/banho, panelas)
+ele-30-50: homem de 30 a 50 (TV, eletro, carro, ferramentas, tênis de marca, smartwatch)`;
 const PLAN = z.object({
   keyword: z.string().describe("palavra-chave principal, 2 a 5 palavras, como as pessoas buscam no Google (cauda longa), minúsculas"),
   keywords: z.array(z.string()).describe("4 a 6 palavras-chave secundárias relacionadas"),
@@ -152,10 +158,20 @@ const PLAN = z.object({
   imageQuery: z.string().describe("tema AMPLO em INGLÊS para foto de banco de imagens, 1 a 2 palavras, a cena/estilo de vida e não o produto (ex.: headset → 'gamer'; air fryer → 'kitchen cooking'; tênis → 'running'; presentes → 'christmas gifts'). Futebol é SEMPRE 'soccer' (nunca 'football', que é futebol americano)"),
   imageQueryAlt: z.string().describe("outro tema amplo em INGLÊS, 1 palavra (ex.: 'gaming', 'food', 'sport', 'shopping')"),
   angle: z.string().describe("ângulo do post em 1 frase (o que o leitor vai aprender)"),
+  personas: z
+    .array(z.enum(PERSONA_KEYS))
+    .describe("personas do site que combinam com o tema (1 a 4). Presente de Natal/amigo secreto: várias; tema bem específico (ex.: headset gamer): só a que compra aquilo"),
   groups: z
-    .array(z.object({ name: z.string().describe("nome curto no plural, ex.: 'Perfumes', 'Livros', 'Kits de beleza'"), searchQuery: z.string().describe("termo curto de busca no site, ex.: 'perfume', 'livro', 'kit maquiagem'"), siteCategory: z.string().describe("slug da categoria da lista que corresponde (ex.: perfumes), ou vazio") }))
+    .array(
+      z.object({
+        persona: z.enum(PERSONA_KEYS).describe("para qual persona é este tipo de produto"),
+        name: z.string().describe("título curto do bloco, ex.: 'Perfumes para ela', 'Periféricos para o gamer', 'Tênis masculinos'"),
+        searchQuery: z.string().describe("termo curto de busca no site, adaptado à persona, ex.: 'perfume', 'livro romance', 'tenis feminino', 'mouse gamer'"),
+        siteCategory: z.string().describe("slug da categoria da lista que corresponde (ex.: perfumes), ou vazio"),
+      }),
+    )
     .describe(
-      "Posts de PRESENTES/LISTAS (amigo secreto, Natal, Dia das Mães/Pais/Namorados, lembrancinhas, 'o que dar de presente'): 5 a 6 tipos DIFERENTES de presente, variados e que as pessoas realmente dão (perfume, livro, kit de beleza/maquiagem, hidratante, fone de ouvido, caneca, chinelo, meia, carteira, caixa de som...). Nunca só cozinha/utilidades. Outros posts (sobre um produto só): lista vazia.",
+      "TIPOS DE PRODUTO que se encaixam no tema, cruzados com as personas escolhidas. Com várias personas: 2 ou mais tipos por persona (ex.: Natal → ela 30: perfume, kit maquiagem; gamer: headset, jogo PS5; ela 50+: livro, air fryer; ele 30–50: ferramenta, tênis). Tema de um produto só (ex.: tênis) e várias personas: o MESMO produto adaptado a cada persona (tênis feminino, tênis masculino, tênis de corrida). Tema de um produto só e 1 persona: lista vazia. Presentes: nunca só cozinha/utilidades.",
     ),
 });
 type Plan = z.infer<typeof PLAN>;
@@ -171,6 +187,9 @@ for (let attempt = 1; attempt <= 4 && !plan; attempt++) {
     RULES,
     `${topic ? `Assunto pedido: "${topic}".` : "Escolha você um assunto com boa busca no Google e que venda bem no Brasil agora (época do ano, presentes, casa, tecnologia, moda, beleza…), usando as categorias com mais produtos."}
 Data de hoje: ${todayBrt}.
+Personas do site:
+${PERSONAS_TXT}
+
 Categorias do site (slug, nome, principal, quantidade):
 ${catList}
 
@@ -195,22 +214,28 @@ ${feedback ? `\nATENÇÃO, a tentativa anterior foi recusada: ${feedback}` : ""}
     continue;
   }
   if (!cat) p.siteCategory = "";
-  // posts de presentes: cada tipo de presente vira um bloco próprio (só os que têm produtos no site)
-  const okGroups: Plan["groups"] = [];
+  // tipos de produto x personas: cada tipo vira um bloco (só os que têm produtos no site),
+  // até 3 por persona, intercalando as personas (ela 30, gamer, ela 50+, ele 30–50)
+  const valid: Plan["groups"] = [];
   for (const g of p.groups ?? []) {
-    if (okGroups.length >= 6 || okGroups.some((x) => norm(x.searchQuery) === norm(g.searchQuery))) continue;
+    if (valid.length >= 12 || valid.some((x) => norm(x.searchQuery) === norm(g.searchQuery))) continue;
     const gcat = ctx.categories.some((c) => c.slug === g.siteCategory) ? g.siteCategory : "";
     let found = gcat ? await products(g.searchQuery, gcat, p.priceMin || undefined, p.priceMax || undefined).catch(() => []) : [];
     if (found.length < 3) (found = await products(g.searchQuery, undefined, p.priceMin || undefined, p.priceMax || undefined).catch(() => [])), (g.siteCategory = "");
     else g.siteCategory = gcat;
-    if (found.length >= 3) okGroups.push(g), groupFacts.push(...found.slice(0, 3));
-    else log(`tipo de presente sem produtos: "${g.searchQuery}" (${found.length})`);
+    if (found.length >= 3) valid.push(g), groupFacts.push(...found.slice(0, 3));
+    else log(`tipo sem produtos: "${g.searchQuery}" (${found.length})`);
   }
-  p.groups = okGroups.length >= 3 ? okGroups : [];
+  const byPersona = PERSONA_KEYS.map((k) => valid.filter((g) => g.persona === k).slice(0, 3));
+  const mixed: Plan["groups"] = [];
+  for (let i = 0; i < 3; i++) for (const list of byPersona) if (list[i] && mixed.length < 8) mixed.push(list[i]!);
+  p.groups = mixed.length >= 2 ? mixed : [];
+  log(`personas: ${p.personas.join(", ")} · blocos: ${p.groups.map((g) => `${g.name} [${g.searchQuery}]`).join(" | ") || "(um só produto)"}`);
   plan = p;
 }
 if (!plan) throw new Error(`não achei um tema válido: ${feedback}`);
 log(`palavra-chave: "${plan.keyword}" · ${items.length} produtos · busca "${plan.searchQuery}"`);
+if (process.argv.includes("--plan-only")) process.exit(0); // teste: só o planejamento
 
 // ---------- 3. texto
 const ARTICLE = z.object({
@@ -234,7 +259,7 @@ const writePrompt = (extra = "") => `Escreva um post completo para o blog.
 Palavra-chave principal (use exatamente assim): "${plan!.keyword}"
 Secundárias: ${plan!.keywords.join(", ")}
 Tipo: ${plan!.category} · Ângulo: ${plan!.angle}
-${plan!.groups.length ? `Tipos de presente (fale de TODOS, variando o texto entre eles): ${plan!.groups.map((g) => g.name).join(", ")}` : ""}
+${plan!.groups.length ? `Personas do post: ${plan!.personas.join(", ")}. Tipos de produto (fale de TODOS, com dicas para cada perfil): ${plan!.groups.map((g) => g.name).join(", ")}` : ""}
 Produtos reais do site hoje (só para você entender a faixa de preço e os modelos; os blocos com preços ao vivo entram sozinhos no post):
 ${facts}
 ${relCat ? `Categoria do site: ${relCat.name} (link interno: /${relCat.path})` : ""}
@@ -255,7 +280,7 @@ function assemble(a: Article, inline: { url: string; alt: string; credit: string
   const range = `${p.priceMin ? ` de="${p.priceMin}"` : ""}${p.priceMax ? ` ate="${p.priceMax}"` : ""}${kids ? "" : ` excluir="${KIDS_WORDS}"`}`;
   const q = `busca="${attr(p.searchQuery)}"${p.siteCategory ? ` categoria="${attr(p.siteCategory)}"` : ""}${range}`;
   const ate = p.priceMax ? ` até R$ ${p.priceMax}` : "";
-  // presentes: o 1º tipo vai no "mais barato x mais completo", os outros ganham 1 bloco cada (perfume, livro, beleza...) espalhados pelo texto, 4 produtos cada
+  // tipos x personas: o 1º tipo vai no "mais barato x mais completo", os outros ganham 1 bloco cada (perfume, livro, beleza...) espalhados pelo texto, 4 produtos cada
   const gq = (g: Plan["groups"][number]) => `busca="${attr(g.searchQuery)}"${g.siteCategory ? ` categoria="${attr(g.siteCategory)}"` : ""}${range}`;
   const groupBlocks = p.groups.slice(1).map((g) => `::ofertas{${gq(g)} limite="4" titulo="${attr(`${g.name}${ate}`)}"}`);
   const out: string[] = [a.intro.trim(), ""];
@@ -369,7 +394,8 @@ const payload = {
   status: cfg.publish ? "publicado" : "rascunho",
 };
 if (DRY) {
-  log("dry-run: nada gravado.\n" + JSON.stringify({ ...payload, body: body.slice(0, 1500) + "…" }, null, 2));
+  log("dry-run: nada gravado.\n" + JSON.stringify({ ...payload, body: body.slice(0, 1500) + "…", blocks: body.split("
+").filter((l) => l.startsWith("::")) }, null, 2));
   process.exit(0);
 }
 const saved = await http<{ slug: string; url: string; words: number }>(`${SITE}/api/feed/blog`, { method: "POST", body: JSON.stringify(payload), token: env("FEED_TOKEN") });

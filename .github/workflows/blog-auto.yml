@@ -17,6 +17,10 @@ on:
         description: "Quantos posts escrever (1 a 5)"
         required: false
         default: "1"
+      dry:
+        description: "Teste: só mostra o post no log, não grava nem publica (true/false)"
+        required: false
+        default: "false"
 
 # cada pedido roda sozinho (com um grupo único o GitHub não descarta pedidos que chegam juntos);
 # o Studio já entrega o assunto de cada pedido, então dois pedidos não pegam o mesmo da fila
@@ -53,16 +57,19 @@ jobs:
           TOPIC: ${{ github.event.inputs.topic }}
           FORCE: ${{ github.event.inputs.force }}
           COUNT: ${{ github.event.inputs.count }}
+          DRY: ${{ github.event.inputs.dry }}
         run: |
           # valida a quantidade (evita injetar outros argumentos)
           re='^[1-5]$'
           n="${COUNT:-1}"
           if ! [[ "$n" =~ $re ]]; then n=1; fi
           # um post por vez: cada um pega o próximo assunto da fila; se um falhar, segue para o próximo
+          extra=""
+          if [ "$DRY" = "true" ]; then extra="--dry-run"; fi
           ok=0
           for i in $(seq 1 "$n"); do
             echo "::group::Post $i de $n"
-            if pnpm exec tsx scripts/blog-generate.ts; then ok=$((ok+1)); fi
+            if pnpm exec tsx scripts/blog-generate.ts $extra; then ok=$((ok+1)); fi
             echo "::endgroup::"
             TOPIC=""
           done
