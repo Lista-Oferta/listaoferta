@@ -147,6 +147,29 @@ const PERSONAS_TXT = `ela-30: mulher de 30 anos (cabelo, beleza, maquiagem, perf
 gamer: homem gamer de 23 a 40 (jogos, consoles, headset, mouse, teclado, controle, cadeira e monitor gamer)
 ela-50: mulher 50+ (livros, roupas, air fryer e eletro de cozinha, cama/mesa/banho, panelas)
 ele-30-50: homem de 30 a 50 (TV, eletro, carro, ferramentas, tênis de marca, smartwatch)`;
+/** Tipos campeões de cada persona: completam um post de vários produtos (presentes) quando a IA deu só 1 tipo à persona. */
+const PERSONA_FALLBACK: Record<(typeof PERSONA_KEYS)[number], { name: string; searchQuery: string; siteCategory: string }[]> = {
+  "ela-30": [
+    { name: "Perfumes para ela", searchQuery: "perfume", siteCategory: "perfumes" },
+    { name: "Maquiagem", searchQuery: "kit maquiagem", siteCategory: "maquiagem" },
+    { name: "Para o cabelo", searchQuery: "escova secadora", siteCategory: "cabelos" },
+  ],
+  gamer: [
+    { name: "Headsets gamer", searchQuery: "headset gamer", siteCategory: "" },
+    { name: "Mouses gamer", searchQuery: "mouse gamer", siteCategory: "" },
+    { name: "Teclados gamer", searchQuery: "teclado gamer", siteCategory: "" },
+  ],
+  "ela-50": [
+    { name: "Livros", searchQuery: "livro", siteCategory: "literatura" },
+    { name: "Air fryers", searchQuery: "air fryer", siteCategory: "" },
+    { name: "Cama, mesa e banho", searchQuery: "jogo de cama", siteCategory: "cama-mesa-banho" },
+  ],
+  "ele-30-50": [
+    { name: "Ferramentas", searchQuery: "furadeira", siteCategory: "" },
+    { name: "Smartwatches", searchQuery: "smartwatch", siteCategory: "smartwatches" },
+    { name: "Tênis masculinos", searchQuery: "tenis masculino", siteCategory: "" },
+  ],
+};
 const PLAN = z.object({
   keyword: z.string().describe("palavra-chave principal, 2 a 5 palavras, como as pessoas buscam no Google (cauda longa), minúsculas"),
   keywords: z.array(z.string()).describe("4 a 6 palavras-chave secundárias relacionadas"),
@@ -158,6 +181,7 @@ const PLAN = z.object({
   imageQuery: z.string().describe("tema AMPLO em INGLÊS para foto de banco de imagens, 1 a 2 palavras, a cena/estilo de vida e não o produto (ex.: headset → 'gamer'; air fryer → 'kitchen cooking'; tênis → 'running'; presentes → 'christmas gifts'). Futebol é SEMPRE 'soccer' (nunca 'football', que é futebol americano)"),
   imageQueryAlt: z.string().describe("outro tema amplo em INGLÊS, 1 palavra (ex.: 'gaming', 'food', 'sport', 'shopping')"),
   angle: z.string().describe("ângulo do post em 1 frase (o que o leitor vai aprender)"),
+  mix: z.boolean().describe("true se o tema junta VÁRIOS tipos de produto (presentes, Natal, amigo secreto, datas, 'achadinhos'); false se é sobre um produto só (tênis, air fryer, headset)"),
   personas: z
     .array(z.enum(PERSONA_KEYS))
     .describe("personas do site que combinam com o tema (1 a 4). Presente de Natal/amigo secreto: várias; tema bem específico (ex.: headset gamer): só a que compra aquilo"),
@@ -166,12 +190,12 @@ const PLAN = z.object({
       z.object({
         persona: z.enum(PERSONA_KEYS).describe("para qual persona é este tipo de produto"),
         name: z.string().describe("título curto do bloco, ex.: 'Perfumes para ela', 'Periféricos para o gamer', 'Tênis masculinos'"),
-        searchQuery: z.string().describe("termo curto de busca no site, adaptado à persona, ex.: 'perfume', 'livro romance', 'tenis feminino', 'mouse gamer'"),
+        searchQuery: z.string().describe("termo CURTO de busca no site (1 a 2 palavras), adaptado à persona, ex.: 'perfume', 'livro', 'tenis feminino', 'mouse gamer'"),
         siteCategory: z.string().describe("slug da categoria da lista que corresponde (ex.: perfumes), ou vazio"),
       }),
     )
     .describe(
-      "TIPOS DE PRODUTO que se encaixam no tema, cruzados com as personas escolhidas. Com várias personas: 2 ou mais tipos por persona (ex.: Natal → ela 30: perfume, kit maquiagem; gamer: headset, jogo PS5; ela 50+: livro, air fryer; ele 30–50: ferramenta, tênis). Tema de um produto só (ex.: tênis) e várias personas: o MESMO produto adaptado a cada persona (tênis feminino, tênis masculino, tênis de corrida). Tema de um produto só e 1 persona: lista vazia. Presentes: nunca só cozinha/utilidades.",
+      "TIPOS DE PRODUTO que se encaixam no tema, cruzados com as personas escolhidas. Tema com vários produtos (mix): NO MÍNIMO 2 tipos por persona (ex.: Natal → ela 30: perfume, kit maquiagem; gamer: headset, jogo PS5; ela 50+: livro, air fryer; ele 30–50: ferramenta, tênis). Tema de um produto só (ex.: tênis) e várias personas: o MESMO produto adaptado a cada persona (tênis feminino, tênis masculino, tênis de corrida). Tema de um produto só e 1 persona: lista vazia. Presentes: nunca só cozinha/utilidades.",
     ),
 });
 type Plan = z.infer<typeof PLAN>;
@@ -217,14 +241,34 @@ ${feedback ? `\nATENÇÃO, a tentativa anterior foi recusada: ${feedback}` : ""}
   // tipos de produto x personas: cada tipo vira um bloco (só os que têm produtos no site),
   // até 3 por persona, intercalando as personas (ela 30, gamer, ela 50+, ele 30–50)
   const valid: Plan["groups"] = [];
-  for (const g of p.groups ?? []) {
-    if (valid.length >= 12 || valid.some((x) => norm(x.searchQuery) === norm(g.searchQuery))) continue;
+  const tryGroup = async (g: Plan["groups"][number]) => {
+    if (valid.length >= 12 || valid.some((x) => norm(x.searchQuery) === norm(g.searchQuery))) return;
     const gcat = ctx.categories.some((c) => c.slug === g.siteCategory) ? g.siteCategory : "";
-    let found = gcat ? await products(g.searchQuery, gcat, p.priceMin || undefined, p.priceMax || undefined).catch(() => []) : [];
-    if (found.length < 3) (found = await products(g.searchQuery, undefined, p.priceMin || undefined, p.priceMax || undefined).catch(() => [])), (g.siteCategory = "");
-    else g.siteCategory = gcat;
-    if (found.length >= 3) valid.push(g), groupFacts.push(...found.slice(0, 3));
-    else log(`tipo sem produtos: "${g.searchQuery}" (${found.length})`);
+    // busca curta primeiro como veio; se achar pouco, tira a última palavra ("tenis feminino corrida" → "tenis feminino")
+    const words = g.searchQuery.trim().split(/\s+/);
+    for (let n = words.length; n >= Math.min(2, words.length); n--) {
+      const q = words.slice(0, n).join(" ");
+      if (n < words.length && valid.some((x) => norm(x.searchQuery) === norm(q))) break;
+      let found = gcat ? await products(q, gcat, p.priceMin || undefined, p.priceMax || undefined).catch(() => []) : [];
+      let cat = gcat;
+      if (found.length < 3) (found = await products(q, undefined, p.priceMin || undefined, p.priceMax || undefined).catch(() => [])), (cat = "");
+      if (found.length >= 3) {
+        valid.push({ ...g, searchQuery: q, siteCategory: cat });
+        groupFacts.push(...found.slice(0, 3));
+        return;
+      }
+    }
+    log(`tipo sem produtos: "${g.searchQuery}"`);
+  };
+  for (const g of p.groups ?? []) await tryGroup(g);
+  // tema de vários produtos: cada persona com pelo menos 2 tipos (completa com os campeões dela)
+  if (p.mix) {
+    for (const k of p.personas) {
+      for (const f of PERSONA_FALLBACK[k]) {
+        if (valid.filter((g) => g.persona === k).length >= 2) break;
+        await tryGroup({ persona: k, ...f });
+      }
+    }
   }
   const byPersona = PERSONA_KEYS.map((k) => valid.filter((g) => g.persona === k).slice(0, 3));
   const mixed: Plan["groups"] = [];
