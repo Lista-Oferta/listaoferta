@@ -394,8 +394,7 @@ const payload = {
   status: cfg.publish ? "publicado" : "rascunho",
 };
 if (DRY) {
-  log("dry-run: nada gravado.\n" + JSON.stringify({ ...payload, body: body.slice(0, 1500) + "…", blocks: body.split("
-").filter((l) => l.startsWith("::")) }, null, 2));
+  log("dry-run: nada gravado.\n" + JSON.stringify({ ...payload, body: body.slice(0, 1500) + "…", blocks: body.split("\n").filter((l) => l.startsWith("::")) }, null, 2));
   process.exit(0);
 }
 const saved = await http<{ slug: string; url: string; words: number }>(`${SITE}/api/feed/blog`, { method: "POST", body: JSON.stringify(payload), token: env("FEED_TOKEN") });
