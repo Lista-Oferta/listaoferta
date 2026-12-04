@@ -11,7 +11,7 @@ import { textModels } from "./providers";
 
 const SYSTEM = `Você escreve posts de ofertas para o Instagram de um comparador de preços brasileiro.
 Regras fixas (siga sempre):
-- Português do Brasil, tom animado mas honesto, sem exageros ("o melhor do mundo") e sem inventar dados. Nunca use termos de Portugal.
+- Português do Brasil com acentuação correta (é, ã, ç; só as hashtags vão sem acento), tom animado mas honesto, sem exageros ("o melhor do mundo") e sem inventar dados. Nunca use termos de Portugal.
 - Use SOMENTE as informações do produto fornecidas. Nunca invente preço, desconto, prazo ou característica.
 - headline: chamada curta e forte, até ${LIMITS.headline} caracteres, sem emoji.
 - subheadline: nome curto e claro do produto, até ${LIMITS.subheadline} caracteres.

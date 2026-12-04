@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { Resvg } from "@resvg/resvg-js";
 import satori from "satori";
 import sharp from "sharp";
-import { FORMATS, type Brand, type Post } from "../shared/types";
+import { extraImageUrls, FORMATS, type Brand, type Post } from "../shared/types";
 import { slides } from "../src/render/templates";
 
 const require = createRequire(import.meta.url);
@@ -47,20 +47,30 @@ export async function renderPostJpegs(post: Post, brand: Pick<Brand, "name" | "h
     loadImage(brand.logo_dark_url),
     loadImage(post.background),
   ]);
-  if (!image) throw new Error("a foto do produto não carregou");
+  // cupons da semana não têm produto (só logos das lojas)
+  if (!image && (post.kind ?? "oferta") !== "cupons") throw new Error("a foto do produto não carregou");
+  // fotos dos modelos e logos das lojas (comparar modelos, comparar lojas, cupons)
+  const urls = extraImageUrls(post);
+  const loaded = await Promise.all(urls.map((u) => loadImage(u)));
+  const assets = Object.fromEntries(urls.map((u, n) => [u, loaded[n]?.data ?? null]));
+  if (post.kind === "comparar-modelos" && (post.extra?.models ?? []).some((m) => m.image && !assets[m.image])) throw new Error("a foto do produto não carregou (modelo comparado)");
   const { width, height } = FORMATS[post.format];
   const els = slides({
     format: post.format,
     style: post.style,
     colors: post.colors,
     copy: post.copy,
-    image: image.data,
+    image: image?.data ?? null,
     logo: logo?.data ?? null,
     logoDark: logoDark?.data ?? null,
     logoRatio: (logo ?? logoDark)?.ratio ?? 5.7,
     handle: brand.handle,
     brandName: brand.name,
     background: background?.data ?? null,
+    kind: post.kind ?? "oferta",
+    extra: post.extra,
+    offers: post.product.offers,
+    assets,
   });
   const out: Buffer[] = [];
   for (const el of els) {

@@ -4,7 +4,8 @@
  * chamada, nome, preço em destaque e botão. Muda só o estilo/cores escolhidos.
  */
 import type { ReactNode } from "react";
-import { FORMATS, type Format, type PostCopy, type StyleKey, type Colors } from "../../shared/types";
+import { FORMATS, type Format, type PostCopy, type PostExtra, type PostKind, type SourceProduct, type StyleKey, type Colors } from "../../shared/types";
+import { kindSlides } from "./templates-kinds";
 import { alpha, theme, type Theme } from "./theme";
 import { legalLines } from "../../shared/disclaimers";
 
@@ -23,15 +24,22 @@ export interface RenderInput {
   brandName: string;
   /** data URL do fundo gerado por IA (opção 2) */
   background: string | null;
+  /** tipo de post (padrão: oferta) e dados do tipo */
+  kind?: PostKind;
+  extra?: PostExtra | null;
+  /** lojas e preços (comparar lojas) */
+  offers?: SourceProduct["offers"];
+  /** outras imagens já em data URL (fotos dos modelos, logos das lojas), pela URL original */
+  assets?: Record<string, string | null>;
 }
 
-const W_FEED = 1080 - 72 * 2;
-const W_STORY = 1080 - 80 * 2;
+export const W_FEED = 1080 - 72 * 2;
+export const W_STORY = 1080 - 80 * 2;
 
-const headlineSize = (s: string, big: number) => (s.length <= 16 ? big : s.length <= 24 ? big * 0.84 : big * 0.72);
+export const headlineSize = (s: string, big: number) => (s.length <= 16 ? big : s.length <= 24 ? big * 0.84 : big * 0.72);
 
 /** Pad = [topo, laterais, base]. No Satori, padding soma à largura; por isso o conteúdo vai numa área interna com posição e tamanho exatos. */
-function Frame({ t, w, h, bg, children, pad }: { t: Theme; w: number; h: number; bg: string | null; children: ReactNode; pad: [number, number, number] }) {
+export function Frame({ t, w, h, bg, children, pad }: { t: Theme; w: number; h: number; bg: string | null; children: ReactNode; pad: [number, number, number] }) {
   const [pt, px, pb] = pad;
   return (
     <div
@@ -54,13 +62,13 @@ function Frame({ t, w, h, bg, children, pad }: { t: Theme; w: number; h: number;
   );
 }
 
-function Logo({ i, t, height }: { i: RenderInput; t: Theme; height: number }) {
+export function Logo({ i, t, height }: { i: RenderInput; t: Theme; height: number }) {
   const src = t.dark ? i.logoDark ?? i.logo : i.logo;
   if (src) return <img src={src} width={Math.round(height * i.logoRatio)} height={height} style={{ objectFit: "contain" }} />;
   return <div style={{ display: "flex", fontFamily: "Sora", fontWeight: 800, fontSize: height * 0.8, color: t.text }}>{i.brandName}</div>;
 }
 
-function Badge({ text, t, size = 44 }: { text: string; t: Theme; size?: number }) {
+export function Badge({ text, t, size = 44 }: { text: string; t: Theme; size?: number }) {
   if (!text) return null;
   return (
     <div style={{ display: "flex", backgroundColor: t.accent, color: t.onAccent, fontFamily: "Sora", fontWeight: 800, fontSize: size, padding: `${size * 0.3}px ${size * 0.6}px`, borderRadius: 999 }}>
@@ -69,7 +77,7 @@ function Badge({ text, t, size = 44 }: { text: string; t: Theme; size?: number }
   );
 }
 
-function ProductCard({ i, t, height, width, pad = 48 }: { i: RenderInput; t: Theme; height: number; width: number; pad?: number }) {
+export function ProductCard({ i, t, height, width, pad = 48 }: { i: RenderInput; t: Theme; height: number; width: number; pad?: number }) {
   return (
     <div style={{ display: "flex", width: width - pad * 2, height: height - pad * 2, backgroundColor: t.card, border: t.cardBorder ? `2px solid ${t.cardBorder}` : undefined, borderRadius: t.radius, alignItems: "center", justifyContent: "center", padding: pad, boxShadow: t.dark ? "0 30px 80px rgba(0,0,0,0.45)" : "0 20px 50px rgba(11,18,32,0.12)" }}>
       {i.image ? <img src={i.image} width={width - pad * 2} height={height - pad * 2} style={{ objectFit: "contain" }} /> : <div style={{ display: "flex", fontSize: 40, color: "#64748b" }}>Imagem do produto</div>}
@@ -77,7 +85,7 @@ function ProductCard({ i, t, height, width, pad = 48 }: { i: RenderInput; t: The
   );
 }
 
-function Price({ c, t, size }: { c: PostCopy; t: Theme; size: number }) {
+export function Price({ c, t, size }: { c: PostCopy; t: Theme; size: number }) {
   return (
     <div style={{ display: "flex", flexDirection: "column" }}>
       {c.oldPrice && <div style={{ display: "flex", fontSize: size * 0.36, color: t.muted, textDecoration: "line-through" }}>{`de ${c.oldPrice}`}</div>}
@@ -87,7 +95,7 @@ function Price({ c, t, size }: { c: PostCopy; t: Theme; size: number }) {
   );
 }
 
-function Cta({ text, t, size = 38 }: { text: string; t: Theme; size?: number }) {
+export function Cta({ text, t, size = 38 }: { text: string; t: Theme; size?: number }) {
   return (
     <div style={{ display: "flex", backgroundColor: t.accent, color: t.onAccent, fontFamily: "Sora", fontWeight: 700, fontSize: size, padding: `${size * 0.5}px ${size * 0.9}px`, borderRadius: 999 }}>
       {text}
@@ -95,7 +103,7 @@ function Cta({ text, t, size = 38 }: { text: string; t: Theme; size?: number }) 
   );
 }
 
-function Headline({ text, t, size, lines = 2 }: { text: string; t: Theme; size: number; lines?: number }) {
+export function Headline({ text, t, size, lines = 2 }: { text: string; t: Theme; size: number; lines?: number }) {
   return (
     <div style={{ display: "block", fontFamily: t.heading, fontWeight: t.headingWeight, fontSize: size, lineHeight: 1.06, letterSpacing: t.heading === "Playfair Display" ? 0 : -2, lineClamp: lines, overflow: "hidden" }}>
       {text}
@@ -104,7 +112,7 @@ function Headline({ text, t, size, lines = 2 }: { text: string; t: Theme; size: 
 }
 
 /** Rodapé com @ e os avisos OBRIGATÓRIOS (estoque sempre; lote de cupons quando o post fala de cupom). Não editável. */
-function Footer({ i, t, size = 24 }: { i: RenderInput; t: Theme; size?: number }) {
+export function Footer({ i, t, size = 24 }: { i: RenderInput; t: Theme; size?: number }) {
   return (
     <div style={{ display: "flex", width: "100%", justifyContent: "space-between", alignItems: "flex-end", fontSize: size, color: t.muted }}>
       <div style={{ display: "flex" }}>{i.handle ?? ""}</div>
@@ -224,7 +232,7 @@ function Slide2(i: RenderInput, t: Theme) {
   );
 }
 
-function Slide3(i: RenderInput, t: Theme) {
+export function Slide3(i: RenderInput, t: Theme) {
   const { width: w, height: h } = FORMATS.carrossel;
   const c = i.copy;
   return (
@@ -259,6 +267,7 @@ function Slide3(i: RenderInput, t: Theme) {
 /** Lista de artes (1 para feed/story, 3 para carrossel). */
 export function slides(i: RenderInput) {
   const t = theme(i.style, i.colors);
+  if (i.kind && i.kind !== "oferta") return kindSlides(i, t);
   if (i.format === "story") return [Story(i, t)];
   if (i.format === "carrossel") return [Slide1(i, t), Slide2(i, t), Slide3(i, t)];
   return [Feed(i, t)];

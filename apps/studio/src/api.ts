@@ -1,4 +1,4 @@
-import type { BlogConfig, BlogPostRow, Brand, Format, Post, Social, StyleKey, Target } from "../shared/types";
+import type { BlogConfig, BlogPostRow, Brand, Format, Post, PostKind, Social, StyleKey, Target } from "../shared/types";
 
 const KEY = "studio-token";
 export const getToken = () => localStorage.getItem(KEY) ?? "";
@@ -29,7 +29,7 @@ export const api = {
   saveBrand: (b: Partial<Brand>) => call<{ brand: Brand }>("marca", { method: "PUT", body: JSON.stringify(b) }),
   posts: (status?: string) => call<{ posts: Post[] }>(`posts${status ? `?status=${status}` : ""}`),
   post: (id: string) => call<{ post: Post }>(`posts/${id}`),
-  create: (b: { link?: string; auto?: boolean; format: Format; style?: StyleKey }) => call<{ post: Post; copyBy: "ia" | "regras" }>("posts", { method: "POST", body: JSON.stringify(b) }),
+  create: (b: { link?: string; auto?: boolean; format: Format; style?: StyleKey; kind?: PostKind }) => call<{ post: Post; copyBy: "ia" | "regras" }>("posts", { method: "POST", body: JSON.stringify(b) }),
   update: (id: string, b: Partial<Post>) => call<{ post: Post }>(`posts/${id}`, { method: "PATCH", body: JSON.stringify(b) }),
   regenCopy: (id: string) => call<{ post: Post; copyBy: "ia" | "regras" }>(`posts/${id}/textos`, { method: "POST" }),
   background: (id: string) => call<{ post: Post }>(`posts/${id}/fundo`, { method: "POST" }),
