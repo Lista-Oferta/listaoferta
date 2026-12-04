@@ -4,6 +4,7 @@
  */
 import { getCoupons } from "./catalog";
 import { publicDb, serviceDb } from "./db";
+import { parseSearchParams, searchProducts } from "./search";
 
 export interface FeedProduct {
   slug: string;
@@ -98,10 +99,17 @@ const BLOCKED_TITLE = /(^|[^a-zà-ú])(comprimidos?|c[aá]psulas?|xarope|rem[eé
 export const allowedForPost = (p: FeedProduct) => !(p.rootCategory && BLOCKED_ROOTS.has(p.rootCategory)) && !BLOCKED_TITLE.test(p.title);
 
 /** Vitrines da home usadas como "destaques" no automático (campeões de venda e KaBuM). */
-const HIGHLIGHT_KEYS = ["section:persona-ela-30", "section:persona-gamer", "section:persona-ela-50", "section:persona-ele-30-50", "section:ate-500", "section:kabum-ate-500", "section:tecnologia"];
+const HIGHLIGHT_KEYS = ["section:persona-ela-30", "section:persona-gamer", "section:persona-ela-50", "section:persona-ele-30-50", "section:ate-500", "section:kabum-ate-500", "section:tecnologia", "section:adidas"];
+
+/** Filtro de lojas do automático (pelo slug da loja do melhor preço): só estas / nunca estas. */
+export interface StoreFilter {
+  stores?: string[];
+  skipStores?: string[];
+}
+const storeOk = (p: FeedProduct, f: StoreFilter) => (!f.stores?.length || f.stores.includes(p.store.slug)) && !f.skipStores?.includes(p.store.slug);
 
 /** Candidatos dos destaques da home (já curados); sem filtro de desconto. */
-export async function feedHighlights(opts: { minPrice: number; exclude: string[]; limit: number }, site: URL) {
+export async function feedHighlights(opts: { minPrice: number; exclude: string[]; limit: number } & StoreFilter, site: URL) {
   const db = publicDb();
   if (!db) return [];
   const { data } = await db.from("home_cache").select("key, data").in("key", HIGHLIGHT_KEYS);
@@ -111,16 +119,41 @@ export async function feedHighlights(opts: { minPrice: number; exclude: string[]
     .map((p) => p.slug))]
     .sort(() => Math.random() - 0.5);
   const out: FeedProduct[] = [];
-  for (const slug of slugs.slice(0, opts.limit * 4)) {
+  for (const slug of slugs.slice(0, opts.limit * (opts.stores?.length ? 10 : 4))) {
     if (out.length >= opts.limit) break;
     const p = await feedProduct(slug, site);
-    if (p && p.image?.startsWith("https://") && allowedForPost(p)) out.push(p);
+    if (p && p.image?.startsWith("https://") && allowedForPost(p) && storeOk(p, opts)) out.push(p);
+  }
+  return out;
+}
+
+/** Candidatos de lojas escolhidas (ex.: Friopeças): maiores descontos da loja, sorteados entre os 30 melhores. */
+export async function feedStoreDeals(opts: { minDiscount: number; minPrice: number; exclude: string[]; limit: number; stores: string[] }, site: URL) {
+  const db = serviceDb() ?? publicDb();
+  if (!db || !opts.stores.length) return [];
+  const { data: rows } = await db.from("stores").select("name").in("slug", opts.stores);
+  const names = ((rows ?? []) as { name: string }[]).map((r) => r.name);
+  if (!names.length) return [];
+  const params = parseSearchParams(new URL("https://x/"));
+  params.facets.stores = names;
+  params.sort = "desconto";
+  params.minPrice = opts.minPrice || undefined;
+  const r = await searchProducts(params).catch(() => null);
+  const pool = (r?.hits ?? [])
+    .filter((h) => !opts.exclude.includes(h.slug) && (h.discountPct ?? 0) >= opts.minDiscount && (h.discountPct ?? 0) <= 80)
+    .map((h) => h.slug)
+    .sort(() => Math.random() - 0.5);
+  const out: FeedProduct[] = [];
+  for (const slug of pool.slice(0, opts.limit * 4)) {
+    if (out.length >= opts.limit) break;
+    const p = await feedProduct(slug, site);
+    if (p && p.image?.startsWith("https://") && p.discountPct >= opts.minDiscount && allowedForPost(p) && storeOk(p, opts)) out.push(p);
   }
   return out;
 }
 
 /** Candidatos para post automático: bom desconto, com foto, preço mínimo. */
-export async function feedDeals(opts: { minDiscount: number; minPrice: number; exclude: string[]; limit: number }, site: URL) {
+export async function feedDeals(opts: { minDiscount: number; minPrice: number; exclude: string[]; limit: number } & StoreFilter, site: URL) {
   const db = serviceDb() ?? publicDb(); // sem o limite de 3 s da chave pública
   if (!db) return [];
   let q = db
@@ -141,7 +174,7 @@ export async function feedDeals(opts: { minDiscount: number; minPrice: number; e
   for (const slug of pool) {
     if (out.length >= opts.limit) break;
     const p = await feedProduct(slug, site);
-    if (p && p.image?.startsWith("https://") && p.discountPct >= opts.minDiscount && allowedForPost(p)) out.push(p);
+    if (p && p.image?.startsWith("https://") && p.discountPct >= opts.minDiscount && allowedForPost(p) && storeOk(p, opts)) out.push(p);
   }
   return out;
 }

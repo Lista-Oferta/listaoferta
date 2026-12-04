@@ -24,7 +24,7 @@ import { generateCopy } from "./ai/copy";
 import { providersStatus, textModels } from "./ai/providers";
 import { db } from "./db";
 import { clean, type Env } from "./env";
-import { sourceFor } from "./sources";
+import { sourceFor, type SuggestOpts } from "./sources";
 import { discover, metaConfigured, publishFacebook, publishInstagram } from "./meta";
 import { dispatchRoutines, dispatchWorkflow } from "./github";
 import { blogRun, sanitizeBlog, siteBlog } from "./blog";
@@ -87,6 +87,34 @@ async function verifyAtStore(p: SourceProduct): Promise<{ ok: true; product: Sou
   };
 }
 
+/** Lojas parceiras/grandes marcas que revezam nos posts automáticos depois do da KaBuM (a ordem gira a cada dia). */
+const AUTO_STORES = ["adidas", "friopecas", "centauro", "fastshop"];
+
+/**
+ * Ordem de busca do automático, para variar as lojas:
+ *  - o 1º post do dia é da KaBuM (garante 1 por dia);
+ *  - os seguintes: nunca KaBuM de novo nem loja já usada hoje; primeiro as grandes marcas (AUTO_STORES, nos destaques
+ *    e nos maiores descontos da loja), depois qualquer outra loja; por último, qualquer produto (para não ficar sem post).
+ */
+async function autoStorePlan(env: Env, brandId: string): Promise<Partial<SuggestOpts>[]> {
+  const today = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+  const rows = await db(env)
+    .select<{ store: string | null }>("studio_posts", `select=store:product->store->>slug&brand_id=eq.${brandId}&origin=eq.auto&status=neq.descartado&created_at=gte.${today}T03:00:00Z&limit=20`)
+    .catch(() => []);
+  const used = [...new Set(rows.map((r) => r.store).filter((s): s is string => !!s))];
+  if (!used.includes("kabum")) return [{ source: "destaques", stores: ["kabum"] }, { source: "loja", stores: ["kabum"] }, { source: "destaques" }, {}];
+  const day = Math.floor((Date.now() - 3 * 3600_000) / 86400_000);
+  const order = AUTO_STORES.map((_, i) => AUTO_STORES[(i + day) % AUTO_STORES.length]!).filter((s) => !used.includes(s));
+  const skip = [...new Set(["kabum", ...used])];
+  return [
+    ...order.flatMap((s) => [{ source: "destaques" as const, stores: [s] }, { source: "loja" as const, stores: [s] }]),
+    { source: "destaques", skipStores: skip },
+    { skipStores: skip },
+    { source: "destaques", skipStores: ["kabum"] },
+    {},
+  ];
+}
+
 async function createPost(env: Env, brand: Brand, opts: { link?: string; auto?: boolean; format: Format; origin: "manual" | "auto"; style?: StyleKey; slot?: number | null; autoPublish?: boolean }) {
   const src = sourceFor(brand, clean(env.FEED_TOKEN));
   let product = null;
@@ -101,10 +129,11 @@ async function createPost(env: Env, brand: Brand, opts: { link?: string; auto?: 
   } else {
     const exclude = await usedRefs(env, brand.id);
     // Regras do automático: destaques da home primeiro (sem comida/medicamento, filtrado na fonte);
-    // só cria se a foto abrir e se o produto estiver na loja, com estoque (preço corrigido pela loja)
+    // só cria se a foto abrir e se o produto estiver na loja, com estoque (preço corrigido pela loja).
+    // Variedade de lojas (autoStorePlan): 1 KaBuM por dia, os outros posts de lojas diferentes (adidas, Friopeças...)
     const base = { minDiscount: brand.auto.minDiscount ?? 25, minPrice: brand.auto.minPrice ?? 30, exclude, limit: 6 };
-    for (const highlights of [true, false]) {
-      for (const c of await src.suggest({ ...base, highlights })) {
+    for (const step of await autoStorePlan(env, brand.id)) {
+      for (const c of await src.suggest({ ...base, ...step }).catch(() => [])) {
         if (!(await imageOk(c.image))) continue;
         const v = await verifyAtStore(c);
         if (v.ok) {

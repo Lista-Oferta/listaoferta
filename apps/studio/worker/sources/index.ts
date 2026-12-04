@@ -4,11 +4,23 @@
  */
 import type { Brand, SourceProduct } from "../../shared/types";
 
+export interface SuggestOpts {
+  minDiscount: number;
+  minPrice: number;
+  exclude: string[];
+  limit: number;
+  /** destaques = vitrines da home; loja = maiores descontos das lojas em `stores`; vazio = maiores descontos do site */
+  source?: "destaques" | "loja";
+  /** slugs das lojas aceitas / recusadas (loja do melhor preço) */
+  stores?: string[];
+  skipStores?: string[];
+}
+
 export interface ProductSource {
   /** Produto a partir de um link ou identificador colado pelo usuário. */
   fromLink(link: string): Promise<SourceProduct | null>;
   /** Sugestões para o modo automático (bom desconto, com foto), sem repetir os já usados. */
-  suggest(opts: { minDiscount: number; minPrice: number; exclude: string[]; limit: number; highlights?: boolean }): Promise<SourceProduct[]>;
+  suggest(opts: SuggestOpts): Promise<SourceProduct[]>;
 }
 
 export function listaOferta(baseUrl: string, token?: string): ProductSource {
@@ -25,10 +37,12 @@ export function listaOferta(baseUrl: string, token?: string): ProductSource {
       if (!m) return null;
       return get<SourceProduct>(`/api/feed/produto/${encodeURIComponent(m[1]!.toLowerCase())}`);
     },
-    async suggest({ minDiscount, minPrice, exclude, limit, highlights }) {
+    async suggest({ minDiscount, minPrice, exclude, limit, source, stores, skipStores }) {
       const qs = new URLSearchParams({ desconto_min: String(minDiscount), preco_min: String(minPrice), limite: String(limit), excluir: exclude.slice(0, 200).join(",") });
-      // destaques = vitrines da home (campeões de venda e KaBuM); a fonte já tira comida e medicamento
-      if (highlights) qs.set("fonte", "destaques");
+      // destaques = vitrines da home (campeões de venda, KaBuM, adidas); a fonte já tira comida e medicamento
+      if (source) qs.set("fonte", source);
+      if (stores?.length) qs.set("lojas", stores.join(","));
+      if (skipStores?.length) qs.set("sem_lojas", skipStores.join(","));
       const r = await get<{ items: SourceProduct[] }>(`/api/feed/ofertas?${qs}`);
       return r?.items ?? [];
     },
