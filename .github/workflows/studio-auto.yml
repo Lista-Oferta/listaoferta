@@ -41,5 +41,5 @@ jobs:
           FEED_TOKEN: ${{ secrets.FEED_TOKEN }}
           # entrada manual passa por variável (nunca direto no comando)
           POST_ID: ${{ github.event.inputs.post_id }}
-        # o ffmpeg (vídeo do Reels) já vem instalado no ubuntu-latest
+        # o ffmpeg (vídeo do Reels) é instalado pelo script só quando há Reels para gerar
         run: pnpm exec tsx scripts/auto-render.tsx

@@ -174,7 +174,10 @@ async function createPost(env: Env, brand: Brand, opts: { link?: string; auto?: 
     const base = { minDiscount: kind === "oferta" ? (brand.auto.minDiscount ?? 25) : 0, minPrice: brand.auto.minPrice ?? 30, exclude, limit: kind === "oferta" ? 6 : 3, ...(kind === "comparar-lojas" ? { minStores: 2 } : {}) };
     // comparações: direto nos destaques (o revezamento de lojas faria buscas demais com o filtro de 2+ lojas)
     const plan: Partial<SuggestOpts>[] = kind === "oferta" ? await autoStorePlan(env, brand.id) : [{ source: "destaques" }, {}];
-    for (const step of plan) {
+    // prazo: a Cloudflare corta pedidos longos e o painel espera; passou de 40 s, tenta só o plano geral
+    const deadline = Date.now() + 40_000;
+    for (const [n, step] of plan.entries()) {
+      if (Date.now() > deadline && n < plan.length - 1) continue;
       for (const c of await src.suggest({ ...base, ...step }).catch(() => [])) {
         const r = await pickFor(kind, c, src);
         if (r.ok) {
