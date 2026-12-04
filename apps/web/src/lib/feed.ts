@@ -5,6 +5,7 @@
 import { getCoupons } from "./catalog";
 import { publicDb, serviceDb } from "./db";
 import { parseSearchParams, searchProducts } from "./search";
+import { modelKey } from "./blog-rules";
 
 export interface FeedProduct {
   slug: string;
@@ -26,6 +27,8 @@ export interface FeedProduct {
   storeUrl: string | null;
   /** categoria principal (slug), para as regras do automático */
   rootCategory: string | null;
+  /** melhor preço de cada loja (em estoque), do mais barato ao mais caro, até 5 (post "comparar lojas") */
+  offers: { store: { name: string; slug: string; logo: string | null; color: string | null }; price: number }[];
 }
 
 interface Row {
@@ -77,6 +80,10 @@ async function toFeed(r: Row, site: URL): Promise<FeedProduct | null> {
     attrs,
     storeUrl: best.url ?? null,
     rootCategory: r.root?.slug ?? null,
+    offers: offers
+      .filter((o, i) => offers.findIndex((x) => x.stores!.slug === o.stores!.slug) === i)
+      .slice(0, 5)
+      .map((o) => ({ store: { name: o.stores!.name, slug: o.stores!.slug, logo: o.stores!.logo_url, color: o.stores!.brand_color }, price: Number(o.price) })),
   };
 }
 
@@ -105,8 +112,16 @@ const HIGHLIGHT_KEYS = ["section:persona-ela-30", "section:persona-gamer", "sect
 export interface StoreFilter {
   stores?: string[];
   skipStores?: string[];
+  /** mínimo de lojas vendendo (post "comparar lojas") */
+  minStores?: number;
 }
-const storeOk = (p: FeedProduct, f: StoreFilter) => (!f.stores?.length || f.stores.includes(p.store.slug)) && !f.skipStores?.includes(p.store.slug);
+/** Comparar lojas só vale a pena com diferença de preço: a mais cara pelo menos 5% acima da mais barata. */
+const priceSpread = (p: FeedProduct) => (p.offers.length > 1 ? 1 - p.offers[0]!.price / p.offers.at(-1)!.price : 0);
+const storeOk = (p: FeedProduct, f: StoreFilter) =>
+  (!f.stores?.length || f.stores.includes(p.store.slug)) &&
+  !f.skipStores?.includes(p.store.slug) &&
+  p.offers.length >= (f.minStores ?? 1) &&
+  ((f.minStores ?? 1) < 2 || priceSpread(p) >= 0.05);
 
 /** Candidatos dos destaques da home (já curados); sem filtro de desconto. */
 export async function feedHighlights(opts: { minPrice: number; exclude: string[]; limit: number } & StoreFilter, site: URL) {
@@ -119,7 +134,7 @@ export async function feedHighlights(opts: { minPrice: number; exclude: string[]
     .map((p) => p.slug))]
     .sort(() => Math.random() - 0.5);
   const out: FeedProduct[] = [];
-  for (const slug of slugs.slice(0, opts.limit * (opts.stores?.length ? 10 : 4))) {
+  for (const slug of slugs.slice(0, opts.limit * (opts.stores?.length || (opts.minStores ?? 1) > 1 ? 10 : 4))) {
     if (out.length >= opts.limit) break;
     const p = await feedProduct(slug, site);
     if (p && p.image?.startsWith("https://") && allowedForPost(p) && storeOk(p, opts)) out.push(p);
@@ -163,6 +178,7 @@ export async function feedDeals(opts: { minDiscount: number; minPrice: number; e
     .gte("discount_pct", opts.minDiscount)
     .lte("discount_pct", 80) // acima disso costuma ser preço "de" inflado
     .gte("min_price", opts.minPrice)
+    .gte("offer_count", opts.minStores ?? 1)
     .not("image_url", "is", null)
     .order("discount_pct", { ascending: false })
     .limit(200);
@@ -175,6 +191,107 @@ export async function feedDeals(opts: { minDiscount: number; minPrice: number; e
     if (out.length >= opts.limit) break;
     const p = await feedProduct(slug, site);
     if (p && p.image?.startsWith("https://") && p.discountPct >= opts.minDiscount && allowedForPost(p) && storeOk(p, opts)) out.push(p);
+  }
+  return out;
+}
+
+const plainText = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const STOP = new Set(["com", "para", "sem", "de", "da", "do", "das", "dos", "e", "em", "kit", "novo", "nova", "original"]);
+const typeWords = (t: string) => plainText(t.split(" - ")[0]!).split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w) && !/^\d/.test(w));
+
+/**
+ * Modelos parecidos para o post "comparar modelos": mesma categoria, preço entre 50% e 200% do produto,
+ * mesmo tipo (1ª palavra do nome, ex.: "fritadeira", "headset"), outro modelo e, de preferência, outra marca.
+ */
+export async function feedSimilar(slug: string, n: number, site: URL) {
+  const db = serviceDb() ?? publicDb();
+  if (!db) return [];
+  const { data: base } = await db.from("products").select("slug, title, category_id, min_price, brands(name)").eq("slug", slug).maybeSingle();
+  const b = base as { slug: string; title: string; category_id: string | null; min_price: number; brands: { name: string } | null } | null;
+  if (!b?.category_id) return [];
+  const price = Number(b.min_price);
+  const { data } = await db
+    .from("products")
+    .select("slug, title, brands(name)")
+    .eq("category_id", b.category_id)
+    .gt("offer_count", 0)
+    .not("image_url", "is", null)
+    .gte("min_price", price * 0.5)
+    .lte("min_price", price * 2)
+    .neq("slug", slug)
+    .order("offer_count", { ascending: false })
+    .limit(120);
+  const bw = typeWords(b.title);
+  const kind = bw[0];
+  const rows = ((data ?? []) as unknown as { slug: string; title: string; brands: { name: string } | null }[])
+    .map((r) => {
+      const w = typeWords(r.title);
+      return { ...r, score: (kind && w.includes(kind) ? 10 : 0) + w.slice(0, 4).filter((x) => bw.slice(0, 4).includes(x)).length };
+    })
+    .filter((r) => r.score >= 10)
+    .sort((x, y) => y.score - x.score);
+  // mesmo modelo = mesma chave sem voltagem, ou o mesmo código de modelo (ex.: BFR40PI)
+  const codes = (t: string) => (t.match(/\b(?=[A-Za-z0-9-]*\d)(?=[A-Za-z0-9-]*[A-Za-z])[A-Za-z0-9-]{4,}\b/g) ?? []).map((c) => c.toLowerCase()).filter((c) => !/^\d+(v|w|l|ml|gb|tb|mah|hz)$/.test(c));
+  const keyOf = (t: string) => modelKey(t).replace(/\b(110|127|220|bivolt)\s*v?\b/g, " ").replace(/\s+/g, " ").trim();
+  const seenCodes = new Set(codes(b.title));
+  const seenModels = new Set([keyOf(b.title)]);
+  const seenBrands = new Set([plainText(b.brands?.name ?? "")]);
+  const out: FeedProduct[] = [];
+  const tried = new Set<string>();
+  // 1ª passada: só marcas novas; 2ª: qualquer marca (se faltar)
+  for (const newBrandOnly of [true, false]) {
+    for (const r of rows) {
+      if (out.length >= n || tried.size >= 20) break;
+      const mk = keyOf(r.title);
+      const brand = plainText(r.brands?.name ?? "");
+      if (codes(r.title).some((c) => seenCodes.has(c))) continue;
+      if (tried.has(r.slug) || seenModels.has(mk) || (newBrandOnly && brand && seenBrands.has(brand))) continue;
+      tried.add(r.slug);
+      const p = await feedProduct(r.slug, site);
+      if (!p || !p.image?.startsWith("https://") || !allowedForPost(p)) continue;
+      seenModels.add(mk);
+      for (const c of codes(r.title)) seenCodes.add(c);
+      if (brand) seenBrands.add(brand);
+      out.push(p);
+    }
+  }
+  return out;
+}
+
+export interface FeedCoupon {
+  store: { name: string; slug: string; logo: string | null; color: string | null };
+  code: string | null;
+  title: string;
+  /** ex.: "10% OFF", "R$ 20 OFF", "Frete grátis" */
+  discount: string | null;
+  expiresAt: string | null;
+}
+
+/** Cupons ativos para o post semanal: os de maior nota, 1 por loja, com código primeiro. */
+export async function feedCoupons(limit: number): Promise<FeedCoupon[]> {
+  const db = serviceDb() ?? publicDb();
+  if (!db) return [];
+  const { data } = await db
+    .from("coupons")
+    .select("code, title, discount_type, discount_value, expires_at, stores!inner(name, slug, logo_url, brand_color)")
+    .or(`expires_at.is.null,expires_at.gt.${new Date(Date.now() + 2 * 86400_000).toISOString()}`)
+    .order("score", { ascending: false, nullsFirst: false })
+    .limit(150);
+  type R = { code: string | null; title: string; discount_type: string; discount_value: number | null; expires_at: string | null; stores: { name: string; slug: string; logo_url: string | null; brand_color: string | null } };
+  const rows = (data ?? []) as unknown as R[];
+  const brlInt = (v: number) => `R$ ${Math.round(v).toLocaleString("pt-BR")}`;
+  const out: FeedCoupon[] = [];
+  for (const r of [...rows.filter((x) => x.code), ...rows.filter((x) => !x.code)]) {
+    if (out.length >= limit) break;
+    if (out.some((c) => c.store.slug === r.stores.slug)) continue;
+    const v = Number(r.discount_value);
+    out.push({
+      store: { name: r.stores.name, slug: r.stores.slug, logo: r.stores.logo_url, color: r.stores.brand_color },
+      code: r.code,
+      title: r.title,
+      discount: r.discount_type === "percent" && v ? `${Math.round(v)}% OFF` : r.discount_type === "fixed" && v ? `${brlInt(v)} OFF` : r.discount_type === "free_shipping" ? "Frete grátis" : null,
+      expiresAt: r.expires_at,
+    });
   }
   return out;
 }
