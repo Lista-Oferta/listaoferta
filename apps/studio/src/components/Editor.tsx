@@ -1,6 +1,6 @@
 import { legalLines, withDisclaimers } from "../../shared/disclaimers";
 import { useEffect, useRef, useState } from "react";
-import { FORMATS, STYLES, TARGETS, type Brand, type Format, type Post, type PostCopy, type StyleKey, type Target } from "../../shared/types";
+import { extraImageUrls, FORMATS, KINDS, STYLES, TARGETS, type Brand, type Format, type Post, type PostCopy, type StyleKey, type Target } from "../../shared/types";
 import { fullCaption as captionOf } from "../../shared/caption";
 import { LIMITS } from "../../shared/copy-rules";
 import { api, getToken } from "../api";
@@ -43,7 +43,7 @@ export default function Editor({ id, brand, ai, onClose }: { id: string; brand: 
   const [svgs, setSvgs] = useState<string[]>([]);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const assets = useRef<{ image: string | null; logo: string | null; logoDark: string | null; ratio: number; bg: string | null } | null>(null);
+  const assets = useRef<{ image: string | null; logo: string | null; logoDark: string | null; ratio: number; bg: string | null; extra: Record<string, string | null> } | null>(null);
   const [assetsVersion, setAssetsVersion] = useState(0);
   const [meta, setMeta] = useState<{ configured: boolean } | null>(null);
   const [targets, setTargets] = useState<Target[]>(["instagram", "facebook"]);
@@ -69,14 +69,16 @@ export default function Editor({ id, brand, ai, onClose }: { id: string; brand: 
     let alive = true;
     (async () => {
       const t = getToken();
-      const [image, logo, logoDark, bg] = await Promise.all([
+      const urls = extraImageUrls(post);
+      const [image, logo, logoDark, bg, ...extras] = await Promise.all([
         toDataUrl(post.product.image, t),
         toDataUrl(brand.logo_url, t),
         toDataUrl(brand.logo_dark_url, t),
         toDataUrl(post.background, t),
+        ...urls.map((u) => toDataUrl(u, t)),
       ]);
       if (!alive) return;
-      assets.current = { image, logo, logoDark, ratio: await ratioOf(logo ?? logoDark), bg };
+      assets.current = { image, logo, logoDark, ratio: await ratioOf(logo ?? logoDark), bg, extra: Object.fromEntries(urls.map((u, n) => [u, extras[n] ?? null])) };
       setAssetsVersion((v) => v + 1);
     })();
     return () => {
@@ -89,7 +91,7 @@ export default function Editor({ id, brand, ai, onClose }: { id: string; brand: 
     if (!copy || !assets.current) return;
     const a2 = assets.current;
     const t = window.setTimeout(() => {
-      renderSvgs({ format, style, colors, copy, image: a2.image, logo: a2.logo, logoDark: a2.logoDark, logoRatio: a2.ratio, handle: brand.handle, brandName: brand.name, background: a2.bg })
+      renderSvgs({ format, style, colors, copy, image: a2.image, logo: a2.logo, logoDark: a2.logoDark, logoRatio: a2.ratio, handle: brand.handle, brandName: brand.name, background: a2.bg, kind: post?.kind ?? "oferta", extra: post?.extra, offers: post?.product.offers, assets: a2.extra })
         .then(setSvgs)
         .catch((e) => setMsg({ ok: false, text: "Erro no render: " + (e as Error).message }));
     }, 150);
@@ -188,8 +190,8 @@ export default function Editor({ id, brand, ai, onClose }: { id: string; brand: 
         <div className="mr-auto min-w-0">
           <p className="truncate font-semibold">{post.product.title}</p>
           <p className="text-xs text-slate-500">
-            {STATUS[post.status]} · {post.origin === "auto" ? "automático" : "manual"} ·{" "}
-            <a href={post.product.url} target="_blank" rel="noreferrer" className="underline">ver produto</a>
+            {KINDS[post.kind ?? "oferta"].name} · {STATUS[post.status]} · {post.origin === "auto" ? "automático" : "manual"} ·{" "}
+            <a href={post.product.url} target="_blank" rel="noreferrer" className="underline">{post.kind === "cupons" ? "ver cupons" : "ver produto"}</a>
           </p>
         </div>
         <button className="btn-ghost" onClick={() => save()} disabled={!!busy}>{busy === "salvar" ? "Salvando…" : "Salvar"}</button>

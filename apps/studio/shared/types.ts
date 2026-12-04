@@ -21,6 +21,48 @@ export interface SourceProduct {
   storeUrl?: string | null;
   /** categoria principal (slug) */
   rootCategory?: string | null;
+  /** melhor preço de cada loja, do mais barato ao mais caro (post "comparar lojas") */
+  offers?: { store: { name: string; slug: string; logo: string | null; color: string | null }; price: number }[];
+}
+
+/** Tipos de post: oferta de 1 produto, preço em várias lojas, 2–3 modelos lado a lado e cupons da semana. */
+export type PostKind = "oferta" | "comparar-lojas" | "comparar-modelos" | "cupons";
+export const KINDS: Record<PostKind, { name: string; description: string }> = {
+  oferta: { name: "Oferta", description: "1 produto com preço e desconto" },
+  "comparar-lojas": { name: "Comparar lojas", description: "o mesmo produto em várias lojas, a mais barata em destaque" },
+  "comparar-modelos": { name: "Comparar modelos", description: "2 ou 3 modelos parecidos: preço, diferenças e para quem é cada um" },
+  cupons: { name: "Cupons da semana", description: "os melhores cupons ativos, 1 por loja" },
+};
+
+/** Modelo no post "comparar modelos" (o 1º é o produto principal do post). */
+export interface PostModel {
+  slug: string;
+  title: string;
+  /** nome curto para a arte */
+  name: string;
+  brand: string | null;
+  image: string | null;
+  price: number;
+  store: string;
+  /** 3 diferenças/destaques (IA ou regras) */
+  highlights: string[];
+  /** "Ideal para ..." */
+  idealFor: string;
+}
+
+/** Cupom no post "cupons da semana". */
+export interface PostCoupon {
+  store: { name: string; slug: string; logo: string | null; color: string | null };
+  code: string | null;
+  title: string;
+  discount: string | null;
+  expiresAt: string | null;
+}
+
+/** Dados próprios de cada tipo de post. */
+export interface PostExtra {
+  models?: PostModel[];
+  coupons?: PostCoupon[];
 }
 
 export type Format = "feed" | "story" | "carrossel";
@@ -71,7 +113,9 @@ export interface Brand {
    * Automático: até 3 horários por dia (slots), cada um com formato e "aprovar e publicar sozinho" próprios.
    * targets = onde os posts que publicam sozinhos vão. perDay/hour/formats/publish: formato antigo (compatibilidade).
    */
-  auto: { enabled: boolean; minDiscount: number; minPrice: number; slots?: AutoSlot[]; targets?: Target[]; perDay?: number; publish?: boolean; formats?: Format[]; hour?: number };
+  auto: { enabled: boolean; minDiscount: number; minPrice: number; slots?: AutoSlot[];
+    /** dia da semana (0 = domingo … 6 = sábado) do post de cupons; o último horário do dia vira "cupons da semana". null = desligado */
+    couponDay?: number | null; targets?: Target[]; perDay?: number; publish?: boolean; formats?: Format[]; hour?: number };
   ai: { copy: "auto" | "regras"; background: "modelo" | "ia" };
   /** contas conectadas (descobertas pelo token da Meta) */
   social: Social;
@@ -121,6 +165,8 @@ export interface AutoSlot {
   /** hora em Brasília (0–23) */
   hour: number;
   format: Format;
+  /** tipo de post; "variado" alterna oferta, comparar lojas e comparar modelos (o 1º horário do dia é sempre oferta) */
+  kind?: PostKind | "variado";
   /** aprovar e publicar sozinho (sem passar pela sua aprovação) */
   publish: boolean;
 }
@@ -157,6 +203,8 @@ export interface Post {
   id: string;
   brand_id: string;
   origin: "manual" | "auto";
+  kind: PostKind;
+  extra: PostExtra | null;
   product_ref: string;
   product: SourceProduct;
   format: Format;
@@ -196,3 +244,13 @@ export const FORMATS: Record<Format, { name: string; width: number; height: numb
 
 export const brl = (n: number | null | undefined) =>
   n == null ? "" : n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }).replace(/ /g, " ");
+
+/** URLs das imagens extras do post (fotos dos modelos, logos das lojas). */
+export function extraImageUrls(post: Pick<Post, "kind" | "extra" | "product">): string[] {
+  const urls = [
+    ...(post.extra?.models ?? []).map((m) => m.image),
+    ...(post.kind === "comparar-lojas" ? (post.product.offers ?? []).map((o) => o.store.logo) : []),
+    ...(post.extra?.coupons ?? []).map((c) => c.store.logo),
+  ];
+  return [...new Set(urls.filter((u): u is string => !!u && /^https?:\/\//.test(u)))];
+}

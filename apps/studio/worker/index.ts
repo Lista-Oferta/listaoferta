@@ -21,6 +21,7 @@
  */
 import { generateBackground } from "./ai/background";
 import { generateCopy } from "./ai/copy";
+import { generateKindCopy, ruleModel } from "./ai/copy-kinds";
 import { providersStatus, textModels } from "./ai/providers";
 import { db } from "./db";
 import { clean, type Env } from "./env";
@@ -33,12 +34,13 @@ import { linkCheck } from "../shared/link-check";
 import { livePrice } from "../shared/live-price";
 import { clampCopy, ruleCopy } from "../shared/copy-rules";
 import { finalizeCopy } from "../shared/disclaimers";
-import { autoSlots, FORMATS, MAX_AUTO_SLOTS, STYLES, TARGETS, type AutoSlot, type Brand, type Format, type Post, type PostCopy, type PublishResult, type SourceProduct, type StyleKey, type Target } from "../shared/types";
+import { autoSlots, FORMATS, KINDS, MAX_AUTO_SLOTS, STYLES, TARGETS, type AutoSlot, type Brand, type Format, type Post, type PostCopy, type PostExtra, type PostKind, type PublishResult, type SourceProduct, type StyleKey, type Target } from "../shared/types";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const bad = (msg: string, status = 400) => json({ error: msg }, status);
 const isFormat = (f: unknown): f is Format => typeof f === "string" && f in FORMATS;
 const isStyle = (s: unknown): s is StyleKey => typeof s === "string" && s in STYLES;
+const isKind = (k: unknown): k is PostKind => typeof k === "string" && k in KINDS;
 const isTarget = (t: unknown): t is Target => typeof t === "string" && t in TARGETS;
 const isColor = (c: unknown) => typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c);
 
@@ -115,29 +117,68 @@ async function autoStorePlan(env: Env, brandId: string): Promise<Partial<Suggest
   ];
 }
 
-async function createPost(env: Env, brand: Brand, opts: { link?: string; auto?: boolean; format: Format; origin: "manual" | "auto"; style?: StyleKey; slot?: number | null; autoPublish?: boolean }) {
+type Picked = { ok: true; product: SourceProduct; similar: SourceProduct[] } | { ok: false; reason: string };
+
+/** Confere um candidato para o tipo de post: foto, loja (estoque e preço da loja) e o que cada tipo precisa. */
+async function pickFor(kind: PostKind, c: SourceProduct, src: ReturnType<typeof sourceFor>): Promise<Picked> {
+  if (!(await imageOk(c.image))) return { ok: false, reason: "a foto do produto não abre" };
+  const v = await verifyAtStore(c);
+  if (!v.ok) return { ok: false, reason: v.reason };
+  const p = v.product;
+  if (kind === "comparar-lojas") {
+    // preço da loja principal conferido agora; ela precisa continuar a mais barata, com 5%+ de diferença para a mais cara
+    const offers = (p.offers ?? []).map((o) => (o.store.slug === p.store.slug ? { ...o, price: p.price } : o)).sort((a, b) => a.price - b.price);
+    if (offers.length < 2) return { ok: false, reason: "o produto está em uma loja só" };
+    if (offers[0]!.store.slug !== p.store.slug || 1 - offers[0]!.price / offers.at(-1)!.price < 0.05) return { ok: false, reason: "não há diferença de preço entre as lojas" };
+    return { ok: true, product: { ...p, offers }, similar: [] };
+  }
+  if (kind === "comparar-modelos") {
+    const similar: SourceProduct[] = [];
+    for (const s of await src.similar(p.slug, 2).catch(() => [])) {
+      if (!(await imageOk(s.image))) continue;
+      const sv = await verifyAtStore(s);
+      if (sv.ok) similar.push(sv.product);
+    }
+    if (!similar.length) return { ok: false, reason: "não achei modelos parecidos no site" };
+    return { ok: true, product: p, similar };
+  }
+  return { ok: true, product: p, similar: [] };
+}
+
+async function createPost(env: Env, brand: Brand, opts: { link?: string; auto?: boolean; format: Format; origin: "manual" | "auto"; style?: StyleKey; slot?: number | null; autoPublish?: boolean; kind?: PostKind }) {
+  const kind = opts.kind ?? "oferta";
   const src = sourceFor(brand, clean(env.FEED_TOKEN));
-  let product = null;
-  if (opts.link) {
-    product = await src.fromLink(opts.link);
-    // Regra (manual também): o produto precisa estar na loja, com estoque; o preço vem da loja
-    if (product) {
-      const v = await verifyAtStore(product);
-      if (!v.ok) throw Object.assign(new Error(`Não dá para postar: ${v.reason}.`), { status: 409 });
-      product = v.product;
+  let product: SourceProduct | null = null;
+  let similar: SourceProduct[] = [];
+  let extra: PostExtra | null = null;
+  if (kind === "cupons") {
+    const coupons = await src.coupons(6);
+    if (coupons.length < 3) throw Object.assign(new Error("Poucos cupons ativos agora (menos de 3)."), { status: 404 });
+    const today = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+    const site = (brand.source?.baseUrl ?? "https://www.listaoferta.com.br").replace(/\/$/, "");
+    product = { slug: `cupons-${today}`, url: `${site}/cupons`, title: "Cupons da semana", brand: null, category: null, image: null, price: 0, listPrice: null, discountPct: 0, store: coupons[0]!.store, storeCount: coupons.length, installments: null, freeShipping: false, coupon: null, attrs: {} };
+    extra = { coupons };
+  } else if (opts.link) {
+    const c = await src.fromLink(opts.link);
+    if (c) {
+      // Regra (manual também): o produto precisa estar na loja, com estoque; o preço vem da loja
+      const r = await pickFor(kind, c, src);
+      if (!r.ok) throw Object.assign(new Error(`Não dá para criar este post: ${r.reason}.`), { status: 409 });
+      ({ product, similar } = r);
     }
   } else {
     const exclude = await usedRefs(env, brand.id);
     // Regras do automático: destaques da home primeiro (sem comida/medicamento, filtrado na fonte);
     // só cria se a foto abrir e se o produto estiver na loja, com estoque (preço corrigido pela loja).
     // Variedade de lojas (autoStorePlan): 1 KaBuM por dia, os outros posts de lojas diferentes (adidas, Friopeças...)
-    const base = { minDiscount: brand.auto.minDiscount ?? 25, minPrice: brand.auto.minPrice ?? 30, exclude, limit: 6 };
-    for (const step of await autoStorePlan(env, brand.id)) {
+    const base = { minDiscount: kind === "oferta" ? (brand.auto.minDiscount ?? 25) : 0, minPrice: brand.auto.minPrice ?? 30, exclude, limit: kind === "oferta" ? 6 : 3, ...(kind === "comparar-lojas" ? { minStores: 2 } : {}) };
+    // comparações: direto nos destaques (o revezamento de lojas faria buscas demais com o filtro de 2+ lojas)
+    const plan: Partial<SuggestOpts>[] = kind === "oferta" ? await autoStorePlan(env, brand.id) : [{ source: "destaques" }, {}];
+    for (const step of plan) {
       for (const c of await src.suggest({ ...base, ...step }).catch(() => [])) {
-        if (!(await imageOk(c.image))) continue;
-        const v = await verifyAtStore(c);
-        if (v.ok) {
-          product = v.product;
+        const r = await pickFor(kind, c, src);
+        if (r.ok) {
+          ({ product, similar } = r);
           break;
         }
       }
@@ -145,30 +186,45 @@ async function createPost(env: Env, brand: Brand, opts: { link?: string; auto?: 
     }
   }
   if (!product) throw Object.assign(new Error(opts.link ? "Produto não encontrado ou sem oferta. Cole o link de um produto do ListaOferta." : "Nenhuma oferta nova com foto válida encontrada com esses critérios."), { status: 404 });
-  const { copy, by, error, model } = await generateCopy(env, brand, product, opts.format);
+
+  let gen: { copy: PostCopy; by: "ia" | "regras"; model?: string; error?: string };
+  if (kind === "oferta") gen = await generateCopy(env, brand, product, opts.format);
+  else {
+    if (kind === "comparar-modelos") {
+      // do mais barato ao mais caro: o 1º é "para gastar menos", o último "o mais completo"
+      const all = [product, ...similar].sort((a, b) => a.price - b.price);
+      extra = { models: all.map((m, i) => ruleModel(m, i === 0 ? "barato" : i === all.length - 1 ? "completo" : "meio")) };
+    }
+    const r = await generateKindCopy(env, brand, kind, product, extra ?? {});
+    gen = r;
+    extra = r.extra;
+  }
   const post = await db(env).insert<Post>("studio_posts", {
     brand_id: brand.id,
     origin: opts.origin,
+    kind,
+    extra,
     product_ref: product.slug,
     product,
     format: opts.format,
     style: opts.style ?? brand.style,
     colors: { primary: brand.primary_color, accent: brand.accent_color },
-    copy,
+    copy: gen.copy,
     status: opts.origin === "auto" ? "aguardando" : "rascunho",
-    error: error ? `Textos por regras (IA falhou: ${error})` : null,
+    error: gen.error ? `Textos por regras (IA falhou: ${gen.error})` : null,
     auto_slot: opts.slot ?? null,
     auto_publish: !!opts.autoPublish,
   });
-  return { post, copyBy: by, model };
+  return { post, copyBy: gen.by, model: gen.model };
 }
 
 /** Publica um post aprovado nos destinos. Não repete destino que já deu certo. */
 async function publishPost(env: Env, brand: Brand, post: Post, targets: Target[]): Promise<Post> {
   const d = db(env);
   // Regra: só publica se a oferta ainda existir (busca o produto de novo no site e confere site + loja)
-  const fresh = await sourceFor(brand, clean(env.FEED_TOKEN)).fromLink(post.product_ref).catch(() => null);
-  const check = fresh ? await verifyAtStore(fresh) : ({ ok: false, reason: "o produto não está mais no site" } as const);
+  // cupons da semana: não tem produto (os cupons já vêm só os ativos, com mais de 2 dias de validade)
+  const fresh = post.kind === "cupons" ? post.product : await sourceFor(brand, clean(env.FEED_TOKEN)).fromLink(post.product_ref).catch(() => null);
+  const check = post.kind === "cupons" ? ({ ok: true, product: post.product, changed: false } as const) : fresh ? await verifyAtStore(fresh) : ({ ok: false, reason: "o produto não está mais no site" } as const);
   const block = async (reason: string) => {
     const [saved] = await d.update<Post>("studio_posts", `id=eq.${post.id}`, { status: "erro", error: `Não publicado: ${reason}.` });
     return saved!;
@@ -176,7 +232,7 @@ async function publishPost(env: Env, brand: Brand, post: Post, targets: Target[]
   if (!check.ok) return block(check.reason);
   // Regra: o preço da arte não pode estar abaixo do preço atual da loja (+1% de folga)
   const artPrice = Number(String(post.copy.price ?? "").replace(/[^\d,]/g, "").replace(",", ".")) || post.product.price;
-  if (check.product.price > artPrice * 1.01) {
+  if (post.kind !== "cupons" && check.product.price > artPrice * 1.01) {
     const brlF = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     return block(`o preço subiu de ${brlF(artPrice)} para ${brlF(check.product.price)} na loja; crie o post de novo`);
   }
@@ -190,7 +246,7 @@ async function publishPost(env: Env, brand: Brand, post: Post, targets: Target[]
       results[t] = t === "instagram"
         ? await publishInstagram(env, brand.social ?? {}, post.format, images, caption)
         : // no Facebook o link no texto é clicável: leva direto ao produto
-          await publishFacebook(env, brand.social ?? {}, post.format, images, `${caption}\n\n👉 Ver a oferta: ${post.product.url}${post.product.url.includes("?") ? "&" : "?"}utm_source=facebook&utm_medium=post`);
+          await publishFacebook(env, brand.social ?? {}, post.format, images, `${caption}\n\n👉 ${post.kind === "cupons" ? "Ver os cupons" : "Ver a oferta"}: ${post.product.url}${post.product.url.includes("?") ? "&" : "?"}utm_source=facebook&utm_medium=post`);
     } catch (e) {
       results[t] = { error: (e as Error).message, at: new Date().toISOString() };
     }
@@ -236,12 +292,15 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
           hour: Math.min(23, Math.max(0, Math.round(Number(x.hour)) || 0)),
           format: isFormat(x.format) ? x.format : "feed",
           publish: !!x.publish,
+          kind: x.kind === "variado" || isKind(x.kind) ? x.kind : "variado",
         }));
         changes.auto = {
           enabled: !!a.enabled,
           minDiscount: Math.min(90, Math.max(0, Number(a.minDiscount) || 25)),
           minPrice: Math.max(0, Number(a.minPrice) || 30),
           slots,
+          // dia do post de cupons (0–6); null = desligado
+          couponDay: a.couponDay === null ? null : typeof a.couponDay === "number" && Number.isInteger(a.couponDay) && a.couponDay >= 0 && a.couponDay <= 6 ? a.couponDay : (brand.auto.couponDay ?? 5),
           targets: (Array.isArray(a.targets) ? a.targets.filter(isTarget) : ["instagram", "facebook"]) as Target[],
         };
       }
@@ -338,10 +397,11 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       return json({ posts: await d.select<Post>("studio_posts", `select=*&brand_id=eq.${brand.id}${filter}&order=created_at.desc&limit=60`) });
     }
     if (!id && req.method === "POST") {
-      const b = await body<{ link?: string; auto?: boolean; format?: Format; style?: StyleKey }>();
-      if (!b.link && !b.auto) return bad("Informe um link de produto ou peça uma oferta automática.");
+      const b = await body<{ link?: string; auto?: boolean; format?: Format; style?: StyleKey; kind?: PostKind }>();
+      const kind = isKind(b.kind) ? b.kind : "oferta";
+      if (!b.link && !b.auto && kind !== "cupons") return bad("Informe um link de produto ou peça uma oferta automática.");
       try {
-        return json(await createPost(env, brand, { link: b.link, format: isFormat(b.format) ? b.format : "feed", origin: "manual", style: isStyle(b.style) ? b.style : undefined }), 201);
+        return json(await createPost(env, brand, { link: kind === "cupons" ? undefined : b.link, format: isFormat(b.format) ? b.format : "feed", origin: "manual", style: isStyle(b.style) ? b.style : undefined, kind }), 201);
       } catch (e) {
         return bad((e as Error).message, (e as { status?: number }).status ?? 500);
       }
@@ -370,6 +430,11 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       return json({ post: saved });
     }
     if (parts[2] === "textos" && req.method === "POST") {
+      if ((post.kind ?? "oferta") !== "oferta") {
+        const r = await generateKindCopy(env, brand, post.kind as Exclude<PostKind, "oferta">, post.product, post.extra ?? {});
+        const [saved] = await d.update<Post>("studio_posts", `id=eq.${post.id}`, { copy: r.copy, extra: r.extra, error: r.error ? `Textos por regras (IA falhou: ${r.error})` : null });
+        return json({ post: saved, copyBy: r.by });
+      }
       const { copy, by, error } = await generateCopy(env, brand, post.product, post.format);
       const [saved] = await d.update<Post>("studio_posts", `id=eq.${post.id}`, { copy, error: error ? `Textos por regras (IA falhou: ${error})` : null });
       return json({ post: saved, copyBy: by });
@@ -437,6 +502,27 @@ async function publishDue(env: Env) {
   return { done };
 }
 
+/** Ciclo do "variado" (a partir do 2º horário do dia; o 1º é sempre oferta, o da KaBuM). */
+const VARIED: PostKind[] = ["comparar-lojas", "oferta", "comparar-modelos"];
+
+/**
+ * Tipo do post de cada horário:
+ *  - no dia dos cupons (auto.couponDay; padrão sexta), o ÚLTIMO horário ligado do dia vira "cupons da semana";
+ *  - horário com tipo fixo usa o tipo; "variado" (padrão): o 1º horário do dia é oferta e os outros alternam
+ *    comparar lojas, oferta e comparar modelos, girando a cada dia.
+ */
+function slotKind(brand: Brand, slots: AutoSlot[], i: number): PostKind {
+  const now = new Date(Date.now() - 3 * 3600_000);
+  const on = slots.map((x, n) => ({ ...x, n })).filter((x) => x.enabled);
+  const couponDay = brand.auto.couponDay === undefined ? 5 : brand.auto.couponDay;
+  if (couponDay != null && now.getUTCDay() === couponDay && on.at(-1)?.n === i) return "cupons";
+  const k = slots[i]?.kind ?? "variado";
+  if (k !== "variado") return k;
+  if (on[0]?.n === i) return "oferta";
+  const day = Math.floor(now.getTime() / 86400_000);
+  return VARIED[(day + i) % VARIED.length]!;
+}
+
 /** Modo automático: na hora configurada (BRT), cria os posts do dia e deixa aguardando aprovação. */
 async function autoRun(env: Env, force = false): Promise<{ skipped?: string; created?: string[]; error?: string }> {
   const brand = await getBrand(env);
@@ -444,13 +530,17 @@ async function autoRun(env: Env, force = false): Promise<{ skipped?: string; cre
   const slots = autoSlots(brand.auto);
   const created: string[] = [];
   let error: string | undefined;
-  const make = async (format: Format, slot: number | null, autoPublish: boolean) => {
-    try {
-      const { post } = await createPost(env, brand, { auto: true, format, origin: "auto", slot, autoPublish });
-      created.push(post.id);
-    } catch (e) {
-      console.error("[studio] auto", e);
-      error = (e as Error).message;
+  const make = async (format: Format, slot: number | null, autoPublish: boolean, kind: PostKind = "oferta") => {
+    // se o tipo pedido não tiver candidato (ex.: nenhum produto com diferença entre lojas), vira oferta simples
+    for (const k of kind === "oferta" ? (["oferta"] as const) : ([kind, "oferta"] as const)) {
+      try {
+        const { post } = await createPost(env, brand, { auto: true, format, origin: "auto", slot, autoPublish, kind: k });
+        created.push(post.id);
+        return;
+      } catch (e) {
+        console.error("[studio] auto", k, e);
+        error = (e as Error).message;
+      }
     }
   };
   // "Rodar agora": 1 post de teste, que sempre espera a sua aprovação
@@ -466,7 +556,7 @@ async function autoRun(env: Env, force = false): Promise<{ skipped?: string; cre
   for (const s of due) {
     const already = await db(env).select<{ id: string }>("studio_posts", `select=id&brand_id=eq.${brand.id}&origin=eq.auto&auto_slot=eq.${s.i}&created_at=gte.${today}T03:00:00Z&limit=1`);
     if (already.length) continue;
-    await make(s.format, s.i, s.publish);
+    await make(s.format, s.i, s.publish, slotKind(brand, slots, s.i));
   }
   // a arte e o "aprovar e publicar sozinho" ficam com o GitHub Actions (scripts/auto-render.tsx),
   // acionado aqui na hora: o agendamento do próprio GitHub atrasa horas

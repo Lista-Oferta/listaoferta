@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { autoSlots, FORMATS, MAX_AUTO_SLOTS, STYLES, TARGETS, type AutoSlot, type Brand, type Format, type Social, type StyleKey, type Target } from "../../shared/types";
+import { autoSlots, FORMATS, KINDS, MAX_AUTO_SLOTS, STYLES, TARGETS, WEEKDAYS, type AutoSlot, type PostKind, type Brand, type Format, type Social, type StyleKey, type Target } from "../../shared/types";
 import { api, type AiInfo } from "../api";
 
 export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: AiInfo; onSaved: (b: Brand) => void }) {
@@ -67,7 +67,7 @@ export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: AiI
           {Array.from({ length: MAX_AUTO_SLOTS }, (_, i) => {
             const s = slots[i] ?? { enabled: false, hour: 11 + i * 4, format: "feed" as Format, publish: false };
             return (
-              <div key={i} className={`grid items-center gap-3 rounded-xl border p-3 text-sm sm:grid-cols-[auto_110px_160px_1fr] ${s.enabled ? "border-slate-300" : "border-slate-200 opacity-70"}`}>
+              <div key={i} className={`grid items-center gap-3 rounded-xl border p-3 text-sm sm:grid-cols-[auto_110px_150px_170px_1fr] ${s.enabled ? "border-slate-300" : "border-slate-200 opacity-70"}`}>
                 <label className="flex items-center gap-2 font-semibold">
                   <input type="checkbox" checked={s.enabled} onChange={(e) => setSlot(i, { ...s, enabled: e.target.checked })} /> Post {i + 1}
                 </label>
@@ -78,6 +78,10 @@ export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: AiI
                 <select className="field" value={s.format} onChange={(e) => setSlot(i, { ...s, format: e.target.value as Format })}>
                   {(Object.keys(FORMATS) as Format[]).map((f) => <option key={f} value={f}>{FORMATS[f].name}</option>)}
                 </select>
+                <select className="field" value={s.kind ?? "variado"} onChange={(e) => setSlot(i, { ...s, kind: e.target.value as PostKind | "variado" })} title="Tipo de post">
+                  <option value="variado">Variado</option>
+                  {(Object.keys(KINDS) as PostKind[]).filter((k) => k !== "cupons").map((k) => <option key={k} value={k}>{KINDS[k].name}</option>)}
+                </select>
                 <label className="flex items-center gap-2">
                   <input type="checkbox" checked={s.publish} onChange={(e) => setSlot(i, { ...s, publish: e.target.checked })} />
                   <span>Aprovar e publicar sozinho</span>
@@ -86,6 +90,17 @@ export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: AiI
             );
           })}
         </div>
+        <p className="text-xs text-slate-500">
+          Variado: o 1º post do dia é uma oferta (da KaBuM) e os outros alternam comparar lojas, oferta e comparar modelos. Se faltar produto para o tipo, sai uma oferta.
+        </p>
+        <label className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="font-semibold">Cupons da semana:</span>
+          <select className="field !w-auto" value={auto.couponDay === null ? "" : String(auto.couponDay ?? 5)} onChange={(e) => setAuto({ couponDay: e.target.value === "" ? null : Number(e.target.value) })}>
+            <option value="">desligado</option>
+            {WEEKDAYS.map((d, n) => <option key={d} value={n}>{d}</option>)}
+          </select>
+          <span className="text-xs text-slate-500">nesse dia, o último horário ligado vira o post de cupons</span>
+        </label>
         <div className="flex flex-wrap items-center gap-3">
           <button
             className="btn-ghost"

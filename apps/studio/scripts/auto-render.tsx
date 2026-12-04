@@ -44,6 +44,26 @@ let failed = 0;
 for (const post of todo) {
   const label = `${post.id.slice(0, 8)} ${post.product.title.slice(0, 50)}`;
   try {
+    // cupons da semana: não tem produto para conferir (os cupons vêm só os ativos)
+    if (post.kind === "cupons") {
+      const jpegs = await renderPostJpegs(post, brand);
+      if (DRY) {
+        console.log(`[auto] ${label}: ${jpegs.length} arte(s) de cupons (dry-run)`);
+        continue;
+      }
+      for (let n = 0; n < jpegs.length; n++) await call(`posts/${post.id}/imagens/${n}`, { method: "PUT", body: new Uint8Array(jpegs[n]!), headers: { "Content-Type": "image/jpeg" } });
+      const stale = Date.now() - new Date(post.created_at).getTime() > AUTO_PUBLISH_MAX_AGE_MS;
+      if (!post.auto_publish || stale) {
+        console.log(`[auto] ${label}: arte pronta, aguardando sua aprovação`);
+        continue;
+      }
+      await call(`posts/${post.id}`, { method: "PATCH", body: JSON.stringify({ status: "aprovado" }) });
+      const targets: Target[] = brand.auto.targets?.length ? brand.auto.targets : ["instagram", "facebook"];
+      const { post: done } = await call<{ post: Post }>(`posts/${post.id}/publicar`, { method: "POST", body: JSON.stringify({ targets }) });
+      console.log(`[auto] ${label}: ${done.status}${done.error ? ` (${done.error})` : ""}`);
+      if (done.status !== "publicado") failed++;
+      continue;
+    }
     // a oferta ainda existe? (site e loja) Se não, descarta em vez de postar link quebrado
     const fresh = await fetch(`${(brand.source?.baseUrl ?? "https://www.listaoferta.com.br").replace(/\/$/, "")}/api/feed/produto/${encodeURIComponent(post.product_ref)}`, { headers: FEED_TOKEN ? { Authorization: `Bearer ${FEED_TOKEN}` } : {} })
       .then((r) => (r.ok ? (r.json() as Promise<Post["product"]>) : null))
