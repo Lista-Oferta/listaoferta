@@ -24,6 +24,10 @@ export default function Blog({ brand, onSaved }: { brand: Brand; onSaved: (b: Br
   }, []);
 
   const set = (p: Partial<BlogConfig>) => setCfg((c) => ({ ...c, ...p }));
+  const weekOn = !!cfg.week && Object.values(cfg.week).some((h) => h.length);
+  const [showWeek, setShowWeek] = useState(weekOn);
+  const hoursOf = (d: number) => cfg.week?.[String(d)] ?? [];
+  const setHours = (d: number, hours: number[]) => set({ week: { ...(cfg.week ?? {}), [String(d)]: [...hours].sort((a, b) => a - b).slice(0, 10) } });
   const toggleDay = (d: number) => set({ days: cfg.days.includes(d) ? cfg.days.filter((x) => x !== d) : [...cfg.days, d].sort() });
 
   const save = async () => {
@@ -79,7 +83,43 @@ export default function Blog({ brand, onSaved }: { brand: Brand; onSaved: (b: Br
           Publicar posts no blog automaticamente
         </label>
 
-        <div>
+        <label className="flex items-center gap-2 text-sm font-semibold">
+          <input
+            type="checkbox"
+            checked={showWeek}
+            onChange={(e) => {
+              setShowWeek(e.target.checked);
+              if (e.target.checked && !weekOn) set({ week: Object.fromEntries(cfg.days.map((d) => [String(d), Array.from({ length: cfg.perDay ?? 1 }, () => cfg.hour)])) });
+              if (!e.target.checked) set({ week: {} });
+            }}
+          />
+          Horários diferentes em cada dia (quantos posts quiser)
+        </label>
+
+        {showWeek && (
+          <div className="space-y-2">
+            {WEEKDAYS.map((dn, d) => (
+              <div key={dn} className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 p-2 text-sm">
+                <span className="w-10 font-semibold">{dn}</span>
+                {hoursOf(d).length === 0 && <span className="text-xs text-slate-400">sem post</span>}
+                {hoursOf(d).map((h, k) => (
+                  <button key={k} type="button" className="rounded-full bg-slate-900 px-3 py-1 text-xs text-white" title="Remover" onClick={() => setHours(d, hoursOf(d).filter((_, x) => x !== k))}>
+                    {String(h).padStart(2, "0")}:00 ×
+                  </button>
+                ))}
+                {hoursOf(d).length < 10 && (
+                  <select className="field !w-auto !py-1 text-xs" value="" onChange={(e) => e.target.value !== "" && setHours(d, [...hoursOf(d), Number(e.target.value)])}>
+                    <option value="">+ post às…</option>
+                    {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>)}
+                  </select>
+                )}
+              </div>
+            ))}
+            <p className="text-xs text-slate-500">Cada horário é 1 post (repita o horário para escrever mais de um naquela hora, até 5).</p>
+          </div>
+        )}
+
+        <div className={showWeek ? "hidden" : ""}>
           <p className="label">Dias da semana</p>
           <div className="flex flex-wrap gap-2">
             {WEEKDAYS.map((d, i) => (
@@ -95,7 +135,7 @@ export default function Blog({ brand, onSaved }: { brand: Brand; onSaved: (b: Br
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-4">
+        <div className={`flex flex-wrap gap-4 ${showWeek ? "hidden" : ""}`}>
         <label className="block w-40">
           <span className="label">Posts por dia</span>
           <select className="field" value={cfg.perDay ?? 1} onChange={(e) => set({ perDay: Number(e.target.value) })}>

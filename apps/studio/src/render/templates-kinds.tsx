@@ -7,6 +7,7 @@
  */
 import { FORMATS, brl, type PostCoupon, type PostModel } from "../../shared/types";
 import { alpha, type Theme } from "./theme";
+import { fx, idle, mix } from "./anim";
 import { Badge, Cta, Footer, Frame, Headline, Logo, ProductCard, Slide3, W_FEED, W_STORY, headlineSize, type RenderInput } from "./templates";
 
 const shadow = (t: Theme) => (t.dark ? "0 20px 50px rgba(0,0,0,0.4)" : "0 14px 36px rgba(11,18,32,0.10)");
@@ -29,8 +30,12 @@ function StoreMark({ i, store, h }: { i: RenderInput; store: { name: string; log
 function Header({ i, t, logo = 54 }: { i: RenderInput; t: Theme; logo?: number }) {
   return (
     <div style={{ display: "flex", width: "100%", justifyContent: "space-between", alignItems: "center" }}>
-      <Logo i={i} t={t} height={logo} />
-      <Badge text={i.copy.badge} t={t} size={logo * 0.8} />
+      <div style={{ display: "flex", ...fx(i.anim, 0, "down", 0.5, 40) }}>
+        <Logo i={i} t={t} height={logo} />
+      </div>
+      <div style={{ display: "flex", ...fx(i.anim, 0.8, "pop", 0.5) }}>
+        <Badge text={i.copy.badge} t={t} size={logo * 0.8} />
+      </div>
     </div>
   );
 }
@@ -56,6 +61,7 @@ function StoreRows({ i, t, w, rowH, max }: { i: RenderInput; t: Theme; w: number
               color: best ? t.onAccent : t.text,
               border: best ? "none" : `2px solid ${t.dark ? alpha("#ffffff", 0.12) : "rgba(11,18,32,0.08)"}`,
               boxShadow: best ? shadow(t) : "none",
+              ...mix(fx(i.anim, 1.8 + n * 0.35, "left", 0.45, 140), best ? idle(i.anim, "pulse", 3.4) : {}),
             }}
           >
             <StoreMark i={i} store={o.store} h={rowH * 0.62} />
@@ -128,10 +134,10 @@ function StoresStory(i: RenderInput, t: Theme) {
   return (
     <Frame t={t} w={w} h={h} bg={i.background} pad={[200, 80, 230]}>
       <Header i={i} t={t} logo={60} />
-      <div style={{ display: "flex", flexDirection: "column", marginTop: 40 }}>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 40, ...mix(fx(i.anim, 0.2, "up", 0.7, 240), idle(i.anim, "float", 0.9)) }}>
         <ProductCard i={i} t={t} width={W_STORY} height={520} pad={44} />
       </div>
-      <div style={{ display: "flex", flexDirection: "column", marginTop: 36 }}>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 36, ...fx(i.anim, 1.1, "left", 0.5, 120) }}>
         <Headline text={c.headline} t={t} size={headlineSize(c.headline, 92)} />
         <div style={{ display: "block", fontSize: 36, color: t.muted, marginTop: 10, lineClamp: 1, overflow: "hidden" }}>{c.subheadline}</div>
       </div>
@@ -196,13 +202,13 @@ function ModelsStory(i: RenderInput, t: Theme) {
   return (
     <Frame t={t} w={w} h={h} bg={i.background} pad={[200, 80, 230]}>
       <Header i={i} t={t} logo={60} />
-      <div style={{ display: "flex", flexDirection: "column", marginTop: 36 }}>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 36, ...fx(i.anim, 0.3, "left", 0.5, 120) }}>
         <Headline text={i.copy.headline} t={t} size={headlineSize(i.copy.headline, 100)} />
         <div style={{ display: "block", fontSize: 36, color: t.muted, marginTop: 10, lineClamp: 1, overflow: "hidden" }}>{i.copy.subheadline}</div>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 28, marginTop: 40 }}>
-        {models.map((m) => (
-          <div key={m.slug} style={{ display: "flex", gap: 30, alignItems: "center" }}>
+        {models.map((m, n) => (
+          <div key={m.slug} style={{ display: "flex", gap: 30, alignItems: "center", ...fx(i.anim, 1.0 + n * 0.6, "up", 0.55, 120) }}>
             <ModelImg i={i} t={t} m={m} size={img} />
             <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
               <div style={{ display: "block", fontFamily: "Sora", fontWeight: 700, fontSize: 32, lineHeight: 1.2, lineClamp: 2, overflow: "hidden" }}>{m.name}</div>
@@ -279,8 +285,8 @@ function ModelsCover(i: RenderInput, t: Theme) {
 function CouponRows({ i, t, list, rowH }: { i: RenderInput; t: Theme; list: PostCoupon[]; rowH: number }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: rowH * 0.14 }}>
-      {list.map((c) => (
-        <div key={c.store.slug} style={{ display: "flex", alignItems: "center", gap: rowH * 0.2, height: rowH, padding: `0 ${rowH * 0.22}px`, borderRadius: rowH * 0.22, backgroundColor: t.dark ? alpha("#ffffff", 0.08) : "#ffffff", border: `2px solid ${t.dark ? alpha("#ffffff", 0.12) : "rgba(11,18,32,0.08)"}`, boxShadow: shadow(t) }}>
+      {list.map((c, n) => (
+        <div key={c.store.slug} style={{ ...fx(i.anim, 1.2 + n * 0.4, "left", 0.45, 140), display: "flex", alignItems: "center", gap: rowH * 0.2, height: rowH, padding: `0 ${rowH * 0.22}px`, borderRadius: rowH * 0.22, backgroundColor: t.dark ? alpha("#ffffff", 0.08) : "#ffffff", border: `2px solid ${t.dark ? alpha("#ffffff", 0.12) : "rgba(11,18,32,0.08)"}`, boxShadow: shadow(t) }}>
           <StoreMark i={i} store={c.store} h={rowH * 0.5} />
           <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
             <div style={{ display: "block", fontFamily: "Sora", fontWeight: 800, fontSize: rowH * 0.24, color: t.priceColor, lineClamp: 1, overflow: "hidden" }}>{c.discount ?? c.store.name}</div>
@@ -302,7 +308,7 @@ function CouponsPage(i: RenderInput, t: Theme, fmt: "feed" | "story" | "carrosse
     <Frame t={t} w={w} h={h} bg={i.background} pad={story ? [200, 80, 230] : [64, 72, 52]}>
       <Header i={i} t={t} logo={story ? 60 : 54} />
       {title && (
-        <div style={{ display: "flex", flexDirection: "column", marginTop: 30 }}>
+        <div style={{ display: "flex", flexDirection: "column", marginTop: 30, ...fx(i.anim, 0.3, "left", 0.5, 120) }}>
           <Headline text={i.copy.headline} t={t} size={headlineSize(i.copy.headline, story ? 104 : 92)} />
           <div style={{ display: "block", fontSize: 34, color: t.muted, marginTop: 10, lineClamp: 1, overflow: "hidden" }}>{i.copy.subheadline}</div>
         </div>
@@ -310,7 +316,7 @@ function CouponsPage(i: RenderInput, t: Theme, fmt: "feed" | "story" | "carrosse
       <div style={{ display: "flex", flexDirection: "column", marginTop: 34 }}>
         <CouponRows i={i} t={t} list={list} rowH={story ? 168 : list.length > 4 ? 140 : 156} />
       </div>
-      <div style={{ display: "flex", justifyContent: "center", marginTop: "auto" }}>
+      <div style={{ display: "flex", justifyContent: "center", marginTop: "auto", ...mix(fx(i.anim, 3.8, "pop", 0.5), idle(i.anim, "pulse", 4.3)) }}>
         <Cta text={i.copy.cta} t={t} size={story ? 44 : 38} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", marginTop: 22 }}>
@@ -323,18 +329,18 @@ function CouponsPage(i: RenderInput, t: Theme, fmt: "feed" | "story" | "carrosse
 /** Artes do tipo de post (1 para feed/story; carrossel com várias). */
 export function kindSlides(i: RenderInput, t: Theme) {
   if (i.kind === "comparar-lojas") {
-    if (i.format === "story") return [StoresStory(i, t)];
+    if ((i.format === "story" || i.format === "reels")) return [StoresStory(i, t)];
     if (i.format === "carrossel") return [StoresFeed(i, t, true), StoresTable(i, t), Slide3(i, t)];
     return [StoresFeed(i, t)];
   }
   if (i.kind === "comparar-modelos") {
     const models = (i.extra?.models ?? []).slice(0, 3);
-    if (i.format === "story") return [ModelsStory(i, t)];
+    if ((i.format === "story" || i.format === "reels")) return [ModelsStory(i, t)];
     if (i.format === "carrossel") return [ModelsCover(i, t), ...models.map((m, n) => ModelSlide(i, t, m, n + 1, models.length))];
     return [ModelsFeed(i, t)];
   }
   const coupons = (i.extra?.coupons ?? []).slice(0, 6);
-  if (i.format === "story") return [CouponsPage(i, t, "story", coupons.slice(0, 5), true)];
+  if ((i.format === "story" || i.format === "reels")) return [CouponsPage(i, t, "story", coupons.slice(0, 5), true)];
   if (i.format === "carrossel") return [CouponsPage(i, t, "carrossel", coupons.slice(0, 3), true), ...(coupons.length > 3 ? [CouponsPage(i, t, "carrossel", coupons.slice(3, 6), false)] : [])];
   return [CouponsPage(i, t, "feed", coupons.slice(0, 4), true)];
 }

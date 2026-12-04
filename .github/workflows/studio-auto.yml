@@ -8,9 +8,14 @@ on:
   schedule:
     - cron: "20 * * * *"
   workflow_dispatch:
+    inputs:
+      post_id:
+        description: "Só gerar a arte e o vídeo (Reels) deste post (vazio = automático normal)"
+        required: false
+        default: ""
 
 concurrency:
-  group: studio-auto
+  group: studio-auto-${{ github.event.inputs.post_id || 'auto' }}
   cancel-in-progress: false
 
 # Token do GitHub só com leitura (nenhum workflow precisa escrever no repositório)
@@ -20,7 +25,7 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -34,4 +39,7 @@ jobs:
         env:
           STUDIO_TOKEN: ${{ secrets.STUDIO_TOKEN }}
           FEED_TOKEN: ${{ secrets.FEED_TOKEN }}
+          # entrada manual passa por variável (nunca direto no comando)
+          POST_ID: ${{ github.event.inputs.post_id }}
+        # o ffmpeg (vídeo do Reels) já vem instalado no ubuntu-latest
         run: pnpm exec tsx scripts/auto-render.tsx

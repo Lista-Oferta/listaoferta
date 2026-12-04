@@ -65,7 +65,7 @@ export interface PostExtra {
   coupons?: PostCoupon[];
 }
 
-export type Format = "feed" | "story" | "carrossel";
+export type Format = "feed" | "story" | "carrossel" | "reels";
 export type StyleKey = "tecnologico" | "moderno" | "classico" | "minimalista";
 
 export interface Colors {
@@ -115,7 +115,12 @@ export interface Brand {
    */
   auto: { enabled: boolean; minDiscount: number; minPrice: number; slots?: AutoSlot[];
     /** dia da semana (0 = domingo … 6 = sábado) do post de cupons; o último horário do dia vira "cupons da semana". null = desligado */
-    couponDay?: number | null; targets?: Target[]; perDay?: number; publish?: boolean; formats?: Format[]; hour?: number };
+    couponDay?: number | null;
+    /**
+     * Plano da semana (opcional): para cada dia (0–6), uma célula por horário com tipo e formato próprios
+     * ou "off" (não posta). Com o plano, o dia dos cupons (couponDay) é ignorado: os cupons entram pelo plano.
+     */
+    week?: Record<string, WeekCell[]>; targets?: Target[]; perDay?: number; publish?: boolean; formats?: Format[]; hour?: number };
   ai: { copy: "auto" | "regras"; background: "modelo" | "ia" };
   /** contas conectadas (descobertas pelo token da Meta) */
   social: Social;
@@ -139,6 +144,13 @@ export interface BlogConfig {
   publish: boolean;
   /** último dia (aaaa-mm-dd, Brasília) em que o automático rodou */
   lastRun?: string;
+  /**
+   * Plano da semana (opcional): para cada dia (0–6), os horários (0–23) de post; cada horário = 1 post
+   * (repetir o horário = mais posts naquela hora). Com o plano, days/hour/perDay são ignorados.
+   */
+  week?: Record<string, number[]>;
+  /** horários já disparados ("aaaa-mm-ddThh"), para não repetir */
+  runs?: string[];
 }
 export const DEFAULT_BLOG: BlogConfig = { enabled: false, days: [1, 3, 5], hour: 9, perDay: 1, topics: [], autoTopics: true, publish: true };
 export const MAX_BLOG_PER_DAY = 5;
@@ -170,7 +182,13 @@ export interface AutoSlot {
   /** aprovar e publicar sozinho (sem passar pela sua aprovação) */
   publish: boolean;
 }
-export const MAX_AUTO_SLOTS = 3;
+export const MAX_AUTO_SLOTS = 8;
+
+/** Célula do plano da semana: tipo (ou "variado"/"off") e formato (vazio = o do horário). */
+export interface WeekCell {
+  kind: PostKind | "variado" | "off";
+  format?: Format;
+}
 
 /** Horários do automático (converte o formato antigo: perDay/hour/formats/publish). */
 export function autoSlots(auto: Brand["auto"]): AutoSlot[] {
@@ -214,6 +232,8 @@ export interface Post {
   background: string | null;
   status: PostStatus;
   images: string[];
+  /** Reels: vídeo MP4 gerado pelo automático (a imagem 1 é a capa) */
+  video_url?: string | null;
   error: string | null;
   scheduled_at: string | null;
   published_at: string | null;
@@ -238,8 +258,9 @@ export const STYLES: Record<StyleKey, { name: string; description: string }> = {
 
 export const FORMATS: Record<Format, { name: string; width: number; height: number; slides: number }> = {
   feed: { name: "Feed 4:5", width: 1080, height: 1350, slides: 1 },
-  story: { name: "Story / Reels", width: 1080, height: 1920, slides: 1 },
+  story: { name: "Story", width: 1080, height: 1920, slides: 1 },
   carrossel: { name: "Carrossel (3 imagens)", width: 1080, height: 1350, slides: 3 },
+  reels: { name: "Reels (vídeo animado)", width: 1080, height: 1920, slides: 1 },
 };
 
 export const brl = (n: number | null | undefined) =>
