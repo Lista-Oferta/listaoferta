@@ -128,9 +128,17 @@ export async function feedHighlights(opts: { minPrice: number; exclude: string[]
   const db = publicDb();
   if (!db) return [];
   const { data } = await db.from("home_cache").select("key, data").in("key", HIGHLIGHT_KEYS);
-  const slugs = [...new Set(((data ?? []) as { data: { slug: string; minPrice?: number }[] }[])
+  // filtro de loja ANTES de abrir os produtos: o cache das vitrines já traz as lojas de cada um (nomes)
+  let names: string[] | null = null;
+  if (opts.stores?.length) {
+    const { data: rows } = await db.from("stores").select("name").in("slug", opts.stores);
+    names = ((rows ?? []) as { name: string }[]).map((r) => r.name);
+  }
+  const slugs = [...new Set(((data ?? []) as { data: { slug: string; minPrice?: number; stores?: string[]; offerCount?: number }[] }[])
     .flatMap((r) => r.data ?? [])
     .filter((p) => p?.slug && !opts.exclude.includes(p.slug) && Number(p.minPrice ?? 0) >= opts.minPrice)
+    .filter((p) => !names || (p.stores ?? []).some((s) => names!.includes(s)))
+    .filter((p) => (opts.minStores ?? 1) < 2 || (p.stores ?? []).length >= 2 || Number(p.offerCount ?? 2) >= 2)
     .map((p) => p.slug))]
     .sort(() => Math.random() - 0.5);
   const out: FeedProduct[] = [];

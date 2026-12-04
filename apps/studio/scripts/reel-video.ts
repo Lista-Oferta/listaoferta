@@ -4,7 +4,7 @@
  * do valor antigo para o novo, lojas/cupons entram um a um, botão pulsa. Satori → PNG → ffmpeg (H.264 + AAC mudo).
  * ffmpeg: o do sistema (GitHub Actions já tem) ou o caminho em FFMPEG_PATH.
  */
-import { spawn } from "node:child_process";
+import { execSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -35,6 +35,19 @@ function run(cmd: string, args: string[]) {
   });
 }
 
+/** ffmpeg: FFMPEG_PATH, o do sistema ou, no GitHub Actions, instala na hora (só quando há Reels para gerar). */
+function ffmpegPath(log: (s: string) => void) {
+  if (process.env.FFMPEG_PATH) return process.env.FFMPEG_PATH;
+  try {
+    execSync("ffmpeg -version", { stdio: "ignore" });
+  } catch {
+    if (!process.env.CI) throw new Error("ffmpeg não encontrado (instale ou defina FFMPEG_PATH)");
+    log("instalando o ffmpeg…");
+    execSync("sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg", { stdio: "ignore" });
+  }
+  return "ffmpeg";
+}
+
 /** Gera o MP4 do Reels. Devolve o vídeo e a capa (último quadro, em JPEG pelo chamador). */
 export async function renderReelMp4(post: Post, brand: Pick<Brand, "name" | "handle" | "logo_url" | "logo_dark_url">, log: (s: string) => void = () => {}) {
   const raw = await prepareInput(post, brand);
@@ -59,7 +72,7 @@ export async function renderReelMp4(post: Post, brand: Pick<Brand, "name" | "han
     }
     log(`reels: ${total} quadros em ${Math.round((Date.now() - started) / 1000)} s`);
     const out = join(dir, "reel.mp4");
-    await run(process.env.FFMPEG_PATH || "ffmpeg", [
+    await run(ffmpegPath(log), [
       "-y",
       "-framerate", String(REEL_FPS),
       "-i", join(dir, "f%04d.png"),
