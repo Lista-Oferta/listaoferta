@@ -20,7 +20,20 @@ export function sanitizeBlog(b: Partial<BlogConfig>, prev?: BlogConfig): BlogCon
     autoTopics: typeof b.autoTopics === "boolean" ? b.autoTopics : base.autoTopics,
     publish: typeof b.publish === "boolean" ? b.publish : base.publish,
     lastRun: typeof b.lastRun === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.lastRun) ? b.lastRun : base.lastRun,
+    week: b.week === undefined ? base.week : cleanWeek(b.week),
+    runs: Array.isArray(b.runs) ? b.runs.filter((r) => typeof r === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}$/.test(r)).slice(-40) : base.runs,
   };
+}
+
+/** Plano da semana do blog: dia (0–6) → horas (0–23), até 10 posts por dia. */
+function cleanWeek(w: unknown): Record<string, number[]> | undefined {
+  if (!w || typeof w !== "object") return undefined;
+  const out: Record<string, number[]> = {};
+  for (let d = 0; d <= 6; d++) {
+    const hours = (w as Record<string, unknown>)[String(d)];
+    if (Array.isArray(hours)) out[String(d)] = hours.map((h) => Math.round(Number(h))).filter((h) => Number.isInteger(h) && h >= 0 && h <= 23).sort((a, b) => a - b).slice(0, 10);
+  }
+  return out;
 }
 
 const brtNow = () => new Date(Date.now() - 3 * 3600_000);
@@ -31,6 +44,17 @@ export async function blogRun(env: Env, brand: Brand): Promise<string> {
   if (!cfg.enabled) return "blog desligado";
   const now = brtNow();
   const today = now.toISOString().slice(0, 10);
+  // plano da semana: em cada horário marcado para hoje, dispara os posts daquela hora (1 por horário)
+  if (cfg.week && Object.values(cfg.week).some((h) => h.length)) {
+    const hour = now.getUTCHours();
+    const count = (cfg.week[String(now.getUTCDay())] ?? []).filter((h) => h === hour).length;
+    if (!count) return `sem post do blog às ${hour}h hoje`;
+    const key = `${today}T${String(hour).padStart(2, "0")}`;
+    if (cfg.runs?.includes(key)) return "já rodou nesta hora";
+    if (!cfg.topics.length && !cfg.autoTopics) return "sem assuntos na fila";
+    await db(env).update("studio_brands", `id=eq.${brand.id}`, { blog: { ...cfg, runs: [...(cfg.runs ?? []), key].slice(-40) } });
+    return `disparado (${count} post(s)): ${await dispatchWorkflow(env, "blog-auto.yml", { count: String(Math.min(5, count)) })}`;
+  }
   if (!cfg.days.includes(now.getUTCDay())) return "hoje não é dia de post";
   if (now.getUTCHours() !== cfg.hour) return `fora do horário (${cfg.hour}h)`;
   if (cfg.lastRun === today) return "já rodou hoje";

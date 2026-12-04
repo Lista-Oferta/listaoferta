@@ -34,7 +34,7 @@ import { linkCheck } from "../shared/link-check";
 import { livePrice } from "../shared/live-price";
 import { clampCopy, ruleCopy } from "../shared/copy-rules";
 import { finalizeCopy } from "../shared/disclaimers";
-import { autoSlots, FORMATS, KINDS, MAX_AUTO_SLOTS, STYLES, TARGETS, type AutoSlot, type Brand, type Format, type Post, type PostCopy, type PostExtra, type PostKind, type PublishResult, type SourceProduct, type StyleKey, type Target } from "../shared/types";
+import { autoSlots, FORMATS, KINDS, MAX_AUTO_SLOTS, STYLES, TARGETS, type AutoSlot, type WeekCell, type Brand, type Format, type Post, type PostCopy, type PostExtra, type PostKind, type PublishResult, type SourceProduct, type StyleKey, type Target } from "../shared/types";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const bad = (msg: string, status = 400) => json({ error: msg }, status);
@@ -243,10 +243,11 @@ async function publishPost(env: Env, brand: Brand, post: Post, targets: Target[]
   for (const t of targets) {
     if (results[t]?.id) continue;
     try {
+      if (post.format === "reels" && !post.video_url) throw new Error("o vídeo do Reels ainda não foi gerado");
       results[t] = t === "instagram"
-        ? await publishInstagram(env, brand.social ?? {}, post.format, images, caption)
+        ? await publishInstagram(env, brand.social ?? {}, post.format, images, caption, post.video_url)
         : // no Facebook o link no texto é clicável: leva direto ao produto
-          await publishFacebook(env, brand.social ?? {}, post.format, images, `${caption}\n\n👉 ${post.kind === "cupons" ? "Ver os cupons" : "Ver a oferta"}: ${post.product.url}${post.product.url.includes("?") ? "&" : "?"}utm_source=facebook&utm_medium=post`);
+          await publishFacebook(env, brand.social ?? {}, post.format, images, post.video_url, `${caption}\n\n👉 ${post.kind === "cupons" ? "Ver os cupons" : "Ver a oferta"}: ${post.product.url}${post.product.url.includes("?") ? "&" : "?"}utm_source=facebook&utm_medium=post`);
     } catch (e) {
       results[t] = { error: (e as Error).message, at: new Date().toISOString() };
     }
@@ -294,11 +295,26 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
           publish: !!x.publish,
           kind: x.kind === "variado" || isKind(x.kind) ? x.kind : "variado",
         }));
+        // plano da semana: dia (0–6) → uma célula por horário (tipo e formato próprios, ou "off")
+        let week: Record<string, WeekCell[]> | undefined;
+        if (a.week && typeof a.week === "object") {
+          week = {};
+          for (let dd = 0; dd <= 6; dd++) {
+            const cells = (a.week as Record<string, unknown>)[String(dd)];
+            if (!Array.isArray(cells)) continue;
+            week[String(dd)] = cells.slice(0, MAX_AUTO_SLOTS).map((c) => {
+              const cell = (c ?? {}) as Partial<WeekCell>;
+              const kind = cell.kind === "off" || cell.kind === "variado" || isKind(cell.kind) ? cell.kind : "variado";
+              return isFormat(cell.format) ? { kind, format: cell.format } : { kind };
+            });
+          }
+        }
         changes.auto = {
           enabled: !!a.enabled,
           minDiscount: Math.min(90, Math.max(0, Number(a.minDiscount) || 25)),
           minPrice: Math.max(0, Number(a.minPrice) || 30),
           slots,
+          ...(week ? { week } : {}),
           // dia do post de cupons (0–6); null = desligado
           couponDay: a.couponDay === null ? null : typeof a.couponDay === "number" && Number.isInteger(a.couponDay) && a.couponDay >= 0 && a.couponDay <= 6 ? a.couponDay : (brand.auto.couponDay ?? 5),
           targets: (Array.isArray(a.targets) ? a.targets.filter(isTarget) : ["instagram", "facebook"]) as Target[],
@@ -426,6 +442,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       if (b.status && ["rascunho", "aguardando", "aprovado", "descartado"].includes(b.status)) changes.status = b.status;
       if (b.scheduled_at === null || (typeof b.scheduled_at === "string" && !Number.isNaN(Date.parse(b.scheduled_at)))) changes.scheduled_at = b.scheduled_at;
       if (b.background === null) changes.background = null;
+      // Reels: mudou texto, estilo, cor ou formato → o vídeo antigo não vale mais (gere de novo)
+      if (post.video_url && (changes.copy || changes.style || changes.colors || changes.format || changes.background === null)) changes.video_url = null;
       const [saved] = await d.update<Post>("studio_posts", `id=eq.${post.id}`, changes);
       return json({ post: saved });
     }
@@ -475,6 +493,19 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       }
       return json({ post: await publishPost(env, brand, post, targets) });
     }
+    // Reels: o vídeo é gerado no GitHub Actions (scripts/auto-render.tsx); aqui pede a geração e recebe o MP4
+    if (parts[2] === "video" && req.method === "POST") {
+      if (post.format !== "reels") return bad("Só posts no formato Reels têm vídeo.", 409);
+      const r = await dispatchWorkflow(env, "studio-auto.yml", { post_id: post.id });
+      return r === "ok" ? json({ ok: true }) : bad(r, 502);
+    }
+    if (parts[2] === "video" && req.method === "PUT") {
+      const buf = await req.arrayBuffer();
+      if (buf.byteLength > 50_000_000) return bad("Vídeo grande demais", 413);
+      const url = await d.upload(`${brand.id}/${post.id}/reel-${Date.now()}.mp4`, buf, "video/mp4");
+      const [saved] = await d.update<Post>("studio_posts", `id=eq.${post.id}`, { video_url: url });
+      return json({ post: saved });
+    }
     if (parts[2] === "imagens" && parts[3] && req.method === "PUT") {
       const n = Number(parts[3]);
       if (!Number.isInteger(n) || n < 0 || n > 9) return bad("índice inválido");
@@ -515,13 +546,16 @@ function slotKind(brand: Brand, slots: AutoSlot[], i: number): PostKind {
   const now = new Date(Date.now() - 3 * 3600_000);
   const on = slots.map((x, n) => ({ ...x, n })).filter((x) => x.enabled);
   const couponDay = brand.auto.couponDay === undefined ? 5 : brand.auto.couponDay;
-  if (couponDay != null && now.getUTCDay() === couponDay && on.at(-1)?.n === i) return "cupons";
+  // com o plano da semana, os cupons entram pelo plano (não pelo dia dos cupons)
+  if (!hasWeek(brand) && couponDay != null && now.getUTCDay() === couponDay && on.at(-1)?.n === i) return "cupons";
   const k = slots[i]?.kind ?? "variado";
   if (k !== "variado") return k;
   if (on[0]?.n === i) return "oferta";
   const day = Math.floor(now.getTime() / 86400_000);
   return VARIED[(day + i) % VARIED.length]!;
 }
+
+const hasWeek = (brand: Brand) => !!brand.auto.week && Object.values(brand.auto.week).some((cells) => cells.length);
 
 /** Modo automático: na hora configurada (BRT), cria os posts do dia e deixa aguardando aprovação. */
 async function autoRun(env: Env, force = false): Promise<{ skipped?: string; created?: string[]; error?: string }> {
@@ -556,7 +590,10 @@ async function autoRun(env: Env, force = false): Promise<{ skipped?: string; cre
   for (const s of due) {
     const already = await db(env).select<{ id: string }>("studio_posts", `select=id&brand_id=eq.${brand.id}&origin=eq.auto&auto_slot=eq.${s.i}&created_at=gte.${today}T03:00:00Z&limit=1`);
     if (already.length) continue;
-    await make(s.format, s.i, s.publish, slotKind(brand, slots, s.i));
+    // plano da semana: a célula de hoje pode mudar o tipo e o formato, ou desligar este horário
+    const cell = brand.auto.week?.[String(new Date(Date.now() - 3 * 3600_000).getUTCDay())]?.[s.i];
+    if (cell?.kind === "off") continue;
+    await make(cell?.format ?? s.format, s.i, s.publish, cell && cell.kind !== "variado" ? cell.kind : slotKind(brand, slots, s.i));
   }
   // a arte e o "aprovar e publicar sozinho" ficam com o GitHub Actions (scripts/auto-render.tsx),
   // acionado aqui na hora: o agendamento do próprio GitHub atrasa horas

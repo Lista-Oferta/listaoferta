@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { autoSlots, FORMATS, KINDS, MAX_AUTO_SLOTS, STYLES, TARGETS, WEEKDAYS, type AutoSlot, type PostKind, type Brand, type Format, type Social, type StyleKey, type Target } from "../../shared/types";
+import { autoSlots, FORMATS, KINDS, MAX_AUTO_SLOTS, STYLES, TARGETS, WEEKDAYS, type AutoSlot, type PostKind, type WeekCell, type Brand, type Format, type Social, type StyleKey, type Target } from "../../shared/types";
 import { api, type AiInfo } from "../api";
 
 export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: AiInfo; onSaved: (b: Brand) => void }) {
@@ -10,10 +10,25 @@ export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: AiI
   const setAuto = (patch: Partial<Brand["auto"]>) => setB({ ...b, auto: { ...auto, ...patch } });
   const slots = autoSlots(auto);
   const setSlot = (i: number, s: AutoSlot) => {
-    const next = Array.from({ length: MAX_AUTO_SLOTS }, (_, k) => slots[k] ?? { enabled: false, hour: 11 + k * 4, format: "feed" as Format, publish: false });
+    const next = [...slots];
     next[i] = s;
     setAuto({ slots: next });
   };
+  const addSlot = () => setAuto({ slots: [...slots, { enabled: true, hour: Math.min(23, (slots.at(-1)?.hour ?? 8) + 2), format: "feed", publish: false, kind: "variado" }] });
+  const removeSlot = (i: number) => {
+    const week = auto.week ? Object.fromEntries(Object.entries(auto.week).map(([d, cells]) => [d, cells.filter((_, k) => k !== i)])) : undefined;
+    setAuto({ slots: slots.filter((_, k) => k !== i), ...(week ? { week } : {}) });
+  };
+  // plano da semana: célula do dia d, horário i (padrão: "variado" com o formato do horário)
+  const cellOf = (d: number, i: number): WeekCell => auto.week?.[String(d)]?.[i] ?? { kind: "variado" };
+  const setCell = (d: number, i: number, c: WeekCell) => {
+    const week: Record<string, WeekCell[]> = { ...(auto.week ?? {}) };
+    const cells = Array.from({ length: slots.length }, (_, k) => week[String(d)]?.[k] ?? { kind: "variado" as const });
+    cells[i] = c;
+    week[String(d)] = cells;
+    setAuto({ week });
+  };
+  const [showWeek, setShowWeek] = useState(!!auto.week);
   const targets: Target[] = auto.targets?.length ? auto.targets : ["instagram", "facebook"];
 
   async function save() {
@@ -64,8 +79,7 @@ export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: AiI
         </div>
         <span className="label">Horários do dia (até {MAX_AUTO_SLOTS}, Brasília)</span>
         <div className="space-y-2">
-          {Array.from({ length: MAX_AUTO_SLOTS }, (_, i) => {
-            const s = slots[i] ?? { enabled: false, hour: 11 + i * 4, format: "feed" as Format, publish: false };
+          {slots.map((s, i) => {
             return (
               <div key={i} className={`grid items-center gap-3 rounded-xl border p-3 text-sm sm:grid-cols-[auto_110px_150px_170px_1fr] ${s.enabled ? "border-slate-300" : "border-slate-200 opacity-70"}`}>
                 <label className="flex items-center gap-2 font-semibold">
@@ -82,18 +96,75 @@ export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: AiI
                   <option value="variado">Variado</option>
                   {(Object.keys(KINDS) as PostKind[]).filter((k) => k !== "cupons").map((k) => <option key={k} value={k}>{KINDS[k].name}</option>)}
                 </select>
-                <label className="flex items-center gap-2">
-                  <input type="checkbox" checked={s.publish} onChange={(e) => setSlot(i, { ...s, publish: e.target.checked })} />
-                  <span>Aprovar e publicar sozinho</span>
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" checked={s.publish} onChange={(e) => setSlot(i, { ...s, publish: e.target.checked })} />
+                    <span>Publicar sozinho</span>
+                  </label>
+                  <button className="text-xs text-red-600 underline" onClick={() => removeSlot(i)} title="Remover este horário">remover</button>
+                </div>
               </div>
             );
           })}
         </div>
+        {slots.length < MAX_AUTO_SLOTS && (
+          <button className="btn-ghost text-sm" onClick={addSlot}>+ Adicionar horário</button>
+        )}
         <p className="text-xs text-slate-500">
           Variado: o 1º post do dia é uma oferta (da KaBuM) e os outros alternam comparar lojas, oferta e comparar modelos. Se faltar produto para o tipo, sai uma oferta.
         </p>
-        <label className="flex flex-wrap items-center gap-2 text-sm">
+        <div className="rounded-xl border border-slate-200 p-3">
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            <input
+              type="checkbox"
+              checked={showWeek}
+              onChange={(e) => {
+                setShowWeek(e.target.checked);
+                if (!e.target.checked) setAuto({ week: {} });
+              }}
+            />
+            Plano da semana (tipo e formato diferentes em cada dia)
+          </label>
+          {showWeek && (
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr>
+                    <th className="p-1 text-left">Dia</th>
+                    {slots.map((s, i) => <th key={i} className="p-1 text-left">{`Post ${i + 1} · ${s.hour}h`}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {WEEKDAYS.map((dn, d) => (
+                    <tr key={dn} className="border-t border-slate-100">
+                      <td className="p-1 font-semibold">{dn}</td>
+                      {slots.map((s, i) => {
+                        const c = cellOf(d, i);
+                        return (
+                          <td key={i} className="p-1 align-top">
+                            <select className="field !py-1 text-xs" value={c.kind} onChange={(e) => setCell(d, i, { ...c, kind: e.target.value as WeekCell["kind"] })}>
+                              <option value="variado">Variado</option>
+                              {(Object.keys(KINDS) as PostKind[]).map((k) => <option key={k} value={k}>{KINDS[k].name}</option>)}
+                              <option value="off">Não postar</option>
+                            </select>
+                            {c.kind !== "off" && (
+                              <select className="field mt-1 !py-1 text-xs" value={c.format ?? ""} onChange={(e) => setCell(d, i, { kind: c.kind, ...(e.target.value ? { format: e.target.value as Format } : {}) })}>
+                                <option value="">{`${FORMATS[s.format].name.split(" ")[0]} (padrão)`}</option>
+                                {(Object.keys(FORMATS) as Format[]).map((f) => <option key={f} value={f}>{FORMATS[f].name}</option>)}
+                              </select>
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-2 text-xs text-slate-500">Com o plano ligado, os cupons entram pelo plano (escolha "Cupons da semana" na célula do dia).</p>
+            </div>
+          )}
+        </div>
+        <label className={`flex flex-wrap items-center gap-2 text-sm ${showWeek ? "hidden" : ""}`}>
           <span className="font-semibold">Cupons da semana:</span>
           <select className="field !w-auto" value={auto.couponDay === null ? "" : String(auto.couponDay ?? 5)} onChange={(e) => setAuto({ couponDay: e.target.value === "" ? null : Number(e.target.value) })}>
             <option value="">desligado</option>

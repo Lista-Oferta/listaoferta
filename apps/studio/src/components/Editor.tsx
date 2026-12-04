@@ -210,7 +210,7 @@ export default function Editor({ id, brand, ai, onClose }: { id: string; brand: 
                 key={n}
                 src={"data:image/svg+xml;utf8," + encodeURIComponent(s)}
                 alt={`Arte ${n + 1}`}
-                className={`w-full rounded-xl shadow-lg ${svgs.length === 1 ? (format === "story" ? "mx-auto max-w-sm" : "mx-auto max-w-xl") : ""}`}
+                className={`w-full rounded-xl shadow-lg ${svgs.length === 1 ? (format === "story" || format === "reels" ? "mx-auto max-w-sm" : "mx-auto max-w-xl") : ""}`}
               />
             ))
           ) : (
@@ -220,6 +220,38 @@ export default function Editor({ id, brand, ai, onClose }: { id: string; brand: 
 
         {/* Controles */}
         <div className="space-y-4">
+          {format === "reels" && (
+            <div className="card space-y-3">
+              <span className="label">Vídeo do Reels</span>
+              {post.video_url && post.format === "reels" ? (
+                <video src={post.video_url} controls playsInline className="mx-auto w-full max-w-[220px] rounded-xl shadow" />
+              ) : (
+                <p className="text-sm text-slate-600">
+                  A prévia ao lado é a capa (o fim da animação). O vídeo animado é gerado no GitHub em 2–5 min; nos posts automáticos ele sai sozinho.
+                </p>
+              )}
+              <button
+                className="btn-ghost"
+                disabled={!!busy}
+                onClick={async () => {
+                  setBusy("video");
+                  setMsg(null);
+                  try {
+                    // salva o texto/estilo antes (o vídeo usa o que está gravado)
+                    await api.update(post.id, { copy, style, format, colors });
+                    await api.genVideo(post.id);
+                    setMsg({ ok: true, text: "Vídeo pedido. Ele fica pronto em 2–5 min; reabra o post para ver." });
+                  } catch (e) {
+                    setMsg({ ok: false, text: (e as Error).message });
+                  } finally {
+                    setBusy("");
+                  }
+                }}
+              >
+                {busy === "video" ? "Pedindo…" : post.video_url ? "Gerar o vídeo de novo" : "Gerar vídeo"}
+              </button>
+            </div>
+          )}
           <div className="card space-y-3">
             <span className="label">Formato</span>
             <div className="flex flex-wrap gap-2">

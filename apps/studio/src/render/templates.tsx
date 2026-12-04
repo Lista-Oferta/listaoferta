@@ -4,10 +4,11 @@
  * chamada, nome, preço em destaque e botão. Muda só o estilo/cores escolhidos.
  */
 import type { ReactNode } from "react";
-import { FORMATS, type Format, type PostCopy, type PostExtra, type PostKind, type SourceProduct, type StyleKey, type Colors } from "../../shared/types";
+import { brl, FORMATS, type Format, type PostCopy, type PostExtra, type PostKind, type SourceProduct, type StyleKey, type Colors } from "../../shared/types";
 import { kindSlides } from "./templates-kinds";
 import { alpha, theme, type Theme } from "./theme";
 import { legalLines } from "../../shared/disclaimers";
+import { countDown, fx, idle, mix, type Anim } from "./anim";
 
 export interface RenderInput {
   format: Format;
@@ -31,7 +32,11 @@ export interface RenderInput {
   offers?: SourceProduct["offers"];
   /** outras imagens já em data URL (fotos dos modelos, logos das lojas), pela URL original */
   assets?: Record<string, string | null>;
+  /** Reels: tempo do quadro (sem isso, a arte é estática) */
+  anim?: Anim;
 }
+
+const money = (s: string) => Number(s.replace(/[^\d,]/g, "").replace(",", ".")) || 0;
 
 export const W_FEED = 1080 - 72 * 2;
 export const W_STORY = 1080 - 80 * 2;
@@ -153,30 +158,40 @@ function Feed(i: RenderInput, t: Theme) {
   );
 }
 
-// ---------------- Story 9:16 (áreas seguras: ~250px no topo e embaixo) ----------------
+// ---------------- Story 9:16 (áreas seguras: ~250px no topo e embaixo); no Reels, animado ----------------
 function Story(i: RenderInput, t: Theme) {
   const { width: w, height: h } = FORMATS.story;
-  const c = i.copy;
+  const a = i.anim;
+  // Reels: o preço "cai" do valor antigo para o novo
+  const from = money(i.copy.oldPrice);
+  const to = money(i.copy.price);
+  const c = a && from > to && to > 0 ? { ...i.copy, price: brl(countDown(a, from, to, 2.3, 1.1)) } : i.copy;
   return (
     <Frame t={t} w={w} h={h} bg={i.background} pad={[200, 80, 230]}>
       <div style={{ display: "flex", width: "100%", justifyContent: "space-between", alignItems: "center" }}>
-        <Logo i={i} t={t} height={60} />
-        <Badge text={c.badge} t={t} size={50} />
+        <div style={{ display: "flex", ...fx(a, 0, "down", 0.5, 40) }}>
+          <Logo i={i} t={t} height={60} />
+        </div>
+        <div style={{ display: "flex", ...fx(a, 0.9, "pop", 0.5) }}>
+          <Badge text={c.badge} t={t} size={50} />
+        </div>
       </div>
-      <div style={{ display: "flex", flexDirection: "column", marginTop: 48 }}>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 48, ...mix(fx(a, 0.2, "up", 0.7, 260), idle(a, "float", 0.9)) }}>
         <ProductCard i={i} t={t} width={W_STORY} height={700} pad={56} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", marginTop: 48 }}>
-        <Headline text={c.headline} t={t} size={headlineSize(c.headline, 100)} />
-        <div style={{ display: "block", fontSize: 38, color: t.muted, marginTop: 12, lineClamp: 2, overflow: "hidden" }}>{c.subheadline}</div>
+        <div style={{ display: "flex", ...fx(a, 1.2, "left", 0.5, 120) }}>
+          <Headline text={c.headline} t={t} size={headlineSize(c.headline, 100)} />
+        </div>
+        <div style={{ display: "block", fontSize: 38, color: t.muted, marginTop: 12, lineClamp: 2, overflow: "hidden", ...fx(a, 1.6, "fade") }}>{c.subheadline}</div>
       </div>
-      <div style={{ display: "flex", flexDirection: "column", marginTop: 40 }}>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 40, ...fx(a, 2.1, "up", 0.4, 40) }}>
         <Price c={c} t={t} size={110} />
       </div>
-      <div style={{ display: "flex", justifyContent: "center", marginTop: "auto" }}>
+      <div style={{ display: "flex", justifyContent: "center", marginTop: "auto", ...mix(fx(a, 3.6, "pop", 0.5), idle(a, "pulse", 4.1)) }}>
         <Cta text={c.cta} t={t} size={46} />
       </div>
-      <div style={{ display: "flex", flexDirection: "column", marginTop: 28 }}>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 28, ...fx(a, 0.4, "fade") }}>
         <Footer i={i} t={t} size={28} />
       </div>
     </Frame>
@@ -268,7 +283,7 @@ export function Slide3(i: RenderInput, t: Theme) {
 export function slides(i: RenderInput) {
   const t = theme(i.style, i.colors);
   if (i.kind && i.kind !== "oferta") return kindSlides(i, t);
-  if (i.format === "story") return [Story(i, t)];
+  if ((i.format === "story" || i.format === "reels")) return [Story(i, t)];
   if (i.format === "carrossel") return [Slide1(i, t), Slide2(i, t), Slide3(i, t)];
   return [Feed(i, t)];
 }

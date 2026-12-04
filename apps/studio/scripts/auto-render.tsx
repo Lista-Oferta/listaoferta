@@ -13,6 +13,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { Brand, Post, Target } from "../shared/types";
 import { renderPostJpegs } from "./node-render";
+import { renderReelMp4 } from "./reel-video";
 import { linkCheck } from "../shared/link-check";
 import { AUTO_PUBLISH_MAX_AGE_MS, autoPostBlocked } from "../shared/post-rules";
 
@@ -36,6 +37,29 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 const { brand } = await call<{ brand: Brand }>("marca");
+
+/** Gera e envia as artes (e, no Reels, o vídeo). Devolve quantas artes gerou. */
+async function makeArt(post: Post, label: string) {
+  const jpegs = await renderPostJpegs(post, brand);
+  const reel = post.format === "reels" ? await renderReelMp4(post, brand, (m) => console.log(`[auto] ${label}: ${m}`)) : null;
+  if (DRY) {
+    console.log(`[auto] ${label}: ${jpegs.length} arte(s)${reel ? ` + vídeo de ${Math.round(reel.video.length / 1024)} KB` : ""} (dry-run, nada enviado)`);
+    return 0;
+  }
+  for (let n = 0; n < jpegs.length; n++) await call(`posts/${post.id}/imagens/${n}`, { method: "PUT", body: new Uint8Array(jpegs[n]!), headers: { "Content-Type": "image/jpeg" } });
+  if (reel) await call(`posts/${post.id}/video`, { method: "PUT", body: new Uint8Array(reel.video), headers: { "Content-Type": "video/mp4" } });
+  return jpegs.length;
+}
+
+// pedido do painel ("Gerar vídeo" de um post Reels): só gera a arte e o vídeo daquele post, sem publicar
+const ONLY = (process.env.POST_ID ?? "").replace(/[^a-f0-9-]/gi, "");
+if (ONLY) {
+  const { post } = await call<{ post: Post }>(`posts/${ONLY}`);
+  await makeArt(post, `${post.id.slice(0, 8)} ${post.product.title.slice(0, 50)}`);
+  console.log(`[auto] vídeo do post ${ONLY} gerado`);
+  process.exit(0);
+}
+
 const { posts } = await call<{ posts: Post[] }>("posts?status=aguardando");
 const todo = posts.filter((p) => p.origin === "auto" && !p.images.length);
 console.log(`[auto] ${todo.length} post(s) automático(s) sem arte`);
@@ -46,12 +70,11 @@ for (const post of todo) {
   try {
     // cupons da semana: não tem produto para conferir (os cupons vêm só os ativos)
     if (post.kind === "cupons") {
-      const jpegs = await renderPostJpegs(post, brand);
       if (DRY) {
-        console.log(`[auto] ${label}: ${jpegs.length} arte(s) de cupons (dry-run)`);
+        await makeArt(post, label);
         continue;
       }
-      for (let n = 0; n < jpegs.length; n++) await call(`posts/${post.id}/imagens/${n}`, { method: "PUT", body: new Uint8Array(jpegs[n]!), headers: { "Content-Type": "image/jpeg" } });
+      await makeArt(post, label);
       const stale = Date.now() - new Date(post.created_at).getTime() > AUTO_PUBLISH_MAX_AGE_MS;
       if (!post.auto_publish || stale) {
         console.log(`[auto] ${label}: arte pronta, aguardando sua aprovação`);
@@ -81,14 +104,8 @@ for (const post of todo) {
       if (!DRY) await call(`posts/${post.id}`, { method: "PATCH", body: JSON.stringify({ status: "descartado" }) });
       continue;
     }
-    const jpegs = await renderPostJpegs(post, brand);
-    if (DRY) {
-      console.log(`[auto] ${label}: ${jpegs.length} arte(s) gerada(s) (dry-run, nada enviado)`);
-      continue;
-    }
-    for (let n = 0; n < jpegs.length; n++) {
-      await call(`posts/${post.id}/imagens/${n}`, { method: "PUT", body: new Uint8Array(jpegs[n]!), headers: { "Content-Type": "image/jpeg" } });
-    }
+    await makeArt(post, label);
+    if (DRY) continue;
     // cada horário do automático tem a sua chave "aprovar e publicar sozinho" (gravada no post)
     const stale = Date.now() - new Date(post.created_at).getTime() > AUTO_PUBLISH_MAX_AGE_MS;
     if (!post.auto_publish || stale) {

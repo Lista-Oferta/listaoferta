@@ -72,15 +72,15 @@ async function pageToken(env: Env, pageId: string) {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** Espera o container do Instagram ficar pronto (a Meta baixa e processa a imagem). */
-async function waitReady(env: Env, containerId: string) {
-  for (let i = 0; i < 15; i++) {
+/** Espera o container do Instagram ficar pronto (a Meta baixa e processa a imagem; vídeo demora mais). */
+async function waitReady(env: Env, containerId: string, video = false) {
+  for (let i = 0; i < (video ? 24 : 15); i++) {
     const { status_code, status } = await graph<{ status_code?: string; status?: string }>(env, containerId, { fields: "status_code,status" });
     if (status_code === "FINISHED") return;
     if (status_code === "ERROR" || status_code === "EXPIRED") throw new MetaError(`Instagram recusou a imagem: ${status ?? status_code}`);
-    await sleep(2000);
+    await sleep(video ? 5000 : 2000);
   }
-  throw new MetaError("Instagram demorou demais para processar a imagem. Tente de novo.");
+  throw new MetaError(`Instagram demorou demais para processar ${video ? "o vídeo" : "a imagem"}. Tente de novo.`);
 }
 
 const assertJpeg = (urls: string[]) => {
@@ -88,11 +88,20 @@ const assertJpeg = (urls: string[]) => {
   if (urls.some((u) => !/\.jpe?g(\?|$)/i.test(u))) throw new MetaError("O Instagram só aceita JPEG. Aprove o post de novo para gerar as imagens em JPEG.");
 };
 
-export async function publishInstagram(env: Env, social: Social, format: Format, images: string[], caption: string): Promise<PublishResult> {
+export async function publishInstagram(env: Env, social: Social, format: Format, images: string[], caption: string, video?: string | null): Promise<PublishResult> {
   const ig = social.ig_user_id;
   if (!ig) throw new MetaError("Nenhuma conta do Instagram ligada à Página. Ligue o Instagram profissional à Página e conecte de novo.");
-  assertJpeg(images);
   let creation: string;
+  if (format === "reels") {
+    // Reels: vídeo MP4 público + capa (a 1ª imagem); também aparece no feed
+    if (!video) throw new MetaError("O Reels não tem vídeo. Gere o vídeo antes de publicar.");
+    ({ id: creation } = await graph<{ id: string }>(env, `${ig}/media`, { media_type: "REELS", video_url: video, caption, share_to_feed: "true", ...(images[0] ? { cover_url: images[0] } : {}) }, { method: "POST" }));
+    await waitReady(env, creation, true);
+    const { id } = await graph<{ id: string }>(env, `${ig}/media_publish`, { creation_id: creation }, { method: "POST" });
+    const { permalink } = await graph<{ permalink?: string }>(env, id, { fields: "permalink" }).catch(() => ({ permalink: undefined }));
+    return { id, url: permalink, at: new Date().toISOString() };
+  }
+  assertJpeg(images);
   if (format === "carrossel" && images.length > 1) {
     const children: string[] = [];
     for (const image_url of images.slice(0, 10)) {
@@ -112,11 +121,20 @@ export async function publishInstagram(env: Env, social: Social, format: Format,
   return { id, url: permalink ?? (social.ig_username ? `https://www.instagram.com/${social.ig_username}/` : undefined), at: new Date().toISOString() };
 }
 
-export async function publishFacebook(env: Env, social: Social, format: Format, images: string[], caption: string): Promise<PublishResult> {
+export async function publishFacebook(env: Env, social: Social, format: Format, images: string[], video: string | null | undefined, caption: string): Promise<PublishResult> {
   const page = social.page_id;
   if (!page) throw new MetaError("Nenhuma Página conectada.");
-  if (!images.length) throw new MetaError("O post não tem imagens. Aprove o post para gerar as imagens.");
   const token = await pageToken(env, page);
+  if (format === "reels") {
+    // Reels da Página: inicia o envio, a Meta baixa o vídeo pela URL (file_url) e publica
+    if (!video) throw new MetaError("O Reels não tem vídeo. Gere o vídeo antes de publicar.");
+    const { video_id } = await graph<{ video_id: string }>(env, `${page}/video_reels`, { upload_phase: "start" }, { method: "POST", token });
+    const up = await fetch(`https://rupload.facebook.com/video-upload/${clean(env.META_GRAPH_VERSION) ?? DEFAULT_VERSION}/${video_id}`, { method: "POST", headers: { Authorization: `OAuth ${token}`, file_url: video } });
+    if (!up.ok) throw new MetaError(`Meta: envio do vídeo falhou (HTTP ${up.status})`);
+    await graph(env, `${page}/video_reels`, { upload_phase: "finish", video_id, video_state: "PUBLISHED", description: caption }, { method: "POST", token });
+    return { id: video_id, url: `https://www.facebook.com/reel/${video_id}`, at: new Date().toISOString() };
+  }
+  if (!images.length) throw new MetaError("O post não tem imagens. Aprove o post para gerar as imagens.");
   let postId: string;
   if (images.length > 1) {
     // várias fotos num post só: sobe sem publicar e anexa ao post

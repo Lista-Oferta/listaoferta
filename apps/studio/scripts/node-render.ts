@@ -8,7 +8,7 @@ import { Resvg } from "@resvg/resvg-js";
 import satori from "satori";
 import sharp from "sharp";
 import { extraImageUrls, FORMATS, type Brand, type Post } from "../shared/types";
-import { slides } from "../src/render/templates";
+import { slides, type RenderInput } from "../src/render/templates";
 
 const require = createRequire(import.meta.url);
 const font = (pkg: string, file: string) => readFileSync(require.resolve(`${pkg}/files/${file}`));
@@ -39,8 +39,10 @@ export async function loadImage(url: string | null): Promise<{ data: string; rat
   }
 }
 
-/** Gera as artes do post em JPEG (uma por slide). Falha se a foto do produto não carregar. */
-export async function renderPostJpegs(post: Post, brand: Pick<Brand, "name" | "handle" | "logo_url" | "logo_dark_url">): Promise<Buffer[]> {
+type BrandLike = Pick<Brand, "name" | "handle" | "logo_url" | "logo_dark_url">;
+
+/** Baixa foto, logos e imagens extras e monta a entrada dos modelos. Falha se a foto do produto não carregar. */
+export async function prepareInput(post: Post, brand: BrandLike): Promise<RenderInput> {
   const [image, logo, logoDark, background] = await Promise.all([
     loadImage(post.product.image),
     loadImage(brand.logo_url),
@@ -54,8 +56,7 @@ export async function renderPostJpegs(post: Post, brand: Pick<Brand, "name" | "h
   const loaded = await Promise.all(urls.map((u) => loadImage(u)));
   const assets = Object.fromEntries(urls.map((u, n) => [u, loaded[n]?.data ?? null]));
   if (post.kind === "comparar-modelos" && (post.extra?.models ?? []).some((m) => m.image && !assets[m.image])) throw new Error("a foto do produto não carregou (modelo comparado)");
-  const { width, height } = FORMATS[post.format];
-  const els = slides({
+  return {
     format: post.format,
     style: post.style,
     colors: post.colors,
@@ -71,13 +72,26 @@ export async function renderPostJpegs(post: Post, brand: Pick<Brand, "name" | "h
     extra: post.extra,
     offers: post.product.offers,
     assets,
-  });
+  };
+}
+
+/** Modelo → PNG (Satori + resvg). */
+export async function renderPng(input: RenderInput, slide = 0): Promise<Buffer> {
+  const { width, height } = FORMATS[input.format];
+  const el = slides(input)[slide]!;
+  let svg = await satori(el, { width, height, fonts: FONTS });
+  // Reels: sem o desfoque das sombras (custa ~6 s por quadro no resvg; sem ele, ~0,8 s)
+  if (input.anim) svg = svg.replace(/<filter[\s\S]*?<\/filter>/g, "").replace(/ filter="url\([^)]*\)"/g, "");
+  return Buffer.from(new Resvg(svg, { fitTo: { mode: "width", value: width } }).render().asPng());
+}
+
+/** Gera as artes do post em JPEG (uma por slide; no Reels, a capa). Falha se a foto do produto não carregar. */
+export async function renderPostJpegs(post: Post, brand: BrandLike): Promise<Buffer[]> {
+  const input = await prepareInput(post, brand);
   const out: Buffer[] = [];
-  for (const el of els) {
-    const svg = await satori(el, { width, height, fonts: FONTS });
-    const png = new Resvg(svg, { fitTo: { mode: "width", value: width } }).render().asPng();
+  for (let n = 0; n < slides(input).length; n++) {
     // JPEG com fundo branco por baixo (o Instagram só aceita JPEG)
-    out.push(await sharp(png).flatten({ background: "#ffffff" }).jpeg({ quality: 92 }).toBuffer());
+    out.push(await sharp(await renderPng(input, n)).flatten({ background: "#ffffff" }).jpeg({ quality: 92 }).toBuffer());
   }
   return out;
 }
