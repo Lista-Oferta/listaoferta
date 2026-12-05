@@ -104,9 +104,14 @@ export async function blogRun(env: Env, brand: Brand): Promise<string> {
 }
 
 /** Chama a API de blog do site (FEED_TOKEN). */
-export async function siteBlog<T>(env: Env, brand: Brand, path: string, init: RequestInit = {}): Promise<T> {
+export function siteBlog<T>(env: Env, brand: Brand, path: string, init: RequestInit = {}): Promise<T> {
+  return siteFeed<T>(env, brand, `blog${path}`, init);
+}
+
+/** Chama a API /api/feed/* do site (FEED_TOKEN), ex.: "amazon?asin=X". */
+export async function siteFeed<T>(env: Env, brand: Brand, path: string, init: RequestInit = {}): Promise<T> {
   const base = (brand.source?.baseUrl ?? "https://www.listaoferta.com.br").replace(/\/$/, "");
-  const res = await fetch(`${base}/api/feed/blog${path}`, {
+  const res = await fetch(`${base}/api/feed/${path}`, {
     ...init,
     headers: { Authorization: `Bearer ${clean(env.FEED_TOKEN) ?? ""}`, "Content-Type": "application/json", ...(init.headers ?? {}) },
   });

@@ -4,6 +4,16 @@ const KEY = "studio-token";
 export const getToken = () => localStorage.getItem(KEY) ?? "";
 export const setToken = (t: string) => (t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY));
 
+export interface AmazonPick {
+  asin: string;
+  url: string;
+  title: string;
+  image: string | null;
+  active: boolean;
+  position: number;
+  created_at: string;
+}
+
 export interface AiInfo {
   copy: boolean;
   background: boolean;
@@ -27,6 +37,10 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 export const api = {
   brand: () => call<{ brand: Brand; ai: AiInfo }>("marca"),
   saveBrand: (b: Partial<Brand>) => call<{ brand: Brand }>("marca", { method: "PUT", body: JSON.stringify(b) }),
+  amazon: () => call<{ picks: AmazonPick[] }>("amazon"),
+  addAmazon: (b: { link: string; title: string; image?: string }) => call<{ pick: AmazonPick }>("amazon", { method: "POST", body: JSON.stringify(b) }),
+  updateAmazon: (asin: string, b: Partial<Pick<AmazonPick, "active" | "title" | "image" | "position">>) => call<{ pick: AmazonPick }>(`amazon/${asin}`, { method: "PATCH", body: JSON.stringify(b) }),
+  removeAmazon: (asin: string) => call<{ ok: true }>(`amazon/${asin}`, { method: "DELETE" }),
   posts: (status?: string) => call<{ posts: Post[] }>(`posts${status ? `?status=${status}` : ""}`),
   post: (id: string) => call<{ post: Post }>(`posts/${id}`),
   create: (b: { link?: string; auto?: boolean; format: Format; style?: StyleKey; kind?: PostKind }) => call<{ post: Post; copyBy: "ia" | "regras" }>("posts", { method: "POST", body: JSON.stringify(b) }),

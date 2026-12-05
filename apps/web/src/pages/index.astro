@@ -7,6 +7,8 @@ import Carousel from "../components/Carousel.astro";
 import StoreTiles from "../components/StoreTiles.astro";
 import LogoLoop from "../components/LogoLoop.astro";
 import ProductImage from "../components/ProductImage.astro";
+import AmazonPicks from "../components/AmazonPicks.astro";
+import { getAmazonPicks } from "../lib/amazon";
 import SearchBox from "../components/SearchBox";
 import { categoryUrl, getMenuCategories, getFeaturedStores, getStats } from "../lib/catalog";
 import { gaItemFromDoc } from "../lib/ga";
@@ -28,7 +30,7 @@ const selected = Astro.url.searchParams.get("secao");
 const current = sections.find((x) => x.key === selected) ?? sections[0] ?? null;
 // Ofertas do momento: caro + médio + barato, tirados da vitrine aberta, da KaBuM! e da "Até R$ 500"
 const poolKeys = [...new Set([current?.key, PARTNER.section, sections[0]?.key].filter(Boolean))] as string[];
-const [pools, trending] = await Promise.all([Promise.all(poolKeys.map((k) => getSection(k))), getTrending().catch(() => [] as string[])]);
+const [pools, trending, amazonPicks] = await Promise.all([Promise.all(poolKeys.map((k) => getSection(k))), getTrending().catch(() => [] as string[]), getAmazonPicks(12).catch(() => [])]);
 const dealProducts = pools[0] ?? [];
 // Vagas fixas do banco (home_hero); sem elas, caro + médio + barato automático
 const heroDeals = curation.hero.length >= 3 ? curation.hero.slice(0, 3) : pickHeroDeals([...curation.hero, ...pools.flat()]);
@@ -210,6 +212,9 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
       </div>
     </aside>
   </section>
+
+  <!-- Destaques Amazon: curadoria pelo Studio (sem preço, regra do Associados) -->
+  <AmazonPicks picks={amazonPicks} />
 
   <!-- Lojas parceiras: logos em movimento contínuo -->
   <LogoLoop stores={stores} total={stats?.stores} />

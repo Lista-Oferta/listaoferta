@@ -1,5 +1,6 @@
 import type { APIRoute } from "astro";
 import { waitUntil } from "cloudflare:workers";
+import { ASIN, amazonUrl } from "../../../lib/amazon";
 import { publicDb, serviceDb } from "../../../lib/db";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -11,6 +12,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  */
 export const GET: APIRoute = async ({ params, request }) => {
   const { kind, id } = params;
+  // Destaques Amazon: /go/a/{ASIN} → página do produto com o nosso código de afiliado (só ASIN cadastrado)
+  if (kind === "a" && id && ASIN.test(id)) {
+    const pdb = publicDb();
+    const { data } = pdb ? await pdb.from("amazon_picks" as never).select("asin").eq("asin", id).maybeSingle() : { data: null };
+    if (!data) return new Response("Not found", { status: 404 });
+    return new Response(null, { status: 302, headers: { Location: amazonUrl(id), "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } });
+  }
   if ((kind !== "o" && kind !== "c") || !id || !UUID.test(id)) {
     return new Response("Not found", { status: 404 });
   }

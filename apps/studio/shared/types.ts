@@ -204,7 +204,19 @@ export interface AutoSlot {
   publish: boolean;
   /** formato Reels: publicar o mesmo vídeo também como Story ("Reels + Story") */
   story?: boolean;
+  /** loja do post deste horário (slug, de STORE_CHOICES); vazio = automático (revezamento de lojas) */
+  store?: string;
 }
+/** Lojas que dá para fixar num horário do automático (slug no site → nome). */
+export const STORE_CHOICES: { slug: string; name: string }[] = [
+  { slug: "kabum", name: "KaBuM!" },
+  { slug: "adidas", name: "adidas" },
+  { slug: "centauro", name: "Centauro" },
+  { slug: "fastshop", name: "Fast Shop" },
+  { slug: "friopecas", name: "Friopeças" },
+  { slug: "motorola", name: "Motorola" },
+  { slug: "eudora", name: "Eudora" },
+];
 export const MAX_AUTO_SLOTS = 8;
 
 /** Célula do plano da semana: tipo (ou "variado"/"off") e formato (vazio = o do horário). */

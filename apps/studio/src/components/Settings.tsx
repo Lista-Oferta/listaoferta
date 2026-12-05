@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { autoSlots, FORMATS, KINDS, MAX_AUTO_SLOTS, VARIADO_DESCRIPTION, STYLES, TARGETS, WEEKDAYS, type AutoSlot, type PostKind, type WeekCell, type Brand, type Format, type Social, type StyleKey, type Target } from "../../shared/types";
+import { autoSlots, FORMATS, KINDS, MAX_AUTO_SLOTS, STORE_CHOICES, VARIADO_DESCRIPTION, STYLES, TARGETS, WEEKDAYS, type AutoSlot, type PostKind, type WeekCell, type Brand, type Format, type Social, type StyleKey, type Target } from "../../shared/types";
 import { api, type AiInfo } from "../api";
 
 /** Cores e rótulos curtos do plano da semana (um quadrinho por dia e horário). */
@@ -122,7 +122,7 @@ export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: AiI
             const kind = s.kind ?? "variado";
             return (
               <div key={i} className={`rounded-xl border p-3 text-sm ${s.enabled ? "border-slate-300" : "border-slate-200 opacity-70"}`}>
-                <div className="grid items-center gap-3 sm:grid-cols-[auto_100px_minmax(0,1fr)_minmax(0,1fr)_auto]">
+                <div className="grid items-center gap-3 sm:grid-cols-[auto_96px_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
                   <label className="flex items-center gap-2 font-semibold">
                     <input type="checkbox" checked={s.enabled} onChange={(e) => setSlot(i, { ...s, enabled: e.target.checked })} /> Post {i + 1}
                   </label>
@@ -136,6 +136,10 @@ export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: AiI
                   </select>
                   <select className="field" value={s.format === "reels" && s.story ? "reels-story" : s.format} onChange={(e) => setSlot(i, e.target.value === "reels-story" ? { ...s, format: "reels", story: true } : { ...s, format: e.target.value as Format, story: false })} title="Formato (onde e como aparece)">
                     <FormatOptions />
+                  </select>
+                  <select className="field" value={s.store ?? ""} onChange={(e) => setSlot(i, { ...s, store: e.target.value || undefined })} title="Loja do post deste horário">
+                    <option value="">Loja: automático</option>
+                    {STORE_CHOICES.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
                   </select>
                   <button className="justify-self-end text-xs text-red-600 underline" onClick={() => removeSlot(i)} title="Remover este horário">remover</button>
                 </div>
@@ -183,6 +187,8 @@ export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: AiI
                 <li><b>Reels + Story</b>: o mesmo vídeo sai como Reels e também como Story (Instagram e Página), de uma vez.</li>
                 <li className="text-slate-500">Story e Reels levam na arte uma caixa com o endereço da página de links do site (a API do Instagram não permite o adesivo de link clicável).</li>
               </ul>
+              <p className="label mt-3">Loja</p>
+              <p className="text-xs text-slate-600">“Automático”: o 1º post do dia é da KaBuM e os outros revezam lojas sem repetir no dia. Escolhendo uma loja, o post daquele horário sai dela (se ela não tiver oferta boa no momento, sai de outra loja para não ficar sem post).</p>
               <p className="label mt-3">Publicar sozinho</p>
               <p className="text-xs text-slate-600">Ligado: o post é criado, conferido na loja e publicado na hora. Desligado: fica em “Aguardando aprovação” para você revisar.</p>
             </div>

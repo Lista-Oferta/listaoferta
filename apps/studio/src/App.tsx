@@ -6,8 +6,9 @@ import Editor from "./components/Editor";
 import Queue from "./components/Queue";
 import Settings from "./components/Settings";
 import Blog from "./components/Blog";
+import Amazon from "./components/Amazon";
 
-type Tab = "criar" | "fila" | "blog" | "config";
+type Tab = "criar" | "fila" | "blog" | "amazon" | "config";
 
 function Login() {
   const [v, setV] = useState("");
@@ -60,13 +61,13 @@ export default function App() {
         <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-3">
           <span className="font-display text-lg font-bold">Studio</span>
           <span className="mr-auto text-xs text-slate-500">· {brand.name}</span>
-          {(["criar", "fila", "blog", "config"] as Tab[]).map((t) => (
+          {(["criar", "fila", "blog", "amazon", "config"] as Tab[]).map((t) => (
             <button
               key={t}
               onClick={() => (setTab(t), setEditing(null))}
               className={`btn ${tab === t && !editing ? "bg-slate-900 text-white" : "hover:bg-slate-100"}`}
             >
-              {t === "criar" ? "Criar post" : t === "fila" ? "Posts" : t === "blog" ? "Blog" : "Configurações"}
+              {t === "criar" ? "Criar post" : t === "fila" ? "Posts" : t === "blog" ? "Blog" : t === "amazon" ? "Amazon" : "Configurações"}
             </button>
           ))}
         </div>
@@ -80,6 +81,8 @@ export default function App() {
           <Queue onOpen={setEditing} />
         ) : tab === "blog" ? (
           <Blog brand={brand} onSaved={setBrand} />
+        ) : tab === "amazon" ? (
+          <Amazon />
         ) : (
           <Settings brand={brand} ai={ai} onSaved={setBrand} />
         )}
