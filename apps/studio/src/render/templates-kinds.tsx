@@ -282,6 +282,14 @@ function ModelsCover(i: RenderInput, t: Theme) {
 }
 
 // ---------------- cupons ----------------
+/** O título do cupom às vezes traz o código ("Use LISTA10..."): esconde, o código só aparece no site. */
+function maskCode(title: string, code: string | null): string {
+  const c = (code ?? "").trim();
+  if (c.length < 3) return title;
+  const i = title.toLowerCase().indexOf(c.toLowerCase());
+  return i < 0 ? title : maskCode(title.slice(0, i) + "••••" + title.slice(i + c.length), code);
+}
+
 function CouponRows({ i, t, list, rowH }: { i: RenderInput; t: Theme; list: PostCoupon[]; rowH: number }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: rowH * 0.14 }}>
@@ -290,10 +298,12 @@ function CouponRows({ i, t, list, rowH }: { i: RenderInput; t: Theme; list: Post
           <StoreMark i={i} store={c.store} h={rowH * 0.5} />
           <div style={{ display: "flex", flexDirection: "column", flex: 1 }}>
             <div style={{ display: "block", fontFamily: "Sora", fontWeight: 800, fontSize: rowH * 0.24, color: t.priceColor, lineClamp: 1, overflow: "hidden" }}>{c.discount ?? c.store.name}</div>
-            <div style={{ display: "block", fontSize: rowH * 0.15, color: t.muted, lineHeight: 1.25, lineClamp: 2, overflow: "hidden" }}>{c.title}</div>
+            <div style={{ display: "block", fontSize: rowH * 0.15, color: t.muted, lineHeight: 1.25, lineClamp: 2, overflow: "hidden" }}>{maskCode(c.title, c.code)}</div>
           </div>
-          <div style={{ display: "flex", border: `3px dashed ${t.accent}`, borderRadius: rowH * 0.14, padding: `${rowH * 0.08}px ${rowH * 0.14}px`, fontFamily: "Sora", fontWeight: 800, fontSize: rowH * (String(c.code ?? "").length > 10 ? 0.15 : 0.19), color: t.text, flexShrink: 0 }}>
-            {c.code ?? "SEM CÓDIGO"}
+          {/* o código não aparece no post (só no site, pelo link de afiliado): selo "código no link" */}
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", border: `3px dashed ${t.accent}`, borderRadius: rowH * 0.14, padding: `${rowH * 0.07}px ${rowH * 0.14}px`, fontFamily: "Sora", color: t.text, flexShrink: 0 }}>
+            <div style={{ display: "flex", fontWeight: 800, fontSize: rowH * 0.19, letterSpacing: rowH * 0.02 }}>{c.code ? "••••••" : "ATIVAR"}</div>
+            <div style={{ display: "flex", fontWeight: 700, fontSize: rowH * 0.1, color: t.muted }}>{c.code ? "código no link" : "oferta no link"}</div>
           </div>
         </div>
       ))}
@@ -314,7 +324,7 @@ function CouponsPage(i: RenderInput, t: Theme, fmt: "feed" | "story" | "carrosse
         </div>
       )}
       <div style={{ display: "flex", flexDirection: "column", marginTop: 34 }}>
-        <CouponRows i={i} t={t} list={list} rowH={story ? 168 : list.length > 4 ? 140 : 156} />
+        <CouponRows i={i} t={t} list={list} rowH={story ? (list.length > 4 ? 150 : 168) : list.length > 4 ? 140 : 156} />
       </div>
       <div style={{ display: "flex", justifyContent: "center", marginTop: "auto", ...mix(fx(i.anim, 3.8, "pop", 0.5), idle(i.anim, "pulse", 4.3)) }}>
         <Cta text={i.copy.cta} t={t} size={story ? 44 : 38} />

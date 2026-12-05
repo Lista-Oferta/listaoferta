@@ -73,7 +73,7 @@ export default function App() {
       </header>
       <main className="mx-auto max-w-7xl px-4 py-6">
         {editing ? (
-          <Editor id={editing} brand={brand} ai={ai} onClose={() => (setEditing(null), setTab("fila"))} />
+          <Editor id={editing} brand={brand} ai={ai} onClose={() => (setEditing(null), setTab("fila"))} onOpen={setEditing} />
         ) : tab === "criar" ? (
           <Create brand={brand} ai={ai} onCreated={setEditing} />
         ) : tab === "fila" ? (

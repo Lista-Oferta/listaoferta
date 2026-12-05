@@ -85,7 +85,8 @@ export function ruleKindCopy(kind: PostKind, p: SourceProduct, extra: PostExtra)
   }
   // cupons da semana
   const coupons = extra.coupons ?? [];
-  const line = (c: PostCoupon) => `${c.store.name}: ${c.code ? `cupom ${c.code}` : "oferta"}${c.discount ? ` (${c.discount})` : ""}`;
+  // o código NUNCA vai no post: quem quiser o cupom pega no site, pelo link de afiliado (senão não há comissão)
+  const line = (c: PostCoupon) => `${c.store.name}: ${c.discount ?? (c.code ? "cupom de desconto" : "oferta especial")}`;
   return finalizeCopy({
     headline: "Cupons da semana",
     subheadline: "Desconto extra nas lojas esta semana",
@@ -93,12 +94,26 @@ export function ruleKindCopy(kind: PostKind, p: SourceProduct, extra: PostExtra)
     price: "",
     oldPrice: "",
     storeLine: "",
-    cta: "Link na bio",
+    cta: "Códigos no link da bio",
     bullets: coupons.slice(0, LIMITS.bullets).map((c) => cut(line(c), LIMITS.bullet)),
     coupon: "",
-    caption: cut(["Cupons de desconto ativos esta semana:", "", ...coupons.map((c) => `🏷️ ${line(c)}${c.title ? ` · ${c.title}` : ""}`), "", "Link na bio para ver todos os cupons e as regras de cada loja."].join("\n"), LIMITS.caption),
+    caption: cut(["Cupons de desconto ativos esta semana:", "", ...coupons.map((c) => `🏷️ ${line(c)}${c.title ? ` · ${hideCodes(c.title, coupons)}` : ""}`), "", "Os códigos estão no link da bio: toque em “Revelar código” e vá para a loja pelo botão do site para o desconto valer."].join("\n"), LIMITS.caption),
     hashtags: ["#cupom", "#cupomdedesconto", "#cupons", "#desconto", "#promocao", "#listaoferta", ...coupons.map((c) => tag(c.store.name))].slice(0, LIMITS.hashtags),
   });
+}
+
+/** Tira qualquer código de cupom do texto (a IA ou o título do cupom podem trazer): o código só aparece no site. */
+function hideCodes(text: string, coupons: PostCoupon[]): string {
+  let out = text;
+  for (const c of coupons) {
+    const code = (c.code ?? "").trim();
+    if (code.length < 3) continue;
+    out = out.split(code).join("(código no link)");
+    // também sem diferença de maiúsculas (ex.: "lista10" para LISTA10)
+    const plain = code.replace(/[^A-Za-z0-9]/g, "");
+    if (plain.length >= 3) out = out.replace(new RegExp(`\\b${plain}\\b`, "gi"), "(código no link)");
+  }
+  return out;
 }
 
 const SYSTEM = `Você escreve posts para o Instagram de um comparador de preços brasileiro.
@@ -117,7 +132,7 @@ const MODELS = BASE.extend({
 const TASK: Record<Exclude<PostKind, "oferta">, string> = {
   "comparar-lojas": "Post COMPARANDO O PREÇO do mesmo produto em várias lojas. A chamada destaca onde está mais barato e quanto se economiza.",
   "comparar-modelos": "Post COMPARANDO MODELOS parecidos (lado a lado). Para cada modelo, escreva 3 diferenças úteis (com base nos dados) e para quem ele é ideal; a chamada ajuda a escolher.",
-  cupons: "Post semanal com os CUPONS DE DESCONTO ativos de várias lojas. A legenda lista cada loja com o código e o desconto, exatamente como nos dados.",
+  cupons: "Post semanal com os CUPONS DE DESCONTO ativos de várias lojas. A legenda lista cada loja com o desconto, exatamente como nos dados. NUNCA escreva códigos de cupom (você não os recebe): diga que os códigos estão no link da bio e que é preciso ir para a loja pelo botão do site para o desconto valer.",
 };
 
 export async function generateKindCopy(env: Env, brand: Brand, kind: Exclude<PostKind, "oferta">, p: SourceProduct, extra: PostExtra) {
@@ -129,7 +144,8 @@ export async function generateKindCopy(env: Env, brand: Brand, kind: Exclude<Pos
       ? { produto: p.title, marca: p.brand, lojas: (p.offers ?? []).map((o) => ({ loja: o.store.name, preco: brl(o.price) })), mais_barata: p.store.name }
       : kind === "comparar-modelos"
         ? { categoria: p.category, modelos: (extra.models ?? []).map((m) => ({ nome: m.title, marca: m.brand, preco: brl(m.price), loja: m.store, atributos: m.slug === p.slug ? p.attrs : undefined })) }
-        : { cupons: (extra.coupons ?? []).map((c) => ({ loja: c.store.name, codigo: c.code, desconto: c.discount, regra: c.title })) };
+        : // sem o código: ele não pode aparecer no post (só no site, pelo link de afiliado)
+          { cupons: (extra.coupons ?? []).map((c) => ({ loja: c.store.name, tem_codigo: !!c.code, desconto: c.discount, regra: hideCodes(c.title, extra.coupons ?? []) })) };
   const errors: string[] = [];
   for (const m of queue) {
     try {
@@ -146,7 +162,12 @@ export async function generateKindCopy(env: Env, brand: Brand, kind: Exclude<Pos
       if (!output) throw new Error("resposta vazia");
       const o = output as z.infer<typeof MODELS>;
       // bullets e preços continuam os das regras (dados reais); a IA muda chamada, legenda e hashtags
-      const copy = clampCopy({ ...o, bullets: base.bullets, storeLine: base.storeLine }, base);
+      let copy = clampCopy({ ...o, bullets: base.bullets, storeLine: base.storeLine }, base);
+      // cupons: garantia extra de que nenhum código escapou para o texto
+      if (kind === "cupons") {
+        const cs = extra.coupons ?? [];
+        copy = { ...copy, headline: hideCodes(copy.headline, cs), subheadline: hideCodes(copy.subheadline, cs), caption: hideCodes(copy.caption, cs), cta: hideCodes(copy.cta, cs) };
+      }
       let next = extra;
       if (kind === "comparar-modelos" && Array.isArray(o.models)) {
         next = {
