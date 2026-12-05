@@ -34,6 +34,14 @@ export interface RenderInput {
   assets?: Record<string, string | null>;
   /** Reels: tempo do quadro (sem isso, a arte é estática) */
   anim?: Anim;
+  /** endereço mostrado na caixa de link do Story/Reels (ex.: listaoferta.com.br/links); vazio = sem caixa */
+  link?: string | null;
+}
+
+/** Endereço da caixa de link: a página de links do site (cada arte publicada leva direto ao produto). */
+export function storyLink(baseUrl?: string | null): string {
+  const host = (baseUrl ?? "https://www.listaoferta.com.br").replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "");
+  return `${host}/links`;
 }
 
 const money = (s: string) => Number(s.replace(/[^\d,]/g, "").replace(",", ".")) || 0;
@@ -108,6 +116,23 @@ export function Cta({ text, t, size = 38 }: { text: string; t: Theme; size?: num
   );
 }
 
+/**
+ * Caixa de link (Story e Reels): a API do Instagram não deixa pôr o adesivo de link clicável, então a arte
+ * mostra o endereço num "box" bem visível; a legenda/bio leva o link de verdade.
+ */
+export function LinkBox({ i, t, size = 30 }: { i: RenderInput; t: Theme; size?: number }) {
+  if (!i.link) return null;
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: size * 0.4, backgroundColor: "#ffffff", color: "#0b1220", borderRadius: 999, padding: `${size * 0.42}px ${size * 0.85}px`, fontFamily: "Sora", fontWeight: 800, fontSize: size, border: `3px solid ${t.accent}`, boxShadow: "0 12px 30px rgba(0,0,0,0.22)" }}>
+      <svg width={size * 1.05} height={size * 1.05} viewBox="0 0 24 24" fill="none" stroke="#0b1220" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+      </svg>
+      <div style={{ display: "flex" }}>{i.link}</div>
+    </div>
+  );
+}
+
 export function Headline({ text, t, size, lines = 2 }: { text: string; t: Theme; size: number; lines?: number }) {
   return (
     <div style={{ display: "block", fontFamily: t.heading, fontWeight: t.headingWeight, fontSize: size, lineHeight: 1.06, letterSpacing: t.heading === "Playfair Display" ? 0 : -2, lineClamp: lines, overflow: "hidden" }}>
@@ -177,7 +202,7 @@ function Story(i: RenderInput, t: Theme) {
         </div>
       </div>
       <div style={{ display: "flex", flexDirection: "column", marginTop: 48, ...mix(fx(a, 0.2, "up", 0.7, 260), idle(a, "float", 0.9)) }}>
-        <ProductCard i={i} t={t} width={W_STORY} height={700} pad={56} />
+        <ProductCard i={i} t={t} width={W_STORY} height={i.link ? 600 : 700} pad={56} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", marginTop: 48 }}>
         <div style={{ display: "flex", ...fx(a, 1.2, "left", 0.5, 120) }}>
@@ -190,6 +215,9 @@ function Story(i: RenderInput, t: Theme) {
       </div>
       <div style={{ display: "flex", justifyContent: "center", marginTop: "auto", ...mix(fx(a, 3.6, "pop", 0.5), idle(a, "pulse", 4.1)) }}>
         <Cta text={c.cta} t={t} size={46} />
+      </div>
+      <div style={{ display: "flex", justifyContent: "center", marginTop: 18, ...fx(a, 3.9, "up", 0.4, 30) }}>
+        <LinkBox i={i} t={t} size={32} />
       </div>
       <div style={{ display: "flex", flexDirection: "column", marginTop: 28, ...fx(a, 0.4, "fade") }}>
         <Footer i={i} t={t} size={28} />

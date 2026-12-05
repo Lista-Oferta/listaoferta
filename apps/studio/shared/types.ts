@@ -66,6 +66,8 @@ export interface PostCoupon {
 export interface PostExtra {
   models?: PostModel[];
   coupons?: PostCoupon[];
+  /** Reels + Story: o mesmo vídeo sai também como Story (Instagram e Página) */
+  alsoStory?: boolean;
 }
 
 export type Format = "feed" | "story" | "carrossel" | "reels";
@@ -200,6 +202,8 @@ export interface AutoSlot {
   kind?: PostKind | "variado";
   /** aprovar e publicar sozinho (sem passar pela sua aprovação) */
   publish: boolean;
+  /** formato Reels: publicar o mesmo vídeo também como Story ("Reels + Story") */
+  story?: boolean;
 }
 export const MAX_AUTO_SLOTS = 8;
 
@@ -207,6 +211,8 @@ export const MAX_AUTO_SLOTS = 8;
 export interface WeekCell {
   kind: PostKind | "variado" | "off";
   format?: Format;
+  /** com format "reels": também no Story */
+  story?: boolean;
 }
 
 /** Horários do automático (converte o formato antigo: perDay/hour/formats/publish). */
@@ -232,6 +238,8 @@ export interface PublishResult {
   url?: string;
   error?: string;
   at: string;
+  /** Reels + Story: resultado do Story (não impede o Reels) */
+  story?: { id?: string; error?: string };
 }
 
 export type PostStatus = "rascunho" | "aguardando" | "aprovado" | "agendado" | "publicando" | "publicado" | "descartado" | "erro";

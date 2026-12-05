@@ -8,7 +8,7 @@ import { Resvg } from "@resvg/resvg-js";
 import satori from "satori";
 import sharp from "sharp";
 import { extraImageUrls, FORMATS, type Brand, type Post } from "../shared/types";
-import { slides, type RenderInput } from "../src/render/templates";
+import { slides, storyLink, type RenderInput } from "../src/render/templates";
 
 const require = createRequire(import.meta.url);
 const font = (pkg: string, file: string) => readFileSync(require.resolve(`${pkg}/files/${file}`));
@@ -39,7 +39,7 @@ export async function loadImage(url: string | null): Promise<{ data: string; rat
   }
 }
 
-type BrandLike = Pick<Brand, "name" | "handle" | "logo_url" | "logo_dark_url">;
+type BrandLike = Pick<Brand, "name" | "handle" | "logo_url" | "logo_dark_url"> & { source?: Brand["source"] };
 
 /** Baixa foto, logos e imagens extras e monta a entrada dos modelos. Falha se a foto do produto não carregar. */
 export async function prepareInput(post: Post, brand: BrandLike): Promise<RenderInput> {
@@ -72,6 +72,7 @@ export async function prepareInput(post: Post, brand: BrandLike): Promise<Render
     extra: post.extra,
     offers: post.product.offers,
     assets,
+    link: storyLink(brand.source?.baseUrl),
   };
 }
 

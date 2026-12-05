@@ -8,7 +8,7 @@
 import { FORMATS, brl, type PostCoupon, type PostModel } from "../../shared/types";
 import { alpha, type Theme } from "./theme";
 import { fx, idle, mix } from "./anim";
-import { Badge, Cta, Footer, Frame, Headline, Logo, ProductCard, Slide3, W_FEED, W_STORY, headlineSize, type RenderInput } from "./templates";
+import { Badge, Cta, Footer, Frame, Headline, LinkBox, Logo, ProductCard, Slide3, W_FEED, W_STORY, headlineSize, type RenderInput } from "./templates";
 
 const shadow = (t: Theme) => (t.dark ? "0 20px 50px rgba(0,0,0,0.4)" : "0 14px 36px rgba(11,18,32,0.10)");
 const asset = (i: RenderInput, url: string | null | undefined) => (url ? (i.assets?.[url] ?? null) : null);
@@ -144,7 +144,10 @@ function StoresStory(i: RenderInput, t: Theme) {
       <div style={{ display: "flex", marginTop: 34 }}>
         <StoreRows i={i} t={t} w={W_STORY} rowH={112} max={4} />
       </div>
-      <div style={{ display: "flex", flexDirection: "column", marginTop: "auto" }}>
+      <div style={{ display: "flex", justifyContent: "center", marginTop: "auto", ...fx(i.anim, 3.6, "pop", 0.5) }}>
+        <LinkBox i={i} t={t} size={34} />
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 26 }}>
         <Footer i={i} t={t} size={28} />
       </div>
     </Frame>
@@ -218,7 +221,10 @@ function ModelsStory(i: RenderInput, t: Theme) {
           </div>
         ))}
       </div>
-      <div style={{ display: "flex", flexDirection: "column", marginTop: "auto" }}>
+      <div style={{ display: "flex", justifyContent: "center", marginTop: "auto", ...fx(i.anim, 3.4, "pop", 0.5) }}>
+        <LinkBox i={i} t={t} size={34} />
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 26 }}>
         <Footer i={i} t={t} size={28} />
       </div>
     </Frame>
@@ -324,11 +330,16 @@ function CouponsPage(i: RenderInput, t: Theme, fmt: "feed" | "story" | "carrosse
         </div>
       )}
       <div style={{ display: "flex", flexDirection: "column", marginTop: 34 }}>
-        <CouponRows i={i} t={t} list={list} rowH={story ? (list.length > 4 ? 150 : 168) : list.length > 4 ? 140 : 156} />
+        <CouponRows i={i} t={t} list={list} rowH={story ? (list.length > 4 ? 142 : 168) : list.length > 4 ? 140 : 156} />
       </div>
       <div style={{ display: "flex", justifyContent: "center", marginTop: "auto", ...mix(fx(i.anim, 3.8, "pop", 0.5), idle(i.anim, "pulse", 4.3)) }}>
         <Cta text={i.copy.cta} t={t} size={story ? 44 : 38} />
       </div>
+      {story && (
+        <div style={{ display: "flex", justifyContent: "center", marginTop: 16, ...fx(i.anim, 4.0, "up", 0.4, 30) }}>
+          <LinkBox i={i} t={t} size={30} />
+        </div>
+      )}
       <div style={{ display: "flex", flexDirection: "column", marginTop: 22 }}>
         <Footer i={i} t={t} size={story ? 28 : 24} />
       </div>

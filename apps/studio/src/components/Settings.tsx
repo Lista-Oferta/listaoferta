@@ -11,6 +11,16 @@ const KIND_STYLE: Record<PostKind | "variado" | "off", string> = {
   variado: "bg-slate-100 text-slate-700",
   off: "bg-white text-slate-300 border border-dashed border-slate-300",
 };
+/** Formatos do seletor, com "Reels + Story" logo depois de Reels. */
+function FormatOptions() {
+  return (
+    <>
+      {(Object.keys(FORMATS) as Format[]).map((f) => <option key={f} value={f}>{FORMATS[f].name}</option>)}
+      <option value="reels-story">Reels + Story (o mesmo vídeo nos dois)</option>
+    </>
+  );
+}
+
 const KIND_SHORT: Record<PostKind | "variado" | "off", string> = {
   oferta: "Oferta",
   "comparar-lojas": "Lojas",
@@ -124,8 +134,8 @@ export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: AiI
                     <option value="variado">Variado</option>
                     {(Object.keys(KINDS) as PostKind[]).map((k) => <option key={k} value={k}>{KINDS[k].name}</option>)}
                   </select>
-                  <select className="field" value={s.format} onChange={(e) => setSlot(i, { ...s, format: e.target.value as Format })} title="Formato (onde e como aparece)">
-                    {(Object.keys(FORMATS) as Format[]).map((f) => <option key={f} value={f}>{FORMATS[f].name}</option>)}
+                  <select className="field" value={s.format === "reels" && s.story ? "reels-story" : s.format} onChange={(e) => setSlot(i, e.target.value === "reels-story" ? { ...s, format: "reels", story: true } : { ...s, format: e.target.value as Format, story: false })} title="Formato (onde e como aparece)">
+                    <FormatOptions />
                   </select>
                   <button className="justify-self-end text-xs text-red-600 underline" onClick={() => removeSlot(i)} title="Remover este horário">remover</button>
                 </div>
@@ -170,6 +180,8 @@ export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: AiI
                 <li><b>Story</b>: imagem em tela cheia por 24 h. No Instagram vai só a arte (a API não deixa pôr link nem legenda); na Página vira foto no feed.</li>
                 <li><b>Carrossel</b>: várias imagens no mesmo post (arrasta para o lado).</li>
                 <li><b>Reels</b>: vídeo animado de ~9 s, gerado no GitHub em 2 a 5 min, publicado como Reels no Instagram e na Página.</li>
+                <li><b>Reels + Story</b>: o mesmo vídeo sai como Reels e também como Story (Instagram e Página), de uma vez.</li>
+                <li className="text-slate-500">Story e Reels levam na arte uma caixa com o endereço da página de links do site (a API do Instagram não permite o adesivo de link clicável).</li>
               </ul>
               <p className="label mt-3">Publicar sozinho</p>
               <p className="text-xs text-slate-600">Ligado: o post é criado, conferido na loja e publicado na hora. Desligado: fica em “Aguardando aprovação” para você revisar.</p>
@@ -214,6 +226,7 @@ export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: AiI
                           const c = cellOf(d, i);
                           const kind = c.kind === "variado" && s.kind && s.kind !== "variado" ? s.kind : c.kind;
                           const fmt = c.format ?? s.format;
+                          const withStory = fmt === "reels" && (c.format ? !!c.story : !!s.story);
                           const active = sel?.d === d && sel?.i === i;
                           return (
                             <td key={i}>
@@ -224,7 +237,7 @@ export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: AiI
                                 title={kind === "off" ? "Não postar" : `${kind === "variado" ? "Variado" : KINDS[kind].name} · ${FORMATS[fmt].name}`}
                               >
                                 <span className="font-semibold">{KIND_SHORT[kind]}</span>
-                                {kind !== "off" && <span className="opacity-70">{FORMATS[fmt].name.split(" ")[0]}</span>}
+                                {kind !== "off" && <span className="opacity-70">{withStory ? "Reels+Story" : FORMATS[fmt].name.split(" ")[0]}</span>}
                               </button>
                             </td>
                           );
@@ -247,9 +260,9 @@ export default function Settings({ brand, ai, onSaved }: { brand: Brand; ai: AiI
                         <option value="off">Não postar</option>
                       </select>
                       {c.kind !== "off" && (
-                        <select className="field" value={c.format ?? ""} onChange={(e) => setCell(sel.d, sel.i, { kind: c.kind, ...(e.target.value ? { format: e.target.value as Format } : {}) })}>
-                          <option value="">{`Padrão (${FORMATS[s.format].name})`}</option>
-                          {(Object.keys(FORMATS) as Format[]).map((f) => <option key={f} value={f}>{FORMATS[f].name}</option>)}
+                        <select className="field" value={c.format === "reels" && c.story ? "reels-story" : c.format ?? ""} onChange={(e) => setCell(sel.d, sel.i, { kind: c.kind, ...(e.target.value === "reels-story" ? { format: "reels" as Format, story: true } : e.target.value ? { format: e.target.value as Format } : {}) })}>
+                          <option value="">{`Padrão (${s.format === "reels" && s.story ? "Reels + Story" : FORMATS[s.format].name})`}</option>
+                          <FormatOptions />
                         </select>
                       )}
                     </div>
