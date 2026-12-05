@@ -445,8 +445,22 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       if (b.status && ["rascunho", "aguardando", "aprovado", "descartado"].includes(b.status)) changes.status = b.status;
       if (b.scheduled_at === null || (typeof b.scheduled_at === "string" && !Number.isNaN(Date.parse(b.scheduled_at)))) changes.scheduled_at = b.scheduled_at;
       if (b.background === null) changes.background = null;
-      // Reels: mudou texto, estilo, cor ou formato → o vídeo antigo não vale mais (gere de novo)
-      if (post.video_url && (changes.copy || changes.style || changes.colors || changes.format || changes.background === null)) changes.video_url = null;
+      // Reels: mudou DE VERDADE texto, estilo, cor, formato ou fundo → o vídeo antigo não vale mais (gere de novo).
+      // O editor reenvia texto/estilo/cor/formato em todo salvar e no "Aprovar", mesmo sem mudança: comparar,
+      // senão aprovar apagava o vídeo recém-gerado e a publicação falhava com "o vídeo ainda não foi gerado".
+      // comparação sem depender da ordem das chaves
+      const stable = (v: unknown): string =>
+        v && typeof v === "object" && !Array.isArray(v)
+          ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stable((v as Record<string, unknown>)[k])}`).join(",")}}`
+          : JSON.stringify(v ?? null);
+      const same = (a: unknown, b: unknown) => stable(a) === stable(b);
+      const mudou =
+        (changes.copy && !same(changes.copy, post.copy)) ||
+        (changes.style && changes.style !== post.style) ||
+        (changes.colors && !same(changes.colors, post.colors)) ||
+        (changes.format && changes.format !== post.format) ||
+        (changes.background === null && post.background);
+      if (post.video_url && mudou) changes.video_url = null;
       const [saved] = await d.update<Post>("studio_posts", `id=eq.${post.id}`, changes);
       return json({ post: saved });
     }
