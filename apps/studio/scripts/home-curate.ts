@@ -5,7 +5,8 @@
  * 2. Buscamos produtos REAIS do site (search_products) nesses temas e nas categorias "desejo": perfumes, notebooks,
  *    gamer, tênis, celulares, fones sem fio, air fryer, vestidos e casacos, TVs, secadores e pequenos eletros, livros.
  * 3. A IA escolhe os mais interessantes ("dá vontade de comprar"), com marcas boas (Lenovo, Samsung, adidas...),
- *    3 por persona para os "Destaques do dia" e uma lista por vaga do topo (2: caro, 3: médio; a vaga 1 é o perfume do Cebolinha).
+ *    3 por persona para os "Destaques do dia" e uma lista por vaga do topo (1: achado até R$ 400, 2: caro, 3: médio);
+ *    o topo sorteia entre os 3 primeiros de cada lista a cada atualização (refresh_home_hero, 2 h).
  * 4. Grava só os ids em public.home_ai_picks e atualiza o cache (refresh_home_ai / refresh_home_hero).
  *
  * Uso: pnpm exec tsx scripts/home-curate.ts [--dry-run]
@@ -142,6 +143,7 @@ const list = cands.map((c, i) => `${i}. ${c.title} | marca: ${c.brand ?? "-"} | 
 const pick = await ai(
   z.object({
     personas: z.array(z.object({ slot: z.number().int(), ids: z.array(z.number().int()).max(6) })),
+    hero_barato: z.array(z.number().int()).max(6),
     hero_caro: z.array(z.number().int()).max(6),
     hero_medio: z.array(z.number().int()).max(6),
   }),
@@ -154,6 +156,7 @@ Temas em alta hoje: ${trends.trends.map((t) => `${t.termo} (${t.motivo})`).join(
 Devolva:
 - personas: para cada persona, até 6 números em ordem de preferência (os 3 primeiros vão para a vitrine, os outros são reserva). Sem repetir produto entre personas. Misture tipos de produto e inclua pelo menos 1 tema em alta quando fizer sentido.
 ${PERSONAS.map((p) => `  slot ${p.slot} = ${p.name}: ${p.likes}`).join("\n")}
+- hero_barato: até 6 números de "achados" de R$ 60 a R$ 400 que dão vontade de comprar na hora (perfume, fone, Funko, livro lançamento, smartwatch...), em ordem de preferência.
 - hero_caro: até 6 números de produtos "sonho" de R$ 1.500 ou mais (notebook, TV, celular, console...), em ordem de preferência.
 - hero_medio: até 6 números de produtos de R$ 250 a R$ 1.500 que chamam atenção (tênis de marca, fone, air fryer, perfume importado, jogo lançamento...).`,
   0.4,
@@ -166,16 +169,19 @@ const valid = (ids: number[], ok: (c: Cand) => boolean, max: number) => {
   for (const i of ids) if (cands[i] && !used.has(i) && ok(cands[i]!) && out.length < max) (out.push(i), used.add(i));
   return out;
 };
+const heroBarato = valid(pick.hero_barato, (c) => c.minPrice >= 60 && c.minPrice <= 400 && !/cebolinha/.test(norm(c.title)), 6);
 const heroCaro = valid(pick.hero_caro, (c) => c.minPrice >= 1500, 6);
 const heroMedio = valid(pick.hero_medio, (c) => c.minPrice >= 250 && c.minPrice < 1500, 6);
 const personas = PERSONAS.map((p) => ({ slot: p.slot, ids: valid(pick.personas.find((x) => x.slot === p.slot)?.ids ?? [], () => true, 6) }));
 
 const day = today.toISOString().slice(0, 10);
 const rows = [
+  ...heroBarato.map((i, r) => ({ kind: "hero", slot: 1, rank: r, product_id: cands[i]!.id, reason: cands[i]!.group, day })),
   ...heroCaro.map((i, r) => ({ kind: "hero", slot: 2, rank: r, product_id: cands[i]!.id, reason: cands[i]!.group, day })),
   ...heroMedio.map((i, r) => ({ kind: "hero", slot: 3, rank: r, product_id: cands[i]!.id, reason: cands[i]!.group, day })),
   ...personas.flatMap((p) => p.ids.map((i, r) => ({ kind: "destaques", slot: p.slot, rank: r, product_id: cands[i]!.id, reason: cands[i]!.group, day }))),
 ];
+log("topo barato:", heroBarato.map((i) => cands[i]!.title.slice(0, 50)).join(" | "));
 log("topo caro:", heroCaro.map((i) => cands[i]!.title.slice(0, 50)).join(" | "));
 log("topo médio:", heroMedio.map((i) => cands[i]!.title.slice(0, 50)).join(" | "));
 for (const p of personas) log(`persona ${p.slot}:`, p.ids.slice(0, 3).map((i) => cands[i]!.title.slice(0, 45)).join(" | "));
