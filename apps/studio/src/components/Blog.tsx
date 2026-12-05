@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { DEFAULT_BLOG, MAX_BLOG_PER_DAY, WEEKDAYS, type BlogConfig, type BlogPostRow, type Brand } from "../../shared/types";
+import { DEFAULT_BLOG, MAX_BLOG_PER_DAY, WEEKDAYS, type BlogConfig, type BlogDone, type BlogPostRow, type Brand } from "../../shared/types";
 import { api } from "../api";
 
 const SITE = "https://www.listaoferta.com.br";
@@ -17,8 +17,19 @@ export default function Blog({ brand, onSaved }: { brand: Brand; onSaved: (b: Br
   const [topic, setTopic] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState("");
+  const [done, setDone] = useState<BlogDone[]>(brand.blog?.done ?? []);
+  const NL = String.fromCharCode(10);
 
-  const load = () => api.blog().then((r) => setPosts(r.posts)).catch((e) => setMsg(e.message));
+  // lista de posts + fila e "Já criados" atualizados (o gerador tira o assunto da fila quando o post fica pronto)
+  const load = () =>
+    api
+      .blog()
+      .then((r) => {
+        setPosts(r.posts);
+        setDone(r.config.done ?? []);
+        setTopicsText((r.config.topics ?? []).join(NL));
+      })
+      .catch((e) => setMsg(e.message));
   useEffect(() => {
     load();
   }, []);
@@ -37,6 +48,9 @@ export default function Blog({ brand, onSaved }: { brand: Brand; onSaved: (b: Br
       const topics = topicsText.split("\n").map((t) => t.trim()).filter(Boolean);
       const { brand: b } = await api.saveBrand({ blog: { ...cfg, topics } });
       onSaved(b);
+      // assunto que já foi criado não volta para a fila (o servidor tira): mostra a fila como ficou
+      setTopicsText((b.blog?.topics ?? []).join(NL));
+      setDone(b.blog?.done ?? []);
       setMsg("Configuração salva.");
     } catch (e) {
       setMsg((e as Error).message);
@@ -50,12 +64,29 @@ export default function Blog({ brand, onSaved }: { brand: Brand; onSaved: (b: Br
     setMsg("");
     try {
       await api.blogGenerate(topic.trim() || undefined);
-      setMsg("Pedido enviado: o post fica pronto em 2 a 5 minutos e aparece na lista abaixo (atualize a página).");
+      setMsg("Pedido enviado: o post fica pronto em 2 a 5 minutos. O assunto já está em “Já criados” e o post aparece na lista abaixo.");
       setTopic("");
+      await load();
     } catch (e) {
       setMsg((e as Error).message);
       const { brand: b } = await api.brand().catch(() => ({ brand: null }));
       if (b?.blog) setTopicsText((b.blog.topics ?? []).join("\n"));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  /** Tira o assunto de "Já criados" e põe de volta no topo da fila (ex.: o post não foi gerado). */
+  const requeue = async (t: string) => {
+    setBusy("fila");
+    try {
+      const topics = [t, ...topicsText.split(NL).map((x) => x.trim()).filter(Boolean)];
+      const { brand: b } = await api.saveBrand({ blog: { ...cfg, topics, doneRemove: [t] } as BlogConfig });
+      onSaved(b);
+      setTopicsText((b.blog?.topics ?? []).join(NL));
+      setDone(b.blog?.done ?? []);
+    } catch (e) {
+      setMsg((e as Error).message);
     } finally {
       setBusy("");
     }
@@ -154,15 +185,57 @@ export default function Blog({ brand, onSaved }: { brand: Brand; onSaved: (b: Br
         </label>
         </div>
 
-        <label className="block">
-          <span className="label">Assuntos em fila (1 por linha; o de cima é o próximo)</span>
-          <textarea
-            className="field min-h-32"
-            value={topicsText}
-            onChange={(e) => setTopicsText(e.target.value)}
-            placeholder={"melhor air fryer para família\nheadset gamer barato\npresentes de Natal até R$ 200"}
-          />
-        </label>
+        <div className="grid gap-4 md:grid-cols-[1fr_minmax(0,320px)]">
+          <label className="block">
+            <span className="label">Fila de assuntos (1 por linha; o de cima é o próximo)</span>
+            <textarea
+              className="field min-h-48"
+              value={topicsText}
+              onChange={(e) => setTopicsText(e.target.value)}
+              placeholder={"melhor air fryer para família\nheadset gamer barato\npresentes de Natal até R$ 200"}
+            />
+            <span className="mt-1 block text-xs text-slate-500">
+              {topicsText.split(NL).filter((t) => t.trim()).length} na fila. Quando um assunto vira post, ele sai daqui e vai para “Já criados”.
+            </span>
+          </label>
+          <div>
+            <span className="label">Já criados ({done.length})</span>
+            {done.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-slate-300 p-3 text-xs text-slate-500">Os assuntos usados aparecem aqui, com o link do post.</p>
+            ) : (
+              <ul className="max-h-72 space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 p-2">
+                {done.map((d) => {
+                  const pending = !d.slug;
+                  const old = Date.now() - Date.parse(d.at) > 30 * 60_000;
+                  return (
+                    <li key={d.topic} className="rounded-lg bg-slate-50 px-2.5 py-2 text-xs">
+                      <div className="flex items-start gap-2">
+                        <span className={`mt-0.5 shrink-0 font-bold ${pending ? (old ? "text-red-500" : "text-amber-500") : "text-emerald-600"}`}>{pending ? (old ? "!" : "…") : "✓"}</span>
+                        <div className="min-w-0 flex-1">
+                          <p className="font-semibold text-slate-800">{d.topic}</p>
+                          <p className="text-slate-500">
+                            {d.origin === "fila" ? "da fila" : d.origin === "manual" ? "digitado" : "escolhido pela IA"} · {new Date(d.at).toLocaleDateString("pt-BR")}
+                            {pending && (old ? " · o post não foi gerado" : " · gerando…")}
+                          </p>
+                          {d.slug && (
+                            <a className="line-clamp-2 text-sky-700 underline" href={`${SITE}/blog/${d.slug}`} target="_blank" rel="noreferrer">
+                              {d.title ?? "ver post"}
+                            </a>
+                          )}
+                        </div>
+                        {pending && old && (
+                          <button type="button" className="shrink-0 text-sky-700 underline" disabled={!!busy} onClick={() => requeue(d.topic)} title="Põe o assunto de volta no topo da fila">
+                            voltar à fila
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </div>
 
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={cfg.autoTopics} onChange={(e) => set({ autoTopics: e.target.checked })} />
@@ -186,7 +259,7 @@ export default function Blog({ brand, onSaved }: { brand: Brand; onSaved: (b: Br
             <li>Palavra-chave no H1, no title (até 60 caracteres), na description (110 a 160) e na 1ª frase.</li>
             <li>Schema BlogPosting, FAQPage e Breadcrumb; link interno para a categoria.</li>
             <li>Produtos com preço ao vivo: só ativos, com foto e em estoque (somem sozinhos se saírem do ar), sempre com o mais barato e o mais completo.</li>
-            <li>Fotos de banco gratuito (Pexels; sem chave, Openverse) com crédito do autor.</li>
+            <li>Fotos de banco gratuito (StockSnap, Pexels ou Openverse) com crédito do autor, nunca repetidas entre posts.</li>
             <li>Nada de comida, bebida ou medicamento.</li>
           </ul>
         </details>

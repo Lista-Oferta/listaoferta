@@ -355,9 +355,12 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       // sem assunto digitado: o próximo da fila já sai dela aqui (pedidos em paralelo não repetem assunto)
       let pick = topic;
       const cfg = sanitizeBlog(brand.blog ?? {});
-      if (!pick && cfg.topics.length) {
-        pick = cfg.topics[0]!;
-        await db(env).update("studio_brands", `id=eq.${brand.id}`, { blog: { ...cfg, topics: cfg.topics.slice(1) } });
+      const fromQueue = !pick && cfg.topics.length > 0;
+      if (fromQueue) pick = cfg.topics[0]!;
+      // o assunto sai da fila e entra em "Já criados" na hora (o post é ligado a ele quando fica pronto)
+      if (pick) {
+        const next = sanitizeBlog({ ...cfg, topics: fromQueue ? cfg.topics.slice(1) : cfg.topics, done: [{ topic: pick, origin: fromQueue ? "fila" : "manual", at: new Date().toISOString() }] }, cfg);
+        await db(env).update("studio_brands", `id=eq.${brand.id}`, { blog: next });
       }
       const r = await dispatchWorkflow(env, "blog-auto.yml", { force: "true", ...(pick ? { topic: pick } : {}) });
       return r === "ok" ? json({ ok: true }) : bad(r, 502);
@@ -555,16 +558,13 @@ const VARIED: PostKind[] = ["comparar-lojas", "oferta", "comparar-modelos"];
 
 /**
  * Tipo do post de cada horário:
- *  - no dia dos cupons (auto.couponDay; padrão sexta), o ÚLTIMO horário ligado do dia vira "cupons da semana";
- *  - horário com tipo fixo usa o tipo; "variado" (padrão): o 1º horário do dia é oferta e os outros alternam
- *    comparar lojas, oferta e comparar modelos, girando a cada dia.
+ *  - horário com tipo fixo (Oferta, Comparar lojas, Comparar modelos ou Cupons) usa o tipo;
+ *  - "variado" (padrão): o 1º horário do dia é oferta e os outros alternam comparar lojas, oferta e
+ *    comparar modelos, girando a cada dia. Cupons só saem onde você escolheu "Cupons" (não há mais "dia dos cupons").
  */
-function slotKind(brand: Brand, slots: AutoSlot[], i: number): PostKind {
+function slotKind(_brand: Brand, slots: AutoSlot[], i: number): PostKind {
   const now = new Date(Date.now() - 3 * 3600_000);
   const on = slots.map((x, n) => ({ ...x, n })).filter((x) => x.enabled);
-  const couponDay = brand.auto.couponDay === undefined ? 5 : brand.auto.couponDay;
-  // com o plano da semana, os cupons entram pelo plano (não pelo dia dos cupons)
-  if (!hasWeek(brand) && couponDay != null && now.getUTCDay() === couponDay && on.at(-1)?.n === i) return "cupons";
   const k = slots[i]?.kind ?? "variado";
   if (k !== "variado") return k;
   if (on[0]?.n === i) return "oferta";
@@ -572,7 +572,6 @@ function slotKind(brand: Brand, slots: AutoSlot[], i: number): PostKind {
   return VARIED[(day + i) % VARIED.length]!;
 }
 
-const hasWeek = (brand: Brand) => !!brand.auto.week && Object.values(brand.auto.week).some((cells) => cells.length);
 
 /** Modo automático: na hora configurada (BRT), cria os posts do dia e deixa aguardando aprovação. */
 async function autoRun(env: Env, force = false): Promise<{ skipped?: string; created?: string[]; error?: string }> {
