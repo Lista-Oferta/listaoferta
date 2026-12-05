@@ -6,6 +6,7 @@ import { LIMITS } from "../../shared/copy-rules";
 import { api, getToken } from "../api";
 import { BioLink } from "./Settings";
 import { ratioOf, renderSvgs, svgToJpeg, svgToPng, toDataUrl } from "../render/render";
+import { storyLink } from "../render/templates";
 
 const STATUS: Record<Post["status"], string> = {
   rascunho: "Rascunho",
@@ -118,7 +119,7 @@ export default function Editor({ id, brand, ai, onClose, onOpen }: { id: string;
     if (!copy || !assets.current) return;
     const a2 = assets.current;
     const t = window.setTimeout(() => {
-      renderSvgs({ format, style, colors, copy, image: a2.image, logo: a2.logo, logoDark: a2.logoDark, logoRatio: a2.ratio, handle: brand.handle, brandName: brand.name, background: a2.bg, kind: post?.kind ?? "oferta", extra: post?.extra, offers: post?.product.offers, assets: a2.extra })
+      renderSvgs({ format, style, colors, copy, image: a2.image, logo: a2.logo, logoDark: a2.logoDark, logoRatio: a2.ratio, handle: brand.handle, brandName: brand.name, background: a2.bg, kind: post?.kind ?? "oferta", extra: post?.extra, offers: post?.product.offers, assets: a2.extra, link: storyLink(brand.source?.baseUrl) })
         .then(setSvgs)
         .catch((e) => setMsg({ ok: false, text: "Erro no render: " + (e as Error).message }));
     }, 150);
@@ -293,6 +294,15 @@ export default function Editor({ id, brand, ai, onClose, onOpen }: { id: string;
                   Ainda sem vídeo. Ele é gerado sozinho ao Aprovar ou ao Publicar (2 a 5 min no GitHub); a prévia ao lado é a capa (o fim da animação).
                 </p>
               )}
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={!!post.extra?.alsoStory}
+                  disabled={!!busy}
+                  onChange={(e) => run("salvar", async () => setPost((await api.update(post.id, { alsoStory: e.target.checked } as Partial<Post>)).post))}
+                />
+                Publicar também como Story (o mesmo vídeo, no Instagram e na Página)
+              </label>
               <button
                 className="btn-ghost"
                 disabled={!!busy || waiting}
@@ -446,6 +456,7 @@ export default function Editor({ id, brand, ai, onClose, onOpen }: { id: string;
                 ) : (
                   r?.error
                 )}
+                {r?.story && <span className={r.story.id ? "text-emerald-700" : "text-red-700"}>{r.story.id ? " · Story publicado" : ` · Story falhou: ${r.story.error}`}</span>}
               </p>
             ))}
             {post.status === "agendado" && post.scheduled_at && (

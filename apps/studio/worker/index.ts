@@ -145,7 +145,7 @@ async function pickFor(kind: PostKind, c: SourceProduct, src: ReturnType<typeof 
   return { ok: true, product: p, similar: [] };
 }
 
-async function createPost(env: Env, brand: Brand, opts: { link?: string; auto?: boolean; format: Format; origin: "manual" | "auto"; style?: StyleKey; slot?: number | null; autoPublish?: boolean; kind?: PostKind }) {
+async function createPost(env: Env, brand: Brand, opts: { link?: string; auto?: boolean; format: Format; origin: "manual" | "auto"; style?: StyleKey; slot?: number | null; autoPublish?: boolean; kind?: PostKind; alsoStory?: boolean }) {
   const kind = opts.kind ?? "oferta";
   const src = sourceFor(brand, clean(env.FEED_TOKEN));
   let product: SourceProduct | null = null;
@@ -202,6 +202,8 @@ async function createPost(env: Env, brand: Brand, opts: { link?: string; auto?: 
     gen = r;
     extra = r.extra;
   }
+  // Reels + Story: o mesmo vídeo também vai para o Story
+  if (opts.format === "reels" && opts.alsoStory) extra = { ...(extra ?? {}), alsoStory: true };
   const post = await db(env).insert<Post>("studio_posts", {
     brand_id: brand.id,
     origin: opts.origin,
@@ -248,9 +250,9 @@ async function publishPost(env: Env, brand: Brand, post: Post, targets: Target[]
     try {
       if (post.format === "reels" && !post.video_url) throw new Error("o vídeo do Reels ainda não foi gerado");
       results[t] = t === "instagram"
-        ? await publishInstagram(env, brand.social ?? {}, post.format, images, caption, post.video_url)
+        ? await publishInstagram(env, brand.social ?? {}, post.format, images, caption, post.video_url, !!post.extra?.alsoStory)
         : // no Facebook o link no texto é clicável: leva direto ao produto
-          await publishFacebook(env, brand.social ?? {}, post.format, images, post.video_url, `${caption}\n\n👉 ${post.kind === "cupons" ? "Ver os cupons" : "Ver a oferta"}: ${post.product.url}${post.product.url.includes("?") ? "&" : "?"}utm_source=facebook&utm_medium=post`);
+          await publishFacebook(env, brand.social ?? {}, post.format, images, post.video_url, !!post.extra?.alsoStory, `${caption}\n\n👉 ${post.kind === "cupons" ? "Ver os cupons" : "Ver a oferta"}: ${post.product.url}${post.product.url.includes("?") ? "&" : "?"}utm_source=facebook&utm_medium=post`);
     } catch (e) {
       results[t] = { error: (e as Error).message, at: new Date().toISOString() };
     }
@@ -297,6 +299,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
           format: isFormat(x.format) ? x.format : "feed",
           publish: !!x.publish,
           kind: x.kind === "variado" || isKind(x.kind) ? x.kind : "variado",
+          ...(x.story && x.format === "reels" ? { story: true } : {}),
         }));
         // plano da semana: dia (0–6) → uma célula por horário (tipo e formato próprios, ou "off")
         let week: Record<string, WeekCell[]> | undefined;
@@ -308,7 +311,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
             week[String(dd)] = cells.slice(0, MAX_AUTO_SLOTS).map((c) => {
               const cell = (c ?? {}) as Partial<WeekCell>;
               const kind = cell.kind === "off" || cell.kind === "variado" || isKind(cell.kind) ? cell.kind : "variado";
-              return isFormat(cell.format) ? { kind, format: cell.format } : { kind };
+              return isFormat(cell.format) ? { kind, format: cell.format, ...(cell.format === "reels" && cell.story ? { story: true } : {}) } : { kind };
             });
           }
         }
@@ -448,6 +451,9 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       if (b.status && ["rascunho", "aguardando", "aprovado", "descartado"].includes(b.status)) changes.status = b.status;
       if (b.scheduled_at === null || (typeof b.scheduled_at === "string" && !Number.isNaN(Date.parse(b.scheduled_at)))) changes.scheduled_at = b.scheduled_at;
       if (b.background === null) changes.background = null;
+      // Reels + Story (liga/desliga no editor)
+      const alsoStory = (b as { alsoStory?: unknown }).alsoStory;
+      if (typeof alsoStory === "boolean") changes.extra = { ...(post.extra ?? {}), alsoStory };
       // Reels: mudou DE VERDADE texto, estilo, cor, formato ou fundo → o vídeo antigo não vale mais (gere de novo).
       // O editor reenvia texto/estilo/cor/formato em todo salvar e no "Aprovar", mesmo sem mudança: comparar,
       // senão aprovar apagava o vídeo recém-gerado e a publicação falhava com "o vídeo ainda não foi gerado".
@@ -626,11 +632,11 @@ async function autoRun(env: Env, force = false): Promise<{ skipped?: string; cre
   const slots = autoSlots(brand.auto);
   const created: string[] = [];
   let error: string | undefined;
-  const make = async (format: Format, slot: number | null, autoPublish: boolean, kind: PostKind = "oferta") => {
+  const make = async (format: Format, slot: number | null, autoPublish: boolean, kind: PostKind = "oferta", alsoStory = false) => {
     // se o tipo pedido não tiver candidato (ex.: nenhum produto com diferença entre lojas), vira oferta simples
     for (const k of kind === "oferta" ? (["oferta"] as const) : ([kind, "oferta"] as const)) {
       try {
-        const { post } = await createPost(env, brand, { auto: true, format, origin: "auto", slot, autoPublish, kind: k });
+        const { post } = await createPost(env, brand, { auto: true, format, origin: "auto", slot, autoPublish, kind: k, alsoStory });
         created.push(post.id);
         return;
       } catch (e) {
@@ -655,7 +661,9 @@ async function autoRun(env: Env, force = false): Promise<{ skipped?: string; cre
     // plano da semana: a célula de hoje pode mudar o tipo e o formato, ou desligar este horário
     const cell = brand.auto.week?.[String(new Date(Date.now() - 3 * 3600_000).getUTCDay())]?.[s.i];
     if (cell?.kind === "off") continue;
-    await make(cell?.format ?? s.format, s.i, s.publish, cell && cell.kind !== "variado" ? cell.kind : slotKind(brand, slots, s.i));
+    const fmt = cell?.format ?? s.format;
+    const alsoStory = fmt === "reels" && (cell?.format ? !!cell.story : !!s.story);
+    await make(fmt, s.i, s.publish, cell && cell.kind !== "variado" ? cell.kind : slotKind(brand, slots, s.i), alsoStory);
   }
   // a arte e o "aprovar e publicar sozinho" ficam com o GitHub Actions (scripts/auto-render.tsx),
   // acionado aqui na hora: o agendamento do próprio GitHub atrasa horas

@@ -88,7 +88,7 @@ const assertJpeg = (urls: string[]) => {
   if (urls.some((u) => !/\.jpe?g(\?|$)/i.test(u))) throw new MetaError("O Instagram só aceita JPEG. Aprove o post de novo para gerar as imagens em JPEG.");
 };
 
-export async function publishInstagram(env: Env, social: Social, format: Format, images: string[], caption: string, video?: string | null): Promise<PublishResult> {
+export async function publishInstagram(env: Env, social: Social, format: Format, images: string[], caption: string, video?: string | null, alsoStory = false): Promise<PublishResult> {
   const ig = social.ig_user_id;
   if (!ig) throw new MetaError("Nenhuma conta do Instagram ligada à Página. Ligue o Instagram profissional à Página e conecte de novo.");
   let creation: string;
@@ -99,7 +99,19 @@ export async function publishInstagram(env: Env, social: Social, format: Format,
     await waitReady(env, creation, true);
     const { id } = await graph<{ id: string }>(env, `${ig}/media_publish`, { creation_id: creation }, { method: "POST" });
     const { permalink } = await graph<{ permalink?: string }>(env, id, { fields: "permalink" }).catch(() => ({ permalink: undefined }));
-    return { id, url: permalink, at: new Date().toISOString() };
+    // Reels + Story: o mesmo vídeo também como Story (se falhar, o Reels continua publicado)
+    let story: PublishResult["story"];
+    if (alsoStory) {
+      try {
+        const { id: sc } = await graph<{ id: string }>(env, `${ig}/media`, { media_type: "STORIES", video_url: video }, { method: "POST" });
+        await waitReady(env, sc, true);
+        const { id: sid } = await graph<{ id: string }>(env, `${ig}/media_publish`, { creation_id: sc }, { method: "POST" });
+        story = { id: sid };
+      } catch (e) {
+        story = { error: (e as Error).message };
+      }
+    }
+    return { id, url: permalink, at: new Date().toISOString(), ...(story ? { story } : {}) };
   }
   assertJpeg(images);
   if (format === "carrossel" && images.length > 1) {
@@ -121,7 +133,7 @@ export async function publishInstagram(env: Env, social: Social, format: Format,
   return { id, url: permalink ?? (social.ig_username ? `https://www.instagram.com/${social.ig_username}/` : undefined), at: new Date().toISOString() };
 }
 
-export async function publishFacebook(env: Env, social: Social, format: Format, images: string[], video: string | null | undefined, caption: string): Promise<PublishResult> {
+export async function publishFacebook(env: Env, social: Social, format: Format, images: string[], video: string | null | undefined, alsoStory: boolean, caption: string): Promise<PublishResult> {
   const page = social.page_id;
   if (!page) throw new MetaError("Nenhuma Página conectada.");
   const token = await pageToken(env, page);
@@ -132,7 +144,20 @@ export async function publishFacebook(env: Env, social: Social, format: Format, 
     const up = await fetch(`https://rupload.facebook.com/video-upload/${clean(env.META_GRAPH_VERSION) ?? DEFAULT_VERSION}/${video_id}`, { method: "POST", headers: { Authorization: `OAuth ${token}`, file_url: video } });
     if (!up.ok) throw new MetaError(`Meta: envio do vídeo falhou (HTTP ${up.status})`);
     await graph(env, `${page}/video_reels`, { upload_phase: "finish", video_id, video_state: "PUBLISHED", description: caption }, { method: "POST", token });
-    return { id: video_id, url: `https://www.facebook.com/reel/${video_id}`, at: new Date().toISOString() };
+    // Reels + Story: Story da Página com o mesmo vídeo (mesmo fluxo: início, envio pela URL, fim)
+    let story: PublishResult["story"];
+    if (alsoStory) {
+      try {
+        const { video_id: sv } = await graph<{ video_id: string }>(env, `${page}/video_stories`, { upload_phase: "start" }, { method: "POST", token });
+        const su = await fetch(`https://rupload.facebook.com/video-upload/${clean(env.META_GRAPH_VERSION) ?? DEFAULT_VERSION}/${sv}`, { method: "POST", headers: { Authorization: `OAuth ${token}`, file_url: video } });
+        if (!su.ok) throw new MetaError(`Meta: envio do vídeo do Story falhou (HTTP ${su.status})`);
+        const r = await graph<{ post_id?: string }>(env, `${page}/video_stories`, { upload_phase: "finish", video_id: sv }, { method: "POST", token });
+        story = { id: r.post_id ?? sv };
+      } catch (e) {
+        story = { error: (e as Error).message };
+      }
+    }
+    return { id: video_id, url: `https://www.facebook.com/reel/${video_id}`, at: new Date().toISOString(), ...(story ? { story } : {}) };
   }
   if (!images.length) throw new MetaError("O post não tem imagens. Aprove o post para gerar as imagens.");
   let postId: string;
