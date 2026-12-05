@@ -1,0 +1,192 @@
+/**
+ * Curadoria diária da home com IA (GitHub Actions "home-curate.yml", às 5h20 de Brasília; o cron do Studio dispara na hora).
+ *
+ * 1. A IA lista o que está em alta no Brasil agora (lançamentos de séries, filmes, games e livros, datas como o Natal).
+ * 2. Buscamos produtos REAIS do site (search_products) nesses temas e nas categorias "desejo": perfumes, notebooks,
+ *    gamer, tênis, celulares, fones sem fio, air fryer, vestidos e casacos, TVs, secadores e pequenos eletros, livros.
+ * 3. A IA escolhe os mais interessantes ("dá vontade de comprar"), com marcas boas (Lenovo, Samsung, adidas...),
+ *    3 por persona para os "Destaques do dia" e uma lista por vaga do topo (2: caro, 3: médio; a vaga 1 é o perfume do Cebolinha).
+ * 4. Grava só os ids em public.home_ai_picks e atualiza o cache (refresh_home_ai / refresh_home_hero).
+ *
+ * Uso: pnpm exec tsx scripts/home-curate.ts [--dry-run]
+ */
+import { existsSync, readFileSync } from "node:fs";
+import { generateText, Output } from "ai";
+import { z } from "zod";
+import { textModels, type ModelChoice } from "../worker/ai/providers";
+import type { Env } from "../worker/env";
+
+const vars: Record<string, string> = {};
+if (existsSync(".dev.vars")) for (const l of readFileSync(".dev.vars", "utf8").split(/\r?\n/)) { const i = l.indexOf("="); if (i > 0) vars[l.slice(0, i).trim()] = l.slice(i + 1).trim().replace(/^["']|["']$/g, ""); }
+const env = (k: string) => (process.env[k] ?? vars[k] ?? "").replace(/[^\x21-\x7E]/g, "");
+const DRY = process.argv.includes("--dry-run");
+const SUPA = (env("SUPABASE_URL") || "https://bcavddmyxkodslzhlnzl.supabase.co").replace(/\/$/, "");
+const KEY = env("SUPABASE_SERVICE_ROLE_KEY");
+if (!KEY) throw new Error("falta SUPABASE_SERVICE_ROLE_KEY");
+const log = (...a: unknown[]) => console.log("[curadoria]", ...a);
+const H = { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" };
+
+async function rest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const r = await fetch(`${SUPA}/rest/v1/${path}`, { ...init, headers: { ...H, ...(init.headers ?? {}) } });
+  const t = await r.text();
+  if (!r.ok) throw new Error(`${path}: HTTP ${r.status} ${t.slice(0, 200)}`);
+  return (t ? JSON.parse(t) : null) as T;
+}
+
+// ---------- IA (mesma fila do Studio: Gemini → Groq → OpenRouter → OpenAI)
+const aiEnv = Object.fromEntries(["AI_PROVIDERS", "GEMINI_API_KEY", "GEMINI_MODEL", "GROQ_API_KEY", "GROQ_MODEL", "OPENROUTER_API_KEY", "OPENROUTER_MODEL", "OPENAI_API_KEY", "OPENAI_MODEL"].map((k) => [k, env(k) || undefined])) as unknown as Env;
+const MODELS: ModelChoice[] = textModels(aiEnv);
+if (!MODELS.length) throw new Error("nenhuma IA configurada (GEMINI_API_KEY, GROQ_API_KEY…)");
+
+async function ai<T>(schema: z.ZodType<T>, system: string, prompt: string, temperature = 0.5): Promise<T> {
+  let last = "";
+  for (const m of MODELS) {
+    try {
+      const { output } = await generateText({
+        model: m.get(),
+        system,
+        prompt,
+        output: Output.object({ schema }),
+        temperature,
+        maxRetries: 1,
+        maxOutputTokens: 8_000,
+        timeout: 180_000,
+        ...(m.provider === "gemini" ? { providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } } } : m.providerOptions ? { providerOptions: m.providerOptions as never } : {}),
+      });
+      if (!output) throw new Error("resposta vazia");
+      log(`IA: ${m.provider}/${m.model}`);
+      return output as T;
+    } catch (e) {
+      last = `${m.provider}/${m.model}: ${(e as Error).message.slice(0, 160)}`;
+      log(`IA falhou (${last}), tentando a próxima`);
+    }
+  }
+  throw new Error(`todas as IAs falharam (${last})`);
+}
+
+// ---------- regras
+/** Categorias "desejo" (pedido do dono do site) → busca no catálogo. */
+const GROUPS: { name: string; q: string; min?: number; max?: number }[] = [
+  { name: "perfume", q: "perfume", min: 60 },
+  { name: "notebook", q: "notebook", min: 1500 },
+  { name: "gamer", q: "console", min: 300 },
+  { name: "gamer", q: "headset gamer", min: 120 },
+  { name: "gamer", q: "jogo ps5", min: 80 },
+  { name: "tênis", q: "tenis", min: 200 },
+  { name: "celular", q: "smartphone", min: 700 },
+  { name: "fone sem fio", q: "fone bluetooth", min: 100 },
+  { name: "air fryer", q: "air fryer", min: 250 },
+  { name: "moda", q: "vestido", min: 150 },
+  { name: "moda", q: "jaqueta", min: 200 },
+  { name: "TV", q: "smart tv", min: 1200 },
+  { name: "eletroportátil", q: "secador de cabelo", min: 120 },
+  { name: "eletroportátil", q: "barbeador", min: 100 },
+  { name: "eletroportátil", q: "cafeteira", min: 200 },
+  { name: "livros", q: "livro", min: 30 },
+];
+/** Marcas boas (bônus na pré-seleção e citadas para a IA). */
+const GOOD_BRANDS = ["lenovo", "samsung", "apple", "motorola", "xiaomi", "dell", "acer", "asus", "lg", "sony", "jbl", "philips", "walita", "electrolux", "mondial", "britania", "oster", "arno", "taiff", "nespresso", "dyson", "adidas", "nike", "puma", "new balance", "olympikus", "mizuno", "natura", "o boticario", "eudora", "jequiti", "carolina herrera", "paco rabanne", "dior", "lancome", "azzaro", "playstation", "xbox", "nintendo", "logitech", "hyperx", "redragon", "razer", "funko", "lego", "intrinseca", "rocco", "companhia das letras"];
+/** Fora da home: comida, remédio, acessórios e peças. */
+const BLOCK = /\b(capa|capinha|case|pelicula|cabo|carregador|suporte|refil|adaptador|peca|reposicao|filtro|resistencia|parafuso|kit limpeza|bateria|controle remoto|alimento|racao|suplemento|whey|vitamina|remedio|medicamento|cha|cafe em|capsula|infantil|bebe)\b/;
+const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const PERSONAS = [
+  { slot: 1, name: "ela, 30 anos", likes: "cabelo e beleza (secador, chapinha, perfume), tênis de marca, moda, fone sem fio" },
+  { slot: 2, name: "gamer, 23 a 40 anos", likes: "jogos, consoles, periféricos gamer, notebook gamer, headset, colecionáveis (Funko)" },
+  { slot: 3, name: "ela, 50+ anos", likes: "livros (lançamentos e best-sellers), roupas e vestidos, eletroportáteis (air fryer, cafeteira), perfume" },
+  { slot: 4, name: "ele, 30 a 50 anos", likes: "eletro, TV, notebook, celular, ferramentas, carro, tênis de marca, barbeador, perfume" },
+];
+
+interface Hit { id: string; slug: string; title: string; brand?: string | null; stores: string[]; category?: string; imageUrl?: string; minPrice: number; discountPct?: number | null; offerCount?: number }
+
+async function search(q: string, sort: "desconto" | "relevancia", min?: number, max?: number, size = 14): Promise<Hit[]> {
+  const r = await rest<{ hits: Hit[] }>("rpc/search_products", { method: "POST", body: JSON.stringify({ p_q: q, p_sort: sort, p_page: 1, p_page_size: size, p_min_price: min ?? null, p_max_price: max ?? null }) }).catch((e) => (log("busca falhou", q, (e as Error).message), { hits: [] }));
+  return (r.hits ?? []).filter((h) => h.imageUrl && !/noimage/i.test(h.imageUrl) && h.minPrice > 0 && !BLOCK.test(norm(h.title)));
+}
+
+// ---------- 1. tendências
+const today = new Date(Date.now() - 3 * 3600_000);
+const dateBr = today.toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric", timeZone: "UTC" });
+const trends = await ai(
+  z.object({ trends: z.array(z.object({ termo: z.string(), motivo: z.string() })).max(10) }),
+  "Você é curador de compras de um comparador de preços do Brasil. Responda em português do Brasil.",
+  `Hoje é ${dateBr}. Liste até 10 temas de PRODUTO em alta no Brasil nesta época: lançamentos e estreias (séries, filmes, games, livros), datas comemorativas próximas (Natal, Black Friday, Dia das Mães...), febres do momento.
+Cada "termo" é uma busca curta de loja (2 a 4 palavras, sem marca de loja), que traga produtos físicos, ex.: "harry potter", "funko star wars", "ps5", "kit presente perfume", "livro mais vendido". Nada de comida, bebida ou remédio.`,
+  0.7,
+);
+log("tendências:", trends.trends.map((t) => t.termo).join(", "));
+
+// ---------- 2. candidatos reais
+type Cand = Hit & { group: string };
+const cands: Cand[] = [];
+const seen = new Set<string>();
+const add = (hs: Hit[], group: string, max: number) => {
+  let n = 0;
+  // marcas boas primeiro, depois maior desconto
+  const good = (h: Hit) => GOOD_BRANDS.some((b) => norm(`${h.brand ?? ""} ${h.title}`).includes(b));
+  for (const h of [...hs].sort((a, b) => Number(good(b)) - Number(good(a)) || (b.discountPct ?? 0) - (a.discountPct ?? 0))) {
+    const k = norm(h.title).slice(0, 32);
+    if (seen.has(h.id) || seen.has(k)) continue;
+    seen.add(h.id);
+    seen.add(k);
+    cands.push({ ...h, group });
+    if (++n >= max) break;
+  }
+};
+for (const g of GROUPS) add(await search(g.q, "desconto", g.min, g.max), g.name, 5);
+for (const t of trends.trends) add(await search(t.termo, "relevancia", 40, undefined, 10), `em alta: ${t.termo}`, 4);
+log(`${cands.length} candidatos`);
+if (cands.length < 20) throw new Error("poucos candidatos; mantendo a curadoria anterior");
+
+// ---------- 3. escolha da IA
+const list = cands.map((c, i) => `${i}. ${c.title} | marca: ${c.brand ?? "-"} | R$ ${c.minPrice.toFixed(2)}${c.discountPct ? ` | -${Math.round(c.discountPct)}%` : ""} | ${c.stores.length} loja(s) | grupo: ${c.group}`).join("\n");
+const pick = await ai(
+  z.object({
+    personas: z.array(z.object({ slot: z.number().int(), ids: z.array(z.number().int()).max(6) })),
+    hero_caro: z.array(z.number().int()).max(6),
+    hero_medio: z.array(z.number().int()).max(6),
+  }),
+  `Você é o curador da página inicial do ListaOferta, comparador de preços do Brasil. Escolha produtos "sexy": desejados, bonitos na foto, de marca boa (${GOOD_BRANDS.slice(0, 20).join(", ")}...), atuais (lançamentos e temas em alta) e com bom preço. Evite itens sem graça, genéricos, acessórios, peças, infantis e repetidos (o mesmo modelo em cores diferentes).`,
+  `Produtos disponíveis (use só os números desta lista):
+${list}
+
+Temas em alta hoje: ${trends.trends.map((t) => `${t.termo} (${t.motivo})`).join("; ")}.
+
+Devolva:
+- personas: para cada persona, até 6 números em ordem de preferência (os 3 primeiros vão para a vitrine, os outros são reserva). Sem repetir produto entre personas. Misture tipos de produto e inclua pelo menos 1 tema em alta quando fizer sentido.
+${PERSONAS.map((p) => `  slot ${p.slot} = ${p.name}: ${p.likes}`).join("\n")}
+- hero_caro: até 6 números de produtos "sonho" de R$ 1.500 ou mais (notebook, TV, celular, console...), em ordem de preferência.
+- hero_medio: até 6 números de produtos de R$ 250 a R$ 1.500 que chamam atenção (tênis de marca, fone, air fryer, perfume importado, jogo lançamento...).`,
+  0.4,
+);
+
+// ---------- validação (números da lista, faixas de preço, sem repetir)
+const used = new Set<number>();
+const valid = (ids: number[], ok: (c: Cand) => boolean, max: number) => {
+  const out: number[] = [];
+  for (const i of ids) if (cands[i] && !used.has(i) && ok(cands[i]!) && out.length < max) (out.push(i), used.add(i));
+  return out;
+};
+const heroCaro = valid(pick.hero_caro, (c) => c.minPrice >= 1500, 6);
+const heroMedio = valid(pick.hero_medio, (c) => c.minPrice >= 250 && c.minPrice < 1500, 6);
+const personas = PERSONAS.map((p) => ({ slot: p.slot, ids: valid(pick.personas.find((x) => x.slot === p.slot)?.ids ?? [], () => true, 6) }));
+
+const day = today.toISOString().slice(0, 10);
+const rows = [
+  ...heroCaro.map((i, r) => ({ kind: "hero", slot: 2, rank: r, product_id: cands[i]!.id, reason: cands[i]!.group, day })),
+  ...heroMedio.map((i, r) => ({ kind: "hero", slot: 3, rank: r, product_id: cands[i]!.id, reason: cands[i]!.group, day })),
+  ...personas.flatMap((p) => p.ids.map((i, r) => ({ kind: "destaques", slot: p.slot, rank: r, product_id: cands[i]!.id, reason: cands[i]!.group, day }))),
+];
+log("topo caro:", heroCaro.map((i) => cands[i]!.title.slice(0, 50)).join(" | "));
+log("topo médio:", heroMedio.map((i) => cands[i]!.title.slice(0, 50)).join(" | "));
+for (const p of personas) log(`persona ${p.slot}:`, p.ids.slice(0, 3).map((i) => cands[i]!.title.slice(0, 45)).join(" | "));
+if (personas.reduce((s, p) => s + Math.min(3, p.ids.length), 0) < 8) throw new Error("a IA escolheu poucos produtos válidos; mantendo a curadoria anterior");
+
+if (DRY) {
+  log("--dry-run: nada gravado");
+} else {
+  await rest("home_ai_picks?kind=in.(hero,destaques)", { method: "DELETE" });
+  await rest("home_ai_picks", { method: "POST", body: JSON.stringify(rows), headers: { Prefer: "return=minimal" } });
+  await rest("rpc/refresh_home_ai", { method: "POST", body: "{}" });
+  await rest("rpc/refresh_home_hero", { method: "POST", body: "{}" });
+  log(`gravado: ${rows.length} escolhas; topo e "Destaques do dia" atualizados`);
+}

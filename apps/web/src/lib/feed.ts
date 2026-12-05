@@ -106,7 +106,7 @@ const BLOCKED_TITLE = /(^|[^a-zà-ú])(comprimidos?|c[aá]psulas?|xarope|rem[eé
 export const allowedForPost = (p: FeedProduct) => !(p.rootCategory && BLOCKED_ROOTS.has(p.rootCategory)) && !BLOCKED_TITLE.test(p.title);
 
 /** Vitrines da home usadas como "destaques" no automático (campeões de venda e KaBuM). */
-const HIGHLIGHT_KEYS = ["section:persona-ela-30", "section:persona-gamer", "section:persona-ela-50", "section:persona-ele-30-50", "section:ate-500", "section:kabum-ate-500", "section:tecnologia", "section:adidas"];
+const HIGHLIGHT_KEYS = ["section:destaques-ia", "section:persona-ela-30", "section:persona-gamer", "section:persona-ela-50", "section:persona-ele-30-50", "section:ate-500", "section:kabum-ate-500", "section:tecnologia", "section:adidas"];
 
 /** Filtro de lojas do automático (pelo slug da loja do melhor preço): só estas / nunca estas. */
 export interface StoreFilter {

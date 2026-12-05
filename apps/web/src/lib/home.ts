@@ -67,9 +67,12 @@ export async function getSection(key: string | null | undefined): Promise<Produc
     return [...cheap, ...rest.slice(0, 16 - cheap.length)].sort((a, b) => Number(a.minPrice ?? 0) - Number(b.minPrice ?? 0));
   }
   if (key === "destaques") {
-    // Regra: "Destaques do dia" = 3 produtos de cada persona, intercalados (ela 30, gamer, ela 50+, ele 30–50)
+    // Regra: "Destaques do dia" = 3 produtos de cada persona, intercalados (ela 30, gamer, ela 50+, ele 30–50).
+    // 1º a escolha diária da IA (scripts/home-curate.ts → section:destaques-ia, já intercalada); sem ela, as vitrines persona-*
     const keys = PERSONAS.map((p) => `section:${p}`);
-    const m = await readCache(keys);
+    const m = await readCache(["section:destaques-ia", ...keys]);
+    const ai = ((m.get("section:destaques-ia") as ProductDoc[]) ?? []).slice(0, 12);
+    if (ai.length >= 8) return ai;
     const lists = keys.map((k) => ((m.get(k) as ProductDoc[]) ?? []).slice(0, 3));
     const out: ProductDoc[] = [];
     for (let i = 0; i < 3; i++) for (const l of lists) if (l[i] && !out.some((x) => x.id === l[i]!.id)) out.push(l[i]!);
