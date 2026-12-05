@@ -503,6 +503,14 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       if (dup.length) return bad(`Este produto já foi publicado nos últimos 7 dias em: ${dup.map((t) => TARGETS[t]).join(" e ")}.`, 409);
       if (!metaConfigured(env)) return bad("Conecte a Meta primeiro (Configurações).", 409);
       if (!post.images.length || !["aprovado", "agendado", "erro"].includes(post.status)) return bad("Aprove o post antes de publicar.", 409);
+      // Reels sem vídeo: pede o vídeo ao GitHub e deixa na fila; publica sozinho assim que o vídeo chegar (PUT /video)
+      if (post.format === "reels" && !post.video_url) {
+        const at = b.when && Date.parse(b.when) > Date.now() ? new Date(Date.parse(b.when)).toISOString() : new Date().toISOString();
+        const r = await dispatchWorkflow(env, "studio-auto.yml", { post_id: post.id });
+        if (r !== "ok") return bad(`Não consegui pedir o vídeo ao GitHub: ${r}`, 502);
+        const [saved] = await d.update<Post>("studio_posts", `id=eq.${post.id}`, { status: "agendado", targets, scheduled_at: at, error: REEL_WAIT });
+        return json({ post: saved });
+      }
       if (b.when) {
         const at = Date.parse(b.when);
         if (Number.isNaN(at)) return bad("Data inválida.");
@@ -536,7 +544,19 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       const buf = await req.arrayBuffer();
       if (buf.byteLength > 50_000_000) return bad("Vídeo grande demais", 413);
       const url = await d.upload(`${brand.id}/${post.id}/reel-${Date.now()}.mp4`, buf, "video/mp4");
-      const [saved] = await d.update<Post>("studio_posts", `id=eq.${post.id}`, { video_url: url });
+      const videoErr = !!post.error && /vídeo do Reels/i.test(post.error);
+      const changes: Partial<Post> = { video_url: url };
+      // aviso "o vídeo ainda não foi gerado" de uma tentativa anterior não vale mais
+      if (videoErr) changes.error = null;
+      if (videoErr && post.status === "erro" && !Object.values(post.publish_results ?? {}).some((r) => r?.id)) {
+        changes.status = "aprovado";
+        changes.publish_results = {};
+      }
+      const [saved] = await d.update<Post>("studio_posts", `id=eq.${post.id}`, changes);
+      // estava na fila esperando o vídeo (Publicar sem vídeo) e já passou da hora: publica agora
+      if (saved && saved.status === "agendado" && saved.scheduled_at && Date.parse(saved.scheduled_at) <= Date.now() + 60_000 && metaConfigured(env)) {
+        return json({ post: await publishPost(env, brand, saved, saved.targets?.length ? saved.targets : ["instagram", "facebook"]) });
+      }
       return json({ post: saved });
     }
     if (parts[2] === "imagens" && parts[3] && req.method === "PUT") {
@@ -557,12 +577,25 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
 }
 
 /** Publica os posts agendados que já chegaram na hora. */
+/** Aviso de um Reels que espera o vídeo para publicar (o painel mostra "gerando vídeo"). */
+const REEL_WAIT = "Gerando o vídeo do Reels no GitHub (2 a 5 min). Ele é publicado sozinho assim que ficar pronto.";
+
 async function publishDue(env: Env) {
   if (!metaConfigured(env)) return { skipped: "Meta não conectada" };
   const brand = await getBrand(env);
   const due = await db(env).select<Post>("studio_posts", `select=*&brand_id=eq.${brand.id}&status=eq.agendado&scheduled_at=lte.${new Date().toISOString()}&order=scheduled_at&limit=5`);
   const done: string[] = [];
-  for (const p of due) done.push(`${p.id}:${(await publishPost(env, brand, p, p.targets.length ? p.targets : ["instagram"])).status}`);
+  for (const p of due) {
+    if (p.format === "reels" && !p.video_url) {
+      // o vídeo é gerado no GitHub (2 a 5 min) e publica sozinho quando chega; se não veio em 45 min, avisa
+      if (Date.now() - Date.parse(p.scheduled_at ?? p.created_at) > 45 * 60_000) {
+        await db(env).update("studio_posts", `id=eq.${p.id}`, { status: "erro", error: "O vídeo do Reels não ficou pronto (o GitHub falhou ou atrasou). Clique em “Gerar vídeo” e publique de novo." });
+        done.push(`${p.id}:sem vídeo`);
+      }
+      continue;
+    }
+    done.push(`${p.id}:${(await publishPost(env, brand, p, p.targets.length ? p.targets : ["instagram"])).status}`);
+  }
   return { done };
 }
 
