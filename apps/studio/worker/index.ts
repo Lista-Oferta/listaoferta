@@ -254,7 +254,7 @@ async function publishPost(env: Env, brand: Brand, post: Post, targets: Target[]
       results[t] = t === "instagram"
         ? await publishInstagram(env, brand.social ?? {}, post.format, images, caption, post.video_url, !!post.extra?.alsoStory)
         : // no Facebook o link no texto é clicável: leva direto ao produto
-          await publishFacebook(env, brand.social ?? {}, post.format, images, post.video_url, !!post.extra?.alsoStory, `${caption}\n\n👉 ${post.kind === "cupons" ? "Ver os cupons" : "Ver a oferta"}: ${post.product.url}${post.product.url.includes("?") ? "&" : "?"}utm_source=facebook&utm_medium=post`);
+          await publishFacebook(env, brand.social ?? {}, post.format, images, post.video_url, !!post.extra?.alsoStory, `${caption}\n\n👉 ${post.kind === "cupons" ? "Ver os cupons" : "Ver a oferta"}: ${post.product.url}${post.product.url.includes("?") ? "&" : "?"}${post.kind === "cupons" ? `post=${post.id}&` : ""}utm_source=facebook&utm_medium=post`);
     } catch (e) {
       results[t] = { error: (e as Error).message, at: new Date().toISOString() };
     }

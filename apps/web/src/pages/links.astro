@@ -27,6 +27,9 @@ if (db) {
   if (error) console.error("[links]", error.message || error.code);
   posts = (data as BioPost[] | null) ?? [];
 }
+/** Post de cupons do Studio (endereço "cupons-AAAA-MM-DD"): leva para a página de cupons, onde ficam os códigos. */
+const isCoupons = (slug: string) => /^cupons-\d{4}-\d{2}-\d{2}$/.test(slug);
+const postHref = (p: { id: string; slug: string }, utm: string) => (isCoupons(p.slug) ? `/cupons?post=${p.id}&${utm}` : `/produto/${p.slug}?${utm}`);
 const utm = "utm_source=instagram&utm_medium=links";
 const s = Object.fromEntries(SOCIAL.map((x) => [x.key, x]));
 
@@ -107,7 +110,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=300, s
           <ul class="grid grid-cols-3 gap-2" data-ga-list="Links: últimas postadas">
             {posts.map((p) => (
               <li>
-                <a href={`/produto/${p.slug}?${utm}`} data-ga-item={JSON.stringify({ item_id: p.slug, item_name: p.title.slice(0, 100) })} class="press block overflow-hidden rounded-xl bg-white" title={p.title}>
+                <a href={postHref(p, utm)} data-ga-item={JSON.stringify({ item_id: p.slug, item_name: p.title.slice(0, 100) })} class="press block overflow-hidden rounded-xl bg-white" title={p.title}>
                   <img src={p.image} alt={p.title} width="240" height="300" loading="lazy" decoding="async" class="aspect-[4/5] w-full object-cover" />
                   {p.price && <span class="tnum block bg-white px-1.5 py-1 text-center text-[11px] font-bold text-brand-900">{p.price}</span>}
                 </a>
