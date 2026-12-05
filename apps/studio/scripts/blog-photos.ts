@@ -61,24 +61,48 @@ async function pexels(query: string): Promise<Photo[]> {
   return (j.photos ?? []).filter((p) => p.width >= 1600).map((p) => ({ url: p.src.large2x, alt: p.alt, credit: `${p.photographer} / Pexels`, creditUrl: p.photographer_url }));
 }
 
-/** Até n fotos para os temas (do mais específico ao mais amplo), sem repetir. */
-export async function searchPhotos(queries: string[], n: number, log: (s: string) => void = () => {}): Promise<Photo[]> {
+/** Chaves que identificam a foto para não repetir: a URL da imagem e, fora da Pexels, a página da foto. */
+export function photoKeys(p: Photo): string[] {
+  const keys = [p.url.split("?")[0]!];
+  // na Pexels o creditUrl é a página do fotógrafo (não da foto): não serve para identificar a foto
+  if (p.creditUrl && !/pexels\.com/.test(p.creditUrl)) keys.push(p.creditUrl.split("?")[0]!);
+  return keys;
+}
+
+/**
+ * Até n fotos para os temas (do mais específico ao mais amplo), sem repetir entre si nem com `used`
+ * (fotos já usadas em outros posts do blog). Se não houver fotos novas suficientes, usa as que achar.
+ */
+export async function searchPhotos(queries: string[], n: number, log: (s: string) => void = () => {}, used: Set<string> = new Set()): Promise<Photo[]> {
   const out: Photo[] = [];
   const seen = new Set<string>();
+  let skipped = 0;
   const add = (list: Photo[]) => {
-    for (const p of list) if (out.length < n && !seen.has(p.url)) (seen.add(p.url), out.push(p));
+    for (const p of list) {
+      if (out.length >= n || seen.has(p.url)) continue;
+      seen.add(p.url);
+      if (photoKeys(p).some((k) => used.has(k))) {
+        skipped++;
+        continue;
+      }
+      out.push(p);
+    }
   };
   // só os temas pedidos (encurtar dá errado: "french fries" → "french" traz café francês)
   // "football" em inglês dos EUA é futebol americano: o nosso futebol é "soccer"
   const tries = [...new Set(queries.map((q) => q.trim().toLowerCase().replace(/\bfootball\b/g, "soccer")).filter(Boolean))];
   for (const source of ["stocksnap", "pexels", "openverse"] as const) {
     for (const q of tries) {
-      if (out.length >= n) return out;
+      if (out.length >= n) {
+        if (skipped) log(`fotos: ${skipped} já usada(s) em outros posts, puladas`);
+        return out;
+      }
       const found = source === "stocksnap" ? await openverse(q, "stocksnap") : source === "pexels" ? await pexels(q) : await openverse(q);
       if (found.length) log(`fotos: ${found.length} em ${source} para "${q}"`);
       add(found);
     }
   }
+  if (skipped) log(`fotos: ${skipped} já usada(s) em outros posts, puladas`);
   return out;
 }
 

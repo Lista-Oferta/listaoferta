@@ -28,11 +28,14 @@ export interface SourceProduct {
 /** Tipos de post: oferta de 1 produto, preço em várias lojas, 2–3 modelos lado a lado e cupons da semana. */
 export type PostKind = "oferta" | "comparar-lojas" | "comparar-modelos" | "cupons";
 export const KINDS: Record<PostKind, { name: string; description: string }> = {
-  oferta: { name: "Oferta", description: "1 produto com preço e desconto" },
-  "comparar-lojas": { name: "Comparar lojas", description: "o mesmo produto em várias lojas, a mais barata em destaque" },
-  "comparar-modelos": { name: "Comparar modelos", description: "2 ou 3 modelos parecidos: preço, diferenças e para quem é cada um" },
-  cupons: { name: "Cupons da semana", description: "os melhores cupons ativos, 1 por loja" },
+  oferta: { name: "Oferta", description: "1 produto em promoção: foto, preço de/por, desconto e a loja" },
+  "comparar-lojas": { name: "Comparar lojas", description: "o mesmo produto em 2 ou mais lojas, com a mais barata em destaque (só sai se a diferença for de 5% ou mais)" },
+  "comparar-modelos": { name: "Comparar modelos", description: "2 ou 3 modelos parecidos lado a lado: preço, diferenças e para quem é cada um" },
+  cupons: { name: "Cupons", description: "os melhores cupons ativos no momento, 1 por loja (precisa de 3 ou mais cupons ativos)" },
 };
+/** "Variado" não é um modelo: o Studio escolhe o tipo do dia (explicação exibida nas configurações). */
+export const VARIADO_DESCRIPTION =
+  "o Studio escolhe por você: se for o 1º horário do dia, sai uma Oferta (da KaBuM); nos outros, revezam Comparar lojas, Oferta e Comparar modelos, mudando a cada dia. Nunca vira Cupons.";
 
 /** Modelo no post "comparar modelos" (o 1º é o produto principal do post). */
 export interface PostModel {
@@ -114,11 +117,11 @@ export interface Brand {
    * targets = onde os posts que publicam sozinhos vão. perDay/hour/formats/publish: formato antigo (compatibilidade).
    */
   auto: { enabled: boolean; minDiscount: number; minPrice: number; slots?: AutoSlot[];
-    /** dia da semana (0 = domingo … 6 = sábado) do post de cupons; o último horário do dia vira "cupons da semana". null = desligado */
+    /** ANTIGO (não é mais usado): dia em que o último horário virava cupons. Hoje "Cupons" é um tipo fixo como os outros. */
     couponDay?: number | null;
     /**
      * Plano da semana (opcional): para cada dia (0–6), uma célula por horário com tipo e formato próprios
-     * ou "off" (não posta). Com o plano, o dia dos cupons (couponDay) é ignorado: os cupons entram pelo plano.
+     * ou "off" (não posta).
      */
     week?: Record<string, WeekCell[]>; targets?: Target[]; perDay?: number; publish?: boolean; formats?: Format[]; hour?: number };
   ai: { copy: "auto" | "regras"; background: "modelo" | "ia" };
@@ -151,7 +154,23 @@ export interface BlogConfig {
   week?: Record<string, number[]>;
   /** horários já disparados ("aaaa-mm-ddThh"), para não repetir */
   runs?: string[];
+  /** assuntos já usados (saem da fila e vão para a lista "Já criados"), do mais novo ao mais antigo */
+  done?: BlogDone[];
+  /** fotos de banco já usadas no blog (URL da foto ou página da foto), para nunca repetir */
+  usedPhotos?: string[];
 }
+export interface BlogDone {
+  topic: string;
+  /** de onde veio: fila, digitado no "Gerar agora" ou escolhido pela IA */
+  origin: "fila" | "manual" | "ia";
+  /** pedido em (ISO) */
+  at: string;
+  /** preenchidos quando o post fica pronto */
+  slug?: string;
+  title?: string;
+}
+export const MAX_BLOG_DONE = 100;
+export const MAX_USED_PHOTOS = 1500;
 export const DEFAULT_BLOG: BlogConfig = { enabled: false, days: [1, 3, 5], hour: 9, perDay: 1, topics: [], autoTopics: true, publish: true };
 export const MAX_BLOG_PER_DAY = 5;
 export const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];

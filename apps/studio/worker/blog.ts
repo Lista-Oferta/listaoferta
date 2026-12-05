@@ -7,21 +7,61 @@
 import { clean, type Env } from "./env";
 import { db } from "./db";
 import { dispatchWorkflow } from "./github";
-import { DEFAULT_BLOG, MAX_BLOG_PER_DAY, type BlogConfig, type Brand } from "../shared/types";
+import { DEFAULT_BLOG, MAX_BLOG_DONE, MAX_BLOG_PER_DAY, MAX_USED_PHOTOS, type BlogConfig, type BlogDone, type Brand } from "../shared/types";
 
-export function sanitizeBlog(b: Partial<BlogConfig>, prev?: BlogConfig): BlogConfig {
+const normTopic = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+/**
+ * "Já criados": junta o que já está gravado com o que chegou (o painel pode estar com uma lista velha,
+ * então nada some por engano). O mesmo assunto aparece 1 vez (a entrada mais completa/nova vence).
+ * Para tirar um item da lista: doneRemove = [assunto] (ex.: "voltar para a fila").
+ */
+function mergeDone(prev: BlogDone[] = [], next: unknown, remove: string[]): BlogDone[] {
+  const clean = (x: unknown): BlogDone | null => {
+    const d = (x ?? {}) as Partial<BlogDone>;
+    const topic = String(d.topic ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+    if (!topic) return null;
+    return {
+      topic,
+      origin: d.origin === "manual" || d.origin === "ia" ? d.origin : "fila",
+      at: typeof d.at === "string" && !Number.isNaN(Date.parse(d.at)) ? d.at : new Date().toISOString(),
+      ...(typeof d.slug === "string" && /^[a-z0-9-]{1,120}$/.test(d.slug) ? { slug: d.slug } : {}),
+      ...(typeof d.title === "string" && d.title.trim() ? { title: d.title.trim().slice(0, 160) } : {}),
+    };
+  };
+  const out = new Map<string, BlogDone>();
+  for (const d of [...prev, ...(Array.isArray(next) ? next : [])].map(clean)) {
+    if (!d) continue;
+    const k = normTopic(d.topic);
+    const old = out.get(k);
+    // pedido novo do mesmo assunto ou a versão com o post pronto (slug) substitui a antiga
+    out.set(k, old ? { ...old, ...d, origin: old.origin, slug: d.slug ?? old.slug, title: d.title ?? old.title } : d);
+  }
+  const rm = new Set(remove.map(normTopic));
+  return [...out.values()].filter((d) => !rm.has(normTopic(d.topic))).sort((a, b) => b.at.localeCompare(a.at)).slice(0, MAX_BLOG_DONE);
+}
+
+export function sanitizeBlog(b: Partial<BlogConfig> & { doneRemove?: unknown }, prev?: BlogConfig): BlogConfig {
   const base = { ...DEFAULT_BLOG, ...(prev ?? {}) };
+  const remove = Array.isArray(b.doneRemove) ? b.doneRemove.map(String) : [];
+  const done = mergeDone(base.done, b.done, remove);
+  const doneSet = new Set(done.map((d) => normTopic(d.topic)));
+  const photos = [...new Set([...(base.usedPhotos ?? []), ...(Array.isArray(b.usedPhotos) ? b.usedPhotos : [])].map(String).filter((u) => /^https:\/\//.test(u)).map((u) => u.slice(0, 400)))];
+  const topics = Array.isArray(b.topics) ? b.topics.map((t) => String(t).replace(/\s+/g, " ").trim().slice(0, 120)).filter(Boolean).slice(0, 60) : base.topics;
   return {
     enabled: typeof b.enabled === "boolean" ? b.enabled : base.enabled,
     days: Array.isArray(b.days) ? [...new Set(b.days.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : base.days,
     hour: b.hour == null ? base.hour : Math.min(23, Math.max(0, Math.round(Number(b.hour)) || 0)),
     perDay: b.perDay == null ? (base.perDay ?? 1) : Math.min(MAX_BLOG_PER_DAY, Math.max(1, Math.round(Number(b.perDay)) || 1)),
-    topics: Array.isArray(b.topics) ? b.topics.map((t) => String(t).replace(/\s+/g, " ").trim().slice(0, 120)).filter(Boolean).slice(0, 60) : base.topics,
+    // assunto que já virou post não volta para a fila (painel aberto com a lista velha); o "voltar para a fila" tira dos criados antes
+    topics: topics.filter((t) => !doneSet.has(normTopic(t))),
     autoTopics: typeof b.autoTopics === "boolean" ? b.autoTopics : base.autoTopics,
     publish: typeof b.publish === "boolean" ? b.publish : base.publish,
     lastRun: typeof b.lastRun === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.lastRun) ? b.lastRun : base.lastRun,
     week: b.week === undefined ? base.week : cleanWeek(b.week),
     runs: Array.isArray(b.runs) ? b.runs.filter((r) => typeof r === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}$/.test(r)).slice(-40) : base.runs,
+    done,
+    usedPhotos: photos.slice(-MAX_USED_PHOTOS),
   };
 }
 

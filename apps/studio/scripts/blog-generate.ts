@@ -12,7 +12,7 @@
  * worker/ai/providers.ts), PEXELS_API_KEY (opcional). Uso: tsx scripts/blog-generate.ts [--force] [--topic="..."] [--dry-run]
  */
 import { existsSync, readFileSync } from "node:fs";
-import { searchPhotos, storePhoto } from "./blog-photos";
+import { photoKeys, searchPhotos, storePhoto } from "./blog-photos";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { textModels, type ModelChoice } from "../worker/ai/providers";
@@ -406,7 +406,9 @@ for (let i = 0; i < 2; i++) {
 
 // ---------- 4. fotos
 const slug = norm(plan.keyword).replace(/\s+/g, "-").slice(0, 80);
-const photos = await searchPhotos([plan.imageQuery, plan.imageQueryAlt], 3, log);
+// nunca repetir foto: as já usadas no blog (lista do Studio, blog.usedPhotos)
+const usedPhotos = new Set<string>(cfg.usedPhotos ?? []);
+const photos = await searchPhotos([plan.imageQuery, plan.imageQueryAlt], 3, log, usedPhotos);
 log(`${photos.length} foto(s)`);
 const stamp = Date.now().toString(36);
 const cover = photos[0] ? await storePhoto(photos[0], `${slug}/${stamp}-capa.webp`, 1200, 630, DRY).catch(() => null) : null;
@@ -445,8 +447,19 @@ if (DRY) {
 const saved = await http<{ slug: string; url: string; words: number }>(`${SITE}/api/feed/blog`, { method: "POST", body: JSON.stringify(payload), token: env("FEED_TOKEN") });
 log(`${payload.status === "publicado" ? "PUBLICADO" : "RASCUNHO"}: ${SITE}${saved.url} (${saved.words} palavras)`);
 
-// tira o assunto usado da fila
-if (queueTopic) {
+// tira o assunto da fila, põe em "Já criados" (com o post) e guarda as fotos usadas (para não repetir)
+{
   const fresh = (await studio<{ brand: Brand }>("marca")).brand.blog ?? cfg;
-  await studio("marca", { method: "PUT", body: JSON.stringify({ blog: { ...fresh, topics: (fresh.topics ?? []).filter((t) => t !== queueTopic) } }) });
+  const used = photos.filter((_, n) => (n === 0 ? !!cover : true)).flatMap(photoKeys);
+  await studio("marca", {
+    method: "PUT",
+    body: JSON.stringify({
+      blog: {
+        ...fresh,
+        topics: queueTopic ? (fresh.topics ?? []).filter((t) => t !== queueTopic) : fresh.topics,
+        done: [{ topic: topic || plan.keyword, origin: queueTopic ? "fila" : inputTopic ? "manual" : "ia", at: new Date().toISOString(), slug: saved.slug ?? slug, title: art.title }],
+        usedPhotos: used,
+      },
+    }),
+  });
 }
