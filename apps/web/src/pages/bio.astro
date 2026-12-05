@@ -18,6 +18,9 @@ interface BioPost {
   old_price: string | null;
   store: string | null;
   published_at: string;
+  kind?: string;
+  /** comparar modelos: todos os modelos da arte */
+  models?: { slug: string; name: string; price: number; store: string }[] | null;
 }
 
 let posts: BioPost[] = [];
@@ -64,7 +67,26 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=300, s
     {posts.length ? (
       <ul class="grid grid-cols-2 gap-3 md:grid-cols-3" data-ga-list="Bio Instagram">
         {posts.map((p) => (
-          <li>
+          <li id={`post-${p.id}`} class="scroll-mt-20">
+            {p.models && p.models.length > 1 ? (
+              <div class="overflow-hidden rounded-2xl border border-brand-100 bg-white">
+                <img src={p.image} alt={p.title} width="540" height="675" loading="lazy" decoding="async" class="aspect-[4/5] w-full bg-paper object-cover" />
+                <div class="p-2.5">
+                  <span class="line-clamp-2 text-[13px] font-medium leading-snug text-brand-900">{p.title}</span>
+                  <span class="mt-0.5 block text-[11px] text-muted">Comparamos {p.models.length} modelos · {when(p.published_at)}</span>
+                  <ul class="mt-2 space-y-1.5" data-ga-list="Bio: comparar modelos">
+                    {p.models.map((m) => (
+                      <li>
+                        <a href={`/produto/${m.slug}?${utm}`} data-ga-item={JSON.stringify({ item_id: m.slug, item_name: m.name.slice(0, 100) })} class="flex items-center justify-between gap-2 rounded-lg bg-brand-900 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-brand-600">
+                          <span class="line-clamp-1">{m.name}</span>
+                          <span class="tnum shrink-0">{Number(m.price).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            ) : (
             <a href={postHref(p, utm)} data-ga-item={JSON.stringify({ item_id: p.slug, item_name: p.title.slice(0, 100) })} class="lift group block overflow-hidden rounded-2xl border border-brand-100 bg-white">
               <img src={p.image} alt={p.title} width="540" height="675" loading="lazy" decoding="async" class="aspect-[4/5] w-full bg-paper object-cover" />
               <span class="block p-2.5">
@@ -77,6 +99,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=300, s
                 <span class="mt-2 block rounded-lg bg-brand-900 py-1.5 text-center text-xs font-bold text-white group-hover:bg-brand-600">{isCoupons(p.slug) ? "Ver cupons" : "Ver oferta"}</span>
               </span>
             </a>
+            )}
           </li>
         ))}
       </ul>

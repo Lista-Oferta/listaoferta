@@ -18,6 +18,8 @@ interface BioPost {
   title: string;
   image: string;
   price: string | null;
+  /** comparar modelos: todos os modelos da arte (a miniatura leva para o post na /bio, com um botão por modelo) */
+  models?: { slug: string }[] | null;
 }
 
 let posts: BioPost[] = [];
@@ -29,7 +31,8 @@ if (db) {
 }
 /** Post de cupons do Studio (endereço "cupons-AAAA-MM-DD"): leva para a página de cupons, onde ficam os códigos. */
 const isCoupons = (slug: string) => /^cupons-\d{4}-\d{2}-\d{2}$/.test(slug);
-const postHref = (p: { id: string; slug: string }, utm: string) => (isCoupons(p.slug) ? `/cupons?post=${p.id}&${utm}` : `/produto/${p.slug}?${utm}`);
+const postHref = (p: { id: string; slug: string; models?: unknown[] | null }, utm: string) =>
+  isCoupons(p.slug) ? `/cupons?post=${p.id}&${utm}` : p.models && p.models.length > 1 ? `/bio?${utm}#post-${p.id}` : `/produto/${p.slug}?${utm}`;
 const utm = "utm_source=instagram&utm_medium=links";
 const s = Object.fromEntries(SOCIAL.map((x) => [x.key, x]));
 
