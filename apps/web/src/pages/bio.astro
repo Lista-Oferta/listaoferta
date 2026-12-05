@@ -27,6 +27,9 @@ if (db) {
   if (error) console.error("[bio]", error.message || error.code);
   posts = (data as BioPost[] | null) ?? [];
 }
+/** Post de cupons do Studio (endereço "cupons-AAAA-MM-DD"): leva para a página de cupons, onde ficam os códigos. */
+const isCoupons = (slug: string) => /^cupons-\d{4}-\d{2}-\d{2}$/.test(slug);
+const postHref = (p: { id: string; slug: string }, utm: string) => (isCoupons(p.slug) ? `/cupons?post=${p.id}&${utm}` : `/produto/${p.slug}?${utm}`);
 const utm = "utm_source=instagram&utm_medium=bio";
 const group = SOCIAL.find((s) => s.key === "facebook-group");
 const when = (d: string) => {
@@ -62,7 +65,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=300, s
       <ul class="grid grid-cols-2 gap-3 md:grid-cols-3" data-ga-list="Bio Instagram">
         {posts.map((p) => (
           <li>
-            <a href={`/produto/${p.slug}?${utm}`} data-ga-item={JSON.stringify({ item_id: p.slug, item_name: p.title.slice(0, 100) })} class="lift group block overflow-hidden rounded-2xl border border-brand-100 bg-white">
+            <a href={postHref(p, utm)} data-ga-item={JSON.stringify({ item_id: p.slug, item_name: p.title.slice(0, 100) })} class="lift group block overflow-hidden rounded-2xl border border-brand-100 bg-white">
               <img src={p.image} alt={p.title} width="540" height="675" loading="lazy" decoding="async" class="aspect-[4/5] w-full bg-paper object-cover" />
               <span class="block p-2.5">
                 <span class="line-clamp-2 text-[13px] font-medium leading-snug text-brand-900">{p.title}</span>
@@ -70,8 +73,8 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=300, s
                   {p.price && <span class="tnum font-display font-bold text-brand-900">{p.price}</span>}
                   {p.old_price && <span class="tnum text-[11px] text-muted line-through">{p.old_price}</span>}
                 </span>
-                <span class="mt-0.5 block text-[11px] text-muted">{p.store ? `${p.store} · ` : ""}{when(p.published_at)}</span>
-                <span class="mt-2 block rounded-lg bg-brand-900 py-1.5 text-center text-xs font-bold text-white group-hover:bg-brand-600">Ver oferta</span>
+                <span class="mt-0.5 block text-[11px] text-muted">{p.store && !isCoupons(p.slug) ? `${p.store} · ` : ""}{when(p.published_at)}</span>
+                <span class="mt-2 block rounded-lg bg-brand-900 py-1.5 text-center text-xs font-bold text-white group-hover:bg-brand-600">{isCoupons(p.slug) ? "Ver cupons" : "Ver oferta"}</span>
               </span>
             </a>
           </li>

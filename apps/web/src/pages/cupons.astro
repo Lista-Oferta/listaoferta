@@ -3,6 +3,7 @@ import Base from "../layouts/Base.astro";
 import CouponCard from "../components/CouponCard.astro";
 import CouponModal from "../components/CouponModal.astro";
 import { getCoupons } from "../lib/catalog";
+import { publicDb } from "../lib/db";
 import { toJsonLd } from "../lib/jsonld";
 import { breadcrumbLd, collectionLd } from "../lib/schema";
 
@@ -23,7 +24,21 @@ const current = storeSlug ? byStore.get(storeSlug) : undefined;
 
 const inStore = storeSlug ? all.filter((c) => c.stores?.slug === storeSlug) : all;
 const withCode = inStore.filter((c) => !!c.code).length;
-const coupons = inStore.filter((c) => (type === "codigo" ? !!c.code : type === "oferta" ? !c.code : true));
+const filtered = inStore.filter((c) => (type === "codigo" ? !!c.code : type === "oferta" ? !c.code : true));
+
+// Vindo do post de cupons do Instagram (/cupons?post={id}): os mesmos cupons da arte aparecem primeiro
+const postId = Astro.url.searchParams.get("post");
+let fromPost: typeof all = [];
+if (postId && /^[0-9a-f-]{36}$/i.test(postId)) {
+  const db = publicDb();
+  const { data } = db ? await db.rpc("bio_post_coupons" as never, { p_id: postId } as never) : { data: null };
+  const keys = ((data as { store_slug: string; code: string | null; title: string }[] | null) ?? []);
+  const norm = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
+  fromPost = keys
+    .map((k) => all.find((c) => c.stores?.slug === k.store_slug && (k.code ? norm(c.code) === norm(k.code) : norm(c.title) === norm(k.title))))
+    .filter((c, i, a): c is (typeof all)[number] => !!c && a.indexOf(c) === i);
+}
+const coupons = filtered.filter((c) => !fromPost.includes(c));
 
 const title = current ? `Cupons ${current.name}: códigos de desconto válidos | ListaOferta` : "Cupons de desconto válidos hoje | ListaOferta";
 const description = current
@@ -45,7 +60,7 @@ const couponsCrumbs = breadcrumbLd([{ name: "Início", url: "/" }, { name: "Cupo
 Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=1800, stale-while-revalidate=3600");
 ---
 
-<Base title={title} description={description} canonical={new URL(storeSlug ? `/cupons?loja=${storeSlug}` : "/cupons", Astro.site).href} noindex={!!type}>
+<Base title={title} description={description} canonical={new URL(storeSlug ? `/cupons?loja=${storeSlug}` : "/cupons", Astro.site).href} noindex={!!type || !!postId}>
   <script type="application/ld+json" slot="head" set:html={toJsonLd(couponsCrumbs)} />
   {!storeSlug && !type && <script type="application/ld+json" slot="head" set:html={toJsonLd(couponsLd)} />}
   <section class="hero-grid text-white">
@@ -114,6 +129,18 @@ Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=1800,
           Filtrar{activeFilters > 0 && <span class="rounded-full bg-accent-500 px-1.5 text-[11px] text-brand-900">{activeFilters}</span>}
         </button>
       </div>
+      {fromPost.length > 0 && (
+        <div class="mb-6 rounded-2xl border-2 border-accent-500 bg-accent-50/40 p-4">
+          <h2 class="mb-1 text-lg font-extrabold text-brand-900">Cupons do nosso post</h2>
+          <p class="mb-3 text-sm text-muted">Os mesmos cupons da arte que você viu. Toque em revelar para ver o código e ir à loja.</p>
+          <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {fromPost.map((c) => <CouponCard coupon={c} />)}
+          </div>
+        </div>
+      )}
+      {postId && fromPost.length === 0 && (
+        <p class="mb-4 rounded-xl bg-brand-50 p-3 text-sm text-muted">Os cupons daquele post já acabaram. Veja abaixo os cupons válidos hoje.</p>
+      )}
       {
         coupons.length === 0 ? (
           <p class="py-16 text-center text-muted">Nenhum cupom com esses filtros no momento.</p>
