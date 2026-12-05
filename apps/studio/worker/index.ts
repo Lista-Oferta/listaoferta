@@ -28,13 +28,13 @@ import { clean, type Env } from "./env";
 import { sourceFor, type SuggestOpts } from "./sources";
 import { discover, metaConfigured, publishFacebook, publishInstagram } from "./meta";
 import { dispatchRoutines, dispatchWorkflow } from "./github";
-import { blogRun, sanitizeBlog, siteBlog } from "./blog";
+import { blogRun, sanitizeBlog, siteBlog, siteFeed } from "./blog";
 import { fullCaption } from "../shared/caption";
 import { linkCheck } from "../shared/link-check";
 import { livePrice } from "../shared/live-price";
 import { clampCopy, ruleCopy } from "../shared/copy-rules";
 import { finalizeCopy } from "../shared/disclaimers";
-import { autoSlots, FORMATS, KINDS, MAX_AUTO_SLOTS, STYLES, TARGETS, type AutoSlot, type WeekCell, type Brand, type Format, type Post, type PostCopy, type PostExtra, type PostKind, type PublishResult, type SourceProduct, type StyleKey, type Target } from "../shared/types";
+import { autoSlots, FORMATS, KINDS, MAX_AUTO_SLOTS, STYLES, TARGETS, type AutoSlot, type WeekCell, type Brand, type Format, type Post, type PostCopy, type PostExtra, type PostKind, type PublishResult, type SourceProduct, type StyleKey, type Target, STORE_CHOICES } from "../shared/types";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const bad = (msg: string, status = 400) => json({ error: msg }, status);
@@ -145,7 +145,7 @@ async function pickFor(kind: PostKind, c: SourceProduct, src: ReturnType<typeof 
   return { ok: true, product: p, similar: [] };
 }
 
-async function createPost(env: Env, brand: Brand, opts: { link?: string; auto?: boolean; format: Format; origin: "manual" | "auto"; style?: StyleKey; slot?: number | null; autoPublish?: boolean; kind?: PostKind; alsoStory?: boolean }) {
+async function createPost(env: Env, brand: Brand, opts: { link?: string; auto?: boolean; format: Format; origin: "manual" | "auto"; style?: StyleKey; slot?: number | null; autoPublish?: boolean; kind?: PostKind; alsoStory?: boolean; store?: string }) {
   const kind = opts.kind ?? "oferta";
   const src = sourceFor(brand, clean(env.FEED_TOKEN));
   let product: SourceProduct | null = null;
@@ -173,7 +173,9 @@ async function createPost(env: Env, brand: Brand, opts: { link?: string; auto?: 
     // Variedade de lojas (autoStorePlan): 1 KaBuM por dia, os outros posts de lojas diferentes (adidas, Friopeças...)
     const base = { minDiscount: kind === "oferta" ? (brand.auto.minDiscount ?? 25) : 0, minPrice: brand.auto.minPrice ?? 30, exclude, limit: kind === "oferta" ? 6 : 3, ...(kind === "comparar-lojas" ? { minStores: 2 } : {}) };
     // comparações: direto nos destaques (o revezamento de lojas faria buscas demais com o filtro de 2+ lojas)
-    const plan: Partial<SuggestOpts>[] = kind === "oferta" ? await autoStorePlan(env, brand.id) : [{ source: "destaques" }, {}];
+    let plan: Partial<SuggestOpts>[] = kind === "oferta" ? await autoStorePlan(env, brand.id) : [{ source: "destaques" }, {}];
+    // horário com loja fixa: primeiro só essa loja (destaques e maiores descontos dela); se não houver nada bom, cai no plano normal
+    if (opts.store) plan = [{ source: "destaques", stores: [opts.store] }, { source: "loja", stores: [opts.store] }, { stores: [opts.store] }, ...plan];
     // prazo: a Cloudflare corta pedidos longos e o painel espera; passou de 40 s, tenta só o plano geral
     const deadline = Date.now() + 40_000;
     for (const [n, step] of plan.entries()) {
@@ -300,6 +302,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
           publish: !!x.publish,
           kind: x.kind === "variado" || isKind(x.kind) ? x.kind : "variado",
           ...(x.story && x.format === "reels" ? { story: true } : {}),
+          ...(typeof x.store === "string" && STORE_CHOICES.some((c) => c.slug === x.store) ? { store: x.store } : {}),
         }));
         // plano da semana: dia (0–6) → uma célula por horário (tipo e formato próprios, ou "off")
         let week: Record<string, WeekCell[]> | undefined;
@@ -343,6 +346,20 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const len = Number(res.headers.get("content-length") ?? 0);
     if (len > 10_000_000) return bad("Imagem grande demais", 413);
     return new Response(res.body, { headers: { "Content-Type": type, "Cache-Control": "private, max-age=86400" } });
+  }
+
+  // ---- Destaques Amazon (curadoria por links, guardada no site): listar, adicionar, pausar, apagar
+  if (parts[0] === "amazon") {
+    const brand = await getBrand(env);
+    const asin = /^[A-Z0-9]{10}$/.test(parts[1] ?? "") ? parts[1]! : "";
+    try {
+      if (!parts[1] && req.method === "GET") return json(await siteFeed(env, brand, "amazon"));
+      if (!parts[1] && req.method === "POST") return json(await siteFeed(env, brand, "amazon", { method: "POST", body: JSON.stringify(await body()) }), 201);
+      if (asin && req.method === "PATCH") return json(await siteFeed(env, brand, `amazon?asin=${asin}`, { method: "PATCH", body: JSON.stringify(await body()) }));
+      if (asin && req.method === "DELETE") return json(await siteFeed(env, brand, `amazon?asin=${asin}`, { method: "DELETE" }));
+    } catch (e) {
+      return bad((e as Error).message, 422);
+    }
   }
 
   // ---- blog automático: lista (do site), gerar agora, publicar/tirar do ar
@@ -632,11 +649,11 @@ async function autoRun(env: Env, force = false): Promise<{ skipped?: string; cre
   const slots = autoSlots(brand.auto);
   const created: string[] = [];
   let error: string | undefined;
-  const make = async (format: Format, slot: number | null, autoPublish: boolean, kind: PostKind = "oferta", alsoStory = false) => {
+  const make = async (format: Format, slot: number | null, autoPublish: boolean, kind: PostKind = "oferta", alsoStory = false, store?: string) => {
     // se o tipo pedido não tiver candidato (ex.: nenhum produto com diferença entre lojas), vira oferta simples
     for (const k of kind === "oferta" ? (["oferta"] as const) : ([kind, "oferta"] as const)) {
       try {
-        const { post } = await createPost(env, brand, { auto: true, format, origin: "auto", slot, autoPublish, kind: k, alsoStory });
+        const { post } = await createPost(env, brand, { auto: true, format, origin: "auto", slot, autoPublish, kind: k, alsoStory, store });
         created.push(post.id);
         return;
       } catch (e) {
@@ -663,7 +680,7 @@ async function autoRun(env: Env, force = false): Promise<{ skipped?: string; cre
     if (cell?.kind === "off") continue;
     const fmt = cell?.format ?? s.format;
     const alsoStory = fmt === "reels" && (cell?.format ? !!cell.story : !!s.story);
-    await make(fmt, s.i, s.publish, cell && cell.kind !== "variado" ? cell.kind : slotKind(brand, slots, s.i), alsoStory);
+    await make(fmt, s.i, s.publish, cell && cell.kind !== "variado" ? cell.kind : slotKind(brand, slots, s.i), alsoStory, s.store);
   }
   // a arte e o "aprovar e publicar sozinho" ficam com o GitHub Actions (scripts/auto-render.tsx),
   // acionado aqui na hora: o agendamento do próprio GitHub atrasa horas

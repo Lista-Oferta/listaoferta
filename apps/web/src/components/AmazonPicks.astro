@@ -1,0 +1,52 @@
+---
+import type { AmazonPick } from "../lib/amazon";
+
+/**
+ * Destaques Amazon: curadoria manual (links do Amazon Associados cadastrados no Studio).
+ * Sem preço: a regra do Associados só permite preço vindo da API oficial; o preço aparece na Amazon.
+ */
+interface Props {
+  picks: AmazonPick[];
+}
+const { picks } = Astro.props;
+---
+
+{
+  picks.length > 0 && (
+    <section class="bg-[#232f3e] py-8 text-white md:py-10" aria-labelledby="h-amazon">
+      <div class="mx-auto max-w-7xl px-4">
+        <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="h-amazon" class="flex items-center gap-2 text-xl font-extrabold md:text-2xl">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FF9900" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M3 15c5 4 13 4 18 0" /><path d="m17 13 4 2-1 4" /></svg>
+              Destaques Amazon
+            </h2>
+            <p class="text-sm text-white/70">Seleção da equipe ListaOferta. Confira o preço e o frete na Amazon.</p>
+          </div>
+        </div>
+        <ul class="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:thin] md:mx-0 md:px-0" data-ga-list="Destaques Amazon">
+          {picks.map((p) => (
+            <li class="w-44 shrink-0 snap-start sm:w-52">
+              <a
+                href={`/go/a/${p.asin}`}
+                rel="sponsored nofollow noopener"
+                target="_blank"
+                data-ga-store="Amazon"
+                class="group flex h-full flex-col overflow-hidden rounded-2xl bg-white text-brand-900 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"
+              >
+                <span class="flex aspect-square items-center justify-center bg-white p-3">
+                  {p.image && <img src={p.image} alt={p.title} loading="lazy" decoding="async" referrerpolicy="no-referrer" class="max-h-full max-w-full object-contain" />}
+                </span>
+                <span class="flex flex-1 flex-col gap-2 border-t border-slate-100 p-3">
+                  <span class="line-clamp-3 text-sm font-semibold leading-snug">{p.title}</span>
+                  <span class="mt-auto rounded-full bg-[#FF9900] px-3 py-1.5 text-center text-xs font-bold text-[#131921] group-hover:bg-[#f08804]">Ver preço na Amazon</span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p class="mt-2 text-[11px] text-white/50">Como associado da Amazon, ganhamos com compras qualificadas. Oferta válida enquanto durarem os estoques.</p>
+      </div>
+    </section>
+  )
+}
