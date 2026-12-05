@@ -59,6 +59,15 @@ export default function Queue({ onOpen }: { onOpen: (id: string) => void }) {
                 ) : p.product.image ? (
                   <img src={p.product.image} alt="" className="h-2/3 w-2/3 object-contain opacity-80" loading="lazy" referrerPolicy="no-referrer" />
                 ) : null}
+                {/* Reels: mostra se o vídeo já existe (passe o mouse para ver) */}
+                {p.format === "reels" && p.video_url && (
+                  <video src={p.video_url} poster={p.images[0]} muted loop playsInline preload="none" className="absolute inset-0 h-full w-full object-cover opacity-0 transition hover:opacity-100" onMouseEnter={(e) => void e.currentTarget.play().catch(() => {})} onMouseLeave={(e) => e.currentTarget.pause()} />
+                )}
+                {p.format === "reels" && (
+                  <span className={`absolute bottom-3 left-3 rounded-full px-2 py-0.5 text-xs font-semibold ${p.video_url ? "bg-emerald-600 text-white" : "bg-amber-400 text-amber-950"}`}>
+                    {p.video_url ? "▶ vídeo pronto" : p.status === "agendado" ? "gerando vídeo…" : "Reels sem vídeo"}
+                  </span>
+                )}
               </div>
               <div className="space-y-1 p-4">
                 <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${BADGE[p.status]}`}>{p.status}</span>

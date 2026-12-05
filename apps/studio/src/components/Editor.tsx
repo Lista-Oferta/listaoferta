@@ -63,6 +63,33 @@ export default function Editor({ id, brand, ai, onClose, onOpen }: { id: string;
     });
   }, [id]);
 
+  // Reels: enquanto o vídeo é gerado no GitHub (2 a 5 min), consulta o post a cada 15 s e mostra o vídeo
+  // assim que chega (e o resultado da publicação, quando ele estava na fila para publicar sozinho).
+  // waitVideo guarda a URL do vídeo que existia ao pedir (null = não tinha): espera uma URL diferente.
+  const [waitVideo, setWaitVideo] = useState<string | null | undefined>(undefined);
+  const waiting = !!post && post.format === "reels" && (waitVideo !== undefined || (post.status === "agendado" && !post.video_url));
+  useEffect(() => {
+    if (!waiting || !post) return;
+    const started = Date.now();
+    const t = setInterval(async () => {
+      const { post: p } = await api.post(post.id).catch(() => ({ post: null as Post | null }));
+      if (!p) return;
+      const arrived = !!p.video_url && p.video_url !== (waitVideo ?? null);
+      if (arrived || p.status !== post.status || Date.now() - started > 12 * 60_000) {
+        setPost(p);
+        setWaitVideo(undefined);
+        if (arrived) setMsg({ ok: true, text: p.status === "publicado" ? "Vídeo pronto e Reels publicado!" : "Vídeo do Reels pronto." });
+      }
+    }, 15_000);
+    return () => clearInterval(t);
+  }, [waiting, post?.id, post?.status, waitVideo]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Pede o vídeo ao GitHub (salva texto e estilo antes: o vídeo usa o que está gravado). */
+  const requestVideo = async (p: Post) => {
+    await api.genVideo(p.id);
+    setWaitVideo(p.video_url ?? null);
+  };
+
   // carrega foto, logos e fundo (data URLs) quando o post ou o fundo mudam
   useEffect(() => {
     if (!post) return;
@@ -133,7 +160,10 @@ export default function Editor({ id, brand, ai, onClose, onOpen }: { id: string;
       }
       p = (await api.update(post.id, { status: "aprovado" })).post;
       setPost(p);
-      setMsg({ ok: true, text: "Aprovado. Imagens salvas e prontas para publicar (ou baixar)." });
+      if (p.format === "reels" && !p.video_url) {
+        await requestVideo(p);
+        setMsg({ ok: true, text: "Aprovado. O vídeo do Reels está sendo gerado (2 a 5 min) e aparece aqui sozinho. Pode clicar em Publicar já: ele sai assim que o vídeo ficar pronto." });
+      } else setMsg({ ok: true, text: "Aprovado. Imagens salvas e prontas para publicar (ou baixar)." });
     });
 
   const download = () =>
@@ -160,7 +190,9 @@ export default function Editor({ id, brand, ai, onClose, onOpen }: { id: string;
       const { post: p } = await api.publish(post.id, pending, at);
       setPost(p);
       setMsg(
-        p.status === "agendado"
+        p.status === "agendado" && p.format === "reels" && !p.video_url
+          ? { ok: true, text: "Gerando o vídeo (2 a 5 min). O Reels é publicado sozinho assim que ficar pronto; pode fechar esta tela." }
+          : p.status === "agendado"
           ? { ok: true, text: `Agendado para ${new Date(p.scheduled_at!).toLocaleString("pt-BR")}.` }
           : p.status === "publicado"
             ? { ok: true, text: "Publicado!" }
@@ -225,7 +257,12 @@ export default function Editor({ id, brand, ai, onClose, onOpen }: { id: string;
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_420px]">
         {/* Prévia */}
         <div className={`grid gap-4 ${svgs.length > 1 ? "sm:grid-cols-3" : ""}`}>
-          {svgs.length ? (
+          {format === "reels" && post.format === "reels" && post.video_url ? (
+            <div className="mx-auto w-full max-w-sm space-y-2">
+              <video key={post.video_url} src={post.video_url} poster={post.images[0]} controls playsInline loop autoPlay muted className="w-full rounded-xl bg-black shadow-lg" />
+              <p className="text-center text-xs text-slate-500">Vídeo do Reels (sem som; a trilha é escolhida no Instagram, se quiser)</p>
+            </div>
+          ) : svgs.length ? (
             svgs.map((s, n) => (
               <img
                 key={n}
@@ -244,24 +281,30 @@ export default function Editor({ id, brand, ai, onClose, onOpen }: { id: string;
           {format === "reels" && (
             <div className="card space-y-3">
               <span className="label">Vídeo do Reels</span>
-              {post.video_url && post.format === "reels" ? (
-                <video src={post.video_url} controls playsInline className="mx-auto w-full max-w-[220px] rounded-xl shadow" />
+              {waiting ? (
+                <p className="flex items-center gap-2 text-sm text-amber-800">
+                  <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-amber-600 border-t-transparent" />
+                  Gerando o vídeo no GitHub (2 a 5 min). Ele aparece aqui sozinho.
+                </p>
+              ) : post.video_url && post.format === "reels" ? (
+                <p className="text-sm text-emerald-700">✓ Vídeo pronto (ao lado). Se mudar texto, estilo ou cor, gere de novo.</p>
               ) : (
                 <p className="text-sm text-slate-600">
-                  A prévia ao lado é a capa (o fim da animação). O vídeo animado é gerado no GitHub em 2–5 min; nos posts automáticos ele sai sozinho.
+                  Ainda sem vídeo. Ele é gerado sozinho ao Aprovar ou ao Publicar (2 a 5 min no GitHub); a prévia ao lado é a capa (o fim da animação).
                 </p>
               )}
               <button
                 className="btn-ghost"
-                disabled={!!busy}
+                disabled={!!busy || waiting}
                 onClick={async () => {
                   setBusy("video");
                   setMsg(null);
                   try {
                     // salva o texto/estilo antes (o vídeo usa o que está gravado)
-                    await api.update(post.id, { copy, style, format, colors });
-                    await api.genVideo(post.id);
-                    setMsg({ ok: true, text: "Vídeo pedido. Ele fica pronto em 2–5 min; reabra o post para ver." });
+                    const { post: p } = await api.update(post.id, { copy, style, format, colors });
+                    setPost(p);
+                    await requestVideo(p);
+                    setMsg({ ok: true, text: "Vídeo pedido. Ele fica pronto em 2 a 5 min e aparece aqui sozinho." });
                   } catch (e) {
                     setMsg({ ok: false, text: (e as Error).message });
                   } finally {
@@ -390,7 +433,7 @@ export default function Editor({ id, brand, ai, onClose, onOpen }: { id: string;
                   <input type="datetime-local" className="field" value={when} onChange={(ev) => setWhen(ev.target.value)} />
                 </label>
                 <button className="btn-accent w-full" disabled={!!busy || !canPublish || !pending.length} onClick={publish}>
-                  {busy === "publicar" ? "Publicando…" : when ? "Agendar" : "Publicar agora"}
+                  {busy === "publicar" ? "Publicando…" : post.format === "reels" && !post.video_url ? (when ? "Agendar (gera o vídeo antes)" : "Publicar (gera o vídeo e publica sozinho)") : when ? "Agendar" : "Publicar agora"}
                 </button>
                 {!canPublish && <p className="text-xs text-slate-500">Aprove o post antes (gera as imagens em JPEG).</p>}
               </>

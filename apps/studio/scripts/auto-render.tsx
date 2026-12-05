@@ -61,7 +61,8 @@ if (ONLY) {
 }
 
 const { posts } = await call<{ posts: Post[] }>("posts?status=aguardando");
-const todo = posts.filter((p) => p.origin === "auto" && !p.images.length);
+// sem arte, ou Reels ainda sem vídeo (o vídeo falhou numa rodada anterior: tenta de novo)
+const todo = posts.filter((p) => p.origin === "auto" && (!p.images.length || (p.format === "reels" && !p.video_url)));
 console.log(`[auto] ${todo.length} post(s) automático(s) sem arte`);
 
 let failed = 0;
