@@ -32,6 +32,7 @@ export const api = {
   create: (b: { link?: string; auto?: boolean; format: Format; style?: StyleKey; kind?: PostKind }) => call<{ post: Post; copyBy: "ia" | "regras" }>("posts", { method: "POST", body: JSON.stringify(b) }),
   update: (id: string, b: Partial<Post>) => call<{ post: Post }>(`posts/${id}`, { method: "PATCH", body: JSON.stringify(b) }),
   regenCopy: (id: string) => call<{ post: Post; copyBy: "ia" | "regras" }>(`posts/${id}/textos`, { method: "POST" }),
+  recreate: (id: string) => call<{ post: Post; copyBy: "ia" | "regras" }>(`posts/${id}/recriar`, { method: "POST" }),
   genVideo: (id: string) => call<{ ok: true }>(`posts/${id}/video`, { method: "POST" }),
   background: (id: string) => call<{ post: Post }>(`posts/${id}/fundo`, { method: "POST" }),
   uploadImage: (id: string, n: number, img: Blob) => call<{ post: Post }>(`posts/${id}/imagens/${n}`, { method: "PUT", body: img, headers: { "Content-Type": img.type || "image/png" } }),

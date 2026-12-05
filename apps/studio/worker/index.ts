@@ -513,6 +513,19 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       }
       return json({ post: await publishPost(env, brand, post, targets) });
     }
+    // Recriar: mesmo produto, tipo, formato e estilo, com o preço e o estoque de agora na loja (ex.: "o preço subiu").
+    // O post antigo vai para descartado; o novo nasce como rascunho para você revisar e aprovar.
+    if (parts[2] === "recriar" && req.method === "POST") {
+      if (post.status === "publicado") return bad("Este post já foi publicado.", 409);
+      const kind = post.kind ?? "oferta";
+      try {
+        const r = await createPost(env, brand, { link: kind === "cupons" ? undefined : post.product_ref, format: post.format, origin: "manual", style: post.style, kind });
+        await d.update<Post>("studio_posts", `id=eq.${post.id}`, { status: "descartado" });
+        return json(r, 201);
+      } catch (e) {
+        return bad((e as Error).message, (e as { status?: number }).status ?? 500);
+      }
+    }
     // Reels: o vídeo é gerado no GitHub Actions (scripts/auto-render.tsx); aqui pede a geração e recebe o MP4
     if (parts[2] === "video" && req.method === "POST") {
       if (post.format !== "reels") return bad("Só posts no formato Reels têm vídeo.", 409);

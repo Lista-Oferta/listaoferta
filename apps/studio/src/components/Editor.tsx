@@ -34,7 +34,7 @@ function Field({ label, value, max, onChange, area }: { label: string; value: st
   );
 }
 
-export default function Editor({ id, brand, ai, onClose }: { id: string; brand: Brand; ai: { copy: boolean; background: boolean }; onClose: () => void }) {
+export default function Editor({ id, brand, ai, onClose, onOpen }: { id: string; brand: Brand; ai: { copy: boolean; background: boolean }; onClose: () => void; onOpen?: (id: string) => void }) {
   const [post, setPost] = useState<Post | null>(null);
   const [copy, setCopy] = useState<PostCopy | null>(null);
   const [style, setStyle] = useState<StyleKey>("tecnologico");
@@ -199,7 +199,28 @@ export default function Editor({ id, brand, ai, onClose }: { id: string; brand: 
         <button className="btn-accent" onClick={approve} disabled={!!busy || !svgs.length}>{busy === "aprovar" ? "Aprovando…" : "Aprovar"}</button>
       </div>
       {msg && <p className={`rounded-xl p-3 text-sm ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>{msg.text}</p>}
-      {post.error && <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800">{post.error}</p>}
+      {post.error && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">
+          <p className="min-w-0 flex-1">{post.error}</p>
+          {/* preço subiu, produto mudou ou saiu de estoque: cria de novo com os dados de agora da loja */}
+          {post.status === "erro" && /crie o post de novo|preço subiu|estoque|saiu da loja/i.test(post.error) && (
+            <button
+              className="btn-dark shrink-0"
+              disabled={!!busy}
+              onClick={() =>
+                run("recriar", async () => {
+                  const { post: p } = await api.recreate(post.id);
+                  setMsg({ ok: true, text: "Post recriado com o preço de agora. Revise e aprove." });
+                  if (onOpen) onOpen(p.id);
+                  else setPost(p);
+                })
+              }
+            >
+              {busy === "recriar" ? "Recriando…" : "Recriar"}
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_420px]">
         {/* Prévia */}
