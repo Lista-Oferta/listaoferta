@@ -14,6 +14,8 @@ export interface Env {
   LOMADEE_CHANNEL: string;
   /** Awin (opcional): sem estes valores a rede fica desligada. */
   AWIN_PUBLISHER_ID?: string;
+  /** Conta CNPJ (MEI): tem prioridade sobre a AWIN_PUBLISHER_ID nas lojas aprovadas nas duas. Mesmo token. */
+  AWIN_PUBLISHER_ID_MEI?: string;
   AWIN_API_TOKEN?: string;
   /** Rakuten (opcional) */
   RAKUTEN_CLIENT_ID?: string;
