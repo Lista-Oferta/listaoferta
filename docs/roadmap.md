@@ -173,6 +173,7 @@ Hoje basta uma palavra casar. O novo classificador soma sinais e escolhe a categ
 - [x] **Awin integrada (29/11/2026).** Publisher 3170705.
   - Lojas e cupons: Worker `listaoferta-ingest`, nos crons de sincronização.
   - Produtos: feeds CSV via GitHub Actions (`.github/workflows/awin-feeds.yml`, todo dia às 05:00 UTC), com o script `apps/ingest/scripts/awin-feeds.ts`. Teste sem gravar: `pnpm --filter @listaoferta/ingest awin:feeds -- --dry-run --feed=<id>`.
+  - **Duas contas (06/12/2026):** CNPJ/MEI 3179191 tem prioridade sobre a PF 3170705, loja por loja; a loja passa para o CNPJ sozinha quando for aprovada lá. O token da API é o mesmo; a chave de feeds é por conta (`AWIN_FEED_KEY` e `AWIN_FEED_KEY_MEI`, segredos do GitHub). Sem a chave do CNPJ, os produtos vêm só da PF.
   - Entram só as lojas aprovadas. Pedir afiliação em Anunciantes → Juntar-se a programas, filtro Brasil.
   - **Poucos anunciantes BR têm feed de produtos** (7 em 29/11/2026). Os grandes (Samsung, Kabum…) podem só ter cupons e links, ou liberar o feed depois da aprovação.
 - [ ] Deduplicar lojas presentes em duas redes (ex.: mesma loja na Lomadee e na Awin).

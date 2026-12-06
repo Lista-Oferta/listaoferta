@@ -37,8 +37,10 @@ jobs:
           SUPABASE_URL: https://bcavddmyxkodslzhlnzl.supabase.co
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           AWIN_PUBLISHER_ID: "3170705"
+          AWIN_PUBLISHER_ID_MEI: "3179191"
           AWIN_API_TOKEN: ${{ secrets.AWIN_API_TOKEN }}
           AWIN_FEED_KEY: ${{ secrets.AWIN_FEED_KEY }}
+          AWIN_FEED_KEY_MEI: ${{ secrets.AWIN_FEED_KEY_MEI }}
           FEEDS: ${{ github.event.inputs.feeds }}
         run: |
           # só números separados por espaço (evita injetar outros argumentos)

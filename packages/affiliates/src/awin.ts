@@ -12,7 +12,8 @@ import { decodeEntities, normalizeGtin, parseDiscount, slugify } from "./util";
 export interface AwinConfig {
   /** Token pessoal da API (Conta → Credenciais da API). */
   apiToken: string;
-  publisherId: string;
+  /** Contas (publisher) em ordem de prioridade: loja ou cupom presente em mais de uma fica com a primeira. */
+  publisherIds: string[];
   /** Região dos programas (padrão BR). */
   region?: string;
   fetchImpl?: typeof fetch;
@@ -70,10 +71,12 @@ export function createAwinAdapter(config: AwinConfig): AffiliateAdapter {
     offerPaging: false,
 
     async fetchStores(): Promise<NormalizedStore[]> {
-      const list = await call<AwinProgramme[]>(
-        `/publishers/${config.publisherId}/programmes?relationship=joined&countryCode=${region}`,
-      );
-      return list
+      const byId = new Map<number, AwinProgramme>();
+      for (const id of config.publisherIds) {
+        const list = await call<AwinProgramme[]>(`/publishers/${id}/programmes?relationship=joined&countryCode=${region}`);
+        for (const p of list) if (!byId.has(p.id)) byId.set(p.id, p);
+      }
+      return [...byId.values()]
         .filter((p) => !p.status || p.status === "Active")
         .map((p) => {
           const name = awinStoreName(p.name);
@@ -94,10 +97,10 @@ export function createAwinAdapter(config: AwinConfig): AffiliateAdapter {
     },
 
     async fetchCoupons(): Promise<NormalizedCoupon[]> {
-      const out: NormalizedCoupon[] = [];
-      for (let page = 1; page <= 25; page++) {
+      const out = new Map<string, NormalizedCoupon>();
+      for (const publisherId of config.publisherIds) for (let page = 1; page <= 25; page++) {
         const res = await call<{ data: AwinPromotion[]; pagination: { total: number; pageSize: number } }>(
-          `/publisher/${config.publisherId}/promotions`,
+          `/publisher/${publisherId}/promotions`,
           {
             method: "POST",
             body: JSON.stringify({
@@ -108,8 +111,9 @@ export function createAwinAdapter(config: AwinConfig): AffiliateAdapter {
         );
         for (const p of res.data ?? []) {
           const link = p.urlTracking || p.url;
-          if (!link) continue;
-          out.push({
+          // o link leva a conta: o mesmo cupom em duas contas fica com o da prioritária
+          if (!link || out.has(String(p.promotionId))) continue;
+          out.set(String(p.promotionId), {
             network: NETWORK,
             networkStoreId: String(p.advertiser.id),
             externalId: String(p.promotionId),
@@ -124,7 +128,7 @@ export function createAwinAdapter(config: AwinConfig): AffiliateAdapter {
         }
         if (!res.data?.length || page * 200 >= (res.pagination?.total ?? 0)) break;
       }
-      return out;
+      return [...out.values()];
     },
   };
 }

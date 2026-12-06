@@ -35,7 +35,7 @@ function adapters(env: Env): Record<string, AffiliateAdapter> {
   };
   // Awin: lojas e cupons aqui; produtos via feeds no GitHub Actions (scripts/awin-feeds.ts)
   if (clean(env.AWIN_API_TOKEN) && clean(env.AWIN_PUBLISHER_ID)) {
-    list.awin = createAwinAdapter({ apiToken: clean(env.AWIN_API_TOKEN), publisherId: clean(env.AWIN_PUBLISHER_ID) });
+    list.awin = createAwinAdapter({ apiToken: clean(env.AWIN_API_TOKEN), publisherIds: [clean(env.AWIN_PUBLISHER_ID_MEI), clean(env.AWIN_PUBLISHER_ID)].filter(Boolean) });
   }
   // Rakuten: lojas (parcerias ativas), cupons e produtos (Product Search API, paginado)
   if (clean(env.RAKUTEN_CLIENT_ID) && clean(env.RAKUTEN_CLIENT_SECRET) && clean(env.RAKUTEN_ACCOUNT_ID)) {
