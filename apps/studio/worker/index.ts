@@ -230,7 +230,8 @@ async function publishPost(env: Env, brand: Brand, post: Post, targets: Target[]
   const d = db(env);
   // Regra: só publica se a oferta ainda existir (busca o produto de novo no site e confere site + loja)
   // cupons da semana: não tem produto (os cupons já vêm só os ativos, com mais de 2 dias de validade)
-  const fresh = post.kind === "cupons" ? post.product : await sourceFor(brand, clean(env.FEED_TOKEN)).fromLink(post.product_ref).catch(() => null);
+  const src = sourceFor(brand, clean(env.FEED_TOKEN));
+  const fresh = post.kind === "cupons" ? post.product : await src.fromLink(post.product_ref).catch(() => null);
   const check = post.kind === "cupons" ? ({ ok: true, product: post.product, changed: false } as const) : fresh ? await verifyAtStore(fresh) : ({ ok: false, reason: "o produto não está mais no site" } as const);
   const block = async (reason: string) => {
     const [saved] = await d.update<Post>("studio_posts", `id=eq.${post.id}`, { status: "erro", error: `Não publicado: ${reason}.` });
@@ -238,9 +239,22 @@ async function publishPost(env: Env, brand: Brand, post: Post, targets: Target[]
   };
   if (!check.ok) return block(check.reason);
   // Regra: o preço da arte não pode estar abaixo do preço atual da loja (+1% de folga)
+  // comparar modelos: o preço em destaque é o do modelo MAIS BARATO ("a partir de"), não o do produto principal;
+  // cada modelo é conferido com o próprio preço na arte
+  const models = post.kind === "comparar-modelos" ? (post.extra?.models ?? []).slice(0, 3) : [];
+  const brlF = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  for (const m of models) {
+    let now = check.product;
+    if (m.slug !== post.product_ref) {
+      const other = await src.fromLink(m.slug).catch(() => null);
+      const v = other ? await verifyAtStore(other) : ({ ok: false, reason: "o produto não está mais no site" } as const);
+      if (!v.ok) return block(`${m.name}: ${v.reason}; crie o post de novo`);
+      now = v.product;
+    }
+    if (now.price > m.price * 1.01) return block(`${m.name}: o preço subiu de ${brlF(m.price)} para ${brlF(now.price)} na loja; crie o post de novo`);
+  }
   const artPrice = Number(String(post.copy.price ?? "").replace(/[^\d,]/g, "").replace(",", ".")) || post.product.price;
-  if (post.kind !== "cupons" && check.product.price > artPrice * 1.01) {
-    const brlF = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  if (post.kind !== "cupons" && !models.length && check.product.price > artPrice * 1.01) {
     return block(`o preço subiu de ${brlF(artPrice)} para ${brlF(check.product.price)} na loja; crie o post de novo`);
   }
   await d.update<Post>("studio_posts", `id=eq.${post.id}`, { status: "publicando", targets });
