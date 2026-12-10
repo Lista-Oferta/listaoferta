@@ -26,6 +26,8 @@ if (!found) {
   const segs = path.split("/").filter(Boolean);
   // antiga subcategoria de bebidas (virou a principal Vinhos e Destilados)
   if (/^(bebidas|vinhos|bebidas-alimentos\/bebidas)$/.test(segs.join("/"))) return Astro.redirect("/vinhos-e-destilados", 301);
+  // acessórios saiu de Moda e virou categoria principal (10/12/2026)
+  if (segs.join("/") === "moda/acessorios-moda") return Astro.redirect("/acessorios", 301);
   // padrões antigos: /categoria/{x} → /{x}
   if (segs[0] === "categoria" && segs.length > 1) return Astro.redirect("/" + segs.slice(1).join("/"), 301);
   // subcategoria sem a principal: /{sub} → /{principal}/{sub}; sub desconhecida → a principal

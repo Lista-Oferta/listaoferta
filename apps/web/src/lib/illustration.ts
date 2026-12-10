@@ -36,7 +36,7 @@ const BY_SLUG: Record<string, keyof typeof L> = {
   // outros
   livros: "BookOpen", "hqs-mangas": "BookOpen", religiao: "BookOpen", "infantis-juvenis": "BookOpen", "didaticos-tecnicos": "BookOpen", "negocios-autoajuda": "BookOpen", literatura: "BookOpen",
   pet: "PawPrint", caes: "PawPrint", gatos: "PawPrint", "outros-pets": "PawPrint",
-  alimentos: "Apple", bebidas: "Wine", "vinhos-e-destilados": "Wine", "bebidas-alimentos": "Apple",
+  alimentos: "Apple", bebidas: "Wine", "vinhos-e-destilados": "Wine", acessorios: "ShoppingBag", oculos: "Glasses", "bolsas-mochilas": "ShoppingBag", relogios: "Watch", "joias-bijuterias": "Gem", "carteiras-cintos": "Wallet", "bones-chapeus": "Shirt", "flores-presentes": "Flower2", flores: "Flower2", cestas: "Gift", "bebidas-alimentos": "Apple",
 };
 
 let byName: Map<string, string> | null = null;

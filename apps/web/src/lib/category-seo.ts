@@ -9,6 +9,28 @@ export interface CategorySeo {
 }
 
 export const CATEGORY_SEO: Record<string, CategorySeo> = {
+  acessorios: {
+    intro: [
+      "Óculos de sol e de grau, bolsas e mochilas, relógios, joias e bijuterias, carteiras, cintos e bonés com o preço comparado entre lojas oficiais e grandes varejistas. Cada produto mostra o menor preço, as outras lojas e o histórico de preço.",
+      "Antes de comprar, confira o material (couro, aço, prata 925), as medidas e a garantia da loja, e veja se há cupom de desconto ativo.",
+    ],
+    faq: [
+      { q: "Como saber se o óculos de sol tem proteção UV?", a: "Procure a indicação UV400 ou 100% UVA/UVB na descrição do produto. Óculos de marcas como Ray-Ban, Oakley e Vogue vendidos em lojas oficiais já vêm com proteção." },
+      { q: "Qual a diferença entre joia e semijoia?", a: "A joia é feita de metal nobre (ouro ou prata 925); a semijoia tem banho de ouro ou ródio sobre outro metal, custa menos e dura bem com cuidado." },
+      { q: "Bolsa ou mochila: qual comprar para o dia a dia?", a: "Para notebook e muitos itens, mochila com compartimento acolchoado; para sair, bolsa transversal ou tote. Veja as medidas internas na página da loja." },
+    ],
+  },
+  "flores-presentes": {
+    intro: [
+      "Buquês de rosas, orquídeas, girassóis, cestas de café da manhã e presentes com entrega, com o preço comparado. Boas opções para aniversário, Dia das Mães, Dia dos Namorados e Natal.",
+      "Confira a data e a região de entrega na página da loja antes de comprar: flores e cestas têm prazo e área de entrega próprios.",
+    ],
+    faq: [
+      { q: "Dá para agendar a entrega das flores?", a: "Sim: lojas como a Giuliana Flores deixam escolher o dia e o período da entrega no carrinho." },
+      { q: "O que dar junto com as flores?", a: "Chocolates, pelúcia, um espumante ou uma cesta de café da manhã são combinações clássicas; muitas lojas vendem kits prontos." },
+      { q: "Quanto tempo duram as flores do buquê?", a: "Rosas e girassóis duram de 5 a 7 dias na água fresca; orquídeas em vaso podem florir por semanas." },
+    ],
+  },
   "vinhos-e-destilados": {
     intro: [
       "Vinhos tintos, brancos e rosés, espumantes, whisky, cachaça, gin e licores com o preço comparado entre lojas: boas opções para presentear no Natal, em aniversários e no amigo secreto. Aqui não entram cerveja, drinks prontos nem bebidas sem álcool.",
