@@ -359,6 +359,25 @@ const currentCat = categories.some((c) => c.slug === firstSegment) ? firstSegmen
         next.addEventListener("click", () => track.scrollBy({ left: step(), behavior: "smooth" }));
         track.addEventListener("scroll", update, { passive: true });
         new ResizeObserver(update).observe(track);
+        // Arrastar com o mouse (no toque a rolagem já é nativa); arrasto não vira clique
+        let sx = 0, sl = 0, moved = false, down = false;
+        track.addEventListener("pointerdown", (e) => {
+          if (e.pointerType !== "mouse" || e.button !== 0) return;
+          down = true; moved = false; sx = e.clientX; sl = track.scrollLeft;
+        });
+        addEventListener("pointermove", (e) => {
+          if (!down) return;
+          const dx = e.clientX - sx;
+          if (!moved && Math.abs(dx) > 6) { moved = true; track.style.scrollSnapType = "none"; track.style.scrollBehavior = "auto"; track.style.cursor = "grabbing"; }
+          if (moved) { track.scrollLeft = sl - dx; e.preventDefault(); }
+        });
+        addEventListener("pointerup", () => {
+          if (!down) return;
+          down = false;
+          track.style.scrollSnapType = track.style.scrollBehavior = track.style.cursor = "";
+        });
+        track.addEventListener("click", (e) => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
+        track.addEventListener("dragstart", (e) => e.preventDefault());
         const cur = track.querySelector<HTMLElement>("[aria-current='page']");
         if (cur) track.scrollLeft = cur.offsetLeft - (track.clientWidth - cur.offsetWidth) / 2;
         update();

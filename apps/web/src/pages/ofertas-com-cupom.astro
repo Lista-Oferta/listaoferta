@@ -4,7 +4,7 @@
  * + os melhores cupons, 1 por loja. Uma consulta ao banco, cache de borda de 1 h.
  */
 import Base from "../layouts/Base.astro";
-import DealsGrid from "../components/DealsGrid.astro";
+import ProductCard from "../components/ProductCard.astro";
 import CouponCard from "../components/CouponCard.astro";
 import CouponModal from "../components/CouponModal.astro";
 import { getCouponDeals } from "../lib/home";
@@ -14,6 +14,11 @@ import { collectionLd, productItems } from "../lib/schema";
 
 const { products, couponStores, coupons } = await getCouponDeals().catch(() => ({ products: [], couponStores: [] as string[], coupons: [] }));
 const stores = [...new Set(products.flatMap((p) => p.stores ?? []).filter((s) => couponStores.includes(s)))];
+// Filtros: lojas com cupom (com quantos produtos) e categorias, das mais cheias para as menores
+const tally = (xs: string[]) => [...xs.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1]);
+const storeCounts = tally(products.flatMap((p) => (p.stores ?? []).filter((s) => couponStores.includes(s))));
+const cats = tally(products.map((p) => p.category ?? "").filter(Boolean));
+const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const title = "Ofertas com cupom de desconto hoje | ListaOferta";
 const description = `${products.length} produtos com menor preço comparado em lojas com cupom ativo: tecnologia, eletro, perfumes, tênis e moda. Pague menos somando oferta e cupom.`;
 const url = "/ofertas-com-cupom";
@@ -56,8 +61,42 @@ Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=3600,
 
     <section aria-labelledby="h-cc-products">
       <h2 id="h-cc-products" class="mb-1 text-xl font-bold text-brand-900 md:text-2xl">Produtos com cupom</h2>
-      <p class="mb-4 text-sm text-muted">{stores.length > 0 ? `Lojas com cupom nesta lista: ${stores.slice(0, 10).join(", ")}${stores.length > 10 ? " e mais" : ""}.` : ""}</p>
-      <DealsGrid products={products} listName="Ofertas com cupom" couponStores={couponStores} />
+      <p class="mb-4 text-sm text-muted">{products.length} produtos de {stores.length} lojas com cupom ativo. Filtre por loja, categoria ou nome.</p>
+
+      {products.length > 0 && (
+        <div id="cc-filters" class="mb-4 space-y-2.5 rounded-2xl border border-brand-100 bg-white p-3 md:p-4">
+          <div class="flex flex-col gap-2 sm:flex-row">
+            <label class="relative flex-1">
+              <span class="sr-only">Filtrar produtos pelo nome</span>
+              <svg class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+              <input id="cc-q" type="search" placeholder="Filtrar: tênis, perfume, notebook..." autocomplete="off" class="h-11 w-full rounded-xl border border-brand-100 bg-white pl-10 pr-3 text-sm text-brand-900 outline-none focus:border-brand-600" />
+            </label>
+            <label class="sm:w-64">
+              <span class="sr-only">Categoria</span>
+              <select id="cc-cat" class="h-11 w-full rounded-xl border border-brand-100 bg-white px-3 text-sm font-semibold text-brand-900 outline-none focus:border-brand-600">
+                <option value="">Todas as categorias</option>
+                {cats.map(([c, n]) => <option value={c}>{c} ({n})</option>)}
+              </select>
+            </label>
+          </div>
+          <div class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 text-sm [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0 [&::-webkit-scrollbar]:hidden" role="group" aria-label="Filtrar por loja">
+            <button type="button" data-store="" aria-pressed="true" class="shrink-0 rounded-full border border-brand-100 px-3.5 py-1.5 font-semibold text-brand-900 aria-pressed:border-brand-900 aria-pressed:bg-brand-900 aria-pressed:text-white">Todas as lojas</button>
+            {storeCounts.map(([st, n]) => (
+              <button type="button" data-store={st} aria-pressed="false" class="shrink-0 rounded-full border border-brand-100 px-3.5 py-1.5 font-semibold text-brand-900 hover:border-brand-600 aria-pressed:border-brand-900 aria-pressed:bg-brand-900 aria-pressed:text-white">{st} <span class="opacity-60">{n}</span></button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div id="cc-grid" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" data-ga-list="Ofertas com cupom">
+        {products.map((p) => (
+          <div data-s={(p.stores ?? []).join("|")} data-c={p.category ?? ""} data-t={norm(`${p.title} ${p.brand ?? ""} ${p.category ?? ""}`)}>
+            <ProductCard product={p} couponStores={couponStores} compact />
+          </div>
+        ))}
+      </div>
+      <p id="cc-empty" hidden class="rounded-xl bg-brand-50 py-12 text-center text-sm text-muted">Nenhum produto com esse filtro. <button type="button" id="cc-clear" class="font-semibold text-brand-600 underline">Limpar filtros</button></p>
+      {products.length === 0 && <p class="rounded-xl bg-brand-50 py-12 text-center text-sm text-muted">Nenhuma oferta com cupom agora.</p>}
       <p class="mt-4 text-[11px] text-muted">{STOCK_NOTICE} {COUPON_NOTICE}</p>
     </section>
 
@@ -67,4 +106,43 @@ Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=3600,
     </section>
   </div>
   <CouponModal />
+  <script>
+    const grid = document.getElementById("cc-grid");
+    const q = document.getElementById("cc-q") as HTMLInputElement | null;
+    const cat = document.getElementById("cc-cat") as HTMLSelectElement | null;
+    const empty = document.getElementById("cc-empty");
+    let store = "";
+    const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+    const apply = () => {
+      if (!grid) return;
+      const words = norm(q?.value ?? "").split(/\s+/).filter(Boolean);
+      const c = cat?.value ?? "";
+      let shown = 0;
+      for (const el of grid.children as HTMLCollectionOf<HTMLElement>) {
+        const ok =
+          (!store || (el.dataset.s ?? "").split("|").includes(store)) &&
+          (!c || el.dataset.c === c) &&
+          words.every((w) => (el.dataset.t ?? "").includes(w));
+        el.hidden = !ok;
+        if (ok) shown++;
+      }
+      if (empty) empty.hidden = shown > 0;
+    };
+    q?.addEventListener("input", apply);
+    cat?.addEventListener("change", apply);
+    document.querySelectorAll<HTMLButtonElement>("#cc-filters [data-store]").forEach((b) =>
+      b.addEventListener("click", () => {
+        store = b.dataset.store ?? "";
+        document.querySelectorAll<HTMLButtonElement>("#cc-filters [data-store]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+        apply();
+      }),
+    );
+    document.getElementById("cc-clear")?.addEventListener("click", () => {
+      if (q) q.value = "";
+      if (cat) cat.value = "";
+      store = "";
+      document.querySelectorAll<HTMLButtonElement>("#cc-filters [data-store]").forEach((x) => x.setAttribute("aria-pressed", String(!x.dataset.store)));
+      apply();
+    });
+  </script>
 </Base>
