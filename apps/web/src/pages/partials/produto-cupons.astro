@@ -1,0 +1,36 @@
+---
+// Cupons das lojas de um produto, carregados depois da página (robôs não acessam /partials/:
+// a página de produto custa 1 chamada ao banco em vez de 4). ?lojas=1,2,3
+export const partial = true;
+import CouponCard from "../../components/CouponCard.astro";
+import type { Coupon } from "../../lib/catalog";
+import { publicDb } from "../../lib/db";
+
+const storeIds = (Astro.url.searchParams.get("lojas") ?? "")
+  .split(",")
+  .map(Number)
+  .filter((n) => Number.isInteger(n) && n > 0)
+  .slice(0, 20);
+
+let coupons: Coupon[] = [];
+const db = publicDb();
+if (db && storeIds.length) {
+  const { data } = await db
+    .from("coupons")
+    .select("id, code, title, description, discount_type, discount_value, expires_at, stores!inner(name, slug, logo_url, website_url)")
+    .in("store_id", storeIds)
+    .eq("is_active", true)
+    .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
+    .order("score", { ascending: false, nullsFirst: false })
+    .limit(3);
+  coupons = (data ?? []) as unknown as Coupon[];
+}
+Astro.response.headers.set("Cache-Control", "public, max-age=600, s-maxage=10800, stale-while-revalidate=3600");
+Astro.response.headers.set("X-Robots-Tag", "noindex");
+---
+
+{coupons.length ? (
+  coupons.map((c) => <CouponCard coupon={c} compact />)
+) : (
+  <p class="rounded-2xl bg-cream p-4 text-sm text-muted">Nenhum cupom ativo para as lojas deste produto agora. <a href="/cupons" class="font-semibold text-brand-600 hover:underline">Ver todos os cupons</a></p>
+)}
