@@ -158,7 +158,8 @@ async function main() {
           collector.add(o);
           read++;
         }
-        const all = collector.offers();
+        const keep = onlyFilter(info);
+        const all = collector.offers().filter(keep);
         const ranked = rank(info ?? (await importInfo(db, feed.advertiserId)), all.filter((o) => o.inStock));
         const gone = all.filter((o) => !o.inStock);
         for (let i = 0; i < ranked.length; i += BATCH) count += await save(ranked.slice(i, i + BATCH));
@@ -187,7 +188,16 @@ async function main() {
  * (clicados nos últimos 90 dias ou vendidos em 2+ lojas), depois a marca própria
  * da loja, depois o maior desconto. Só os primeiros `cap` seguem para o banco.
  */
-type ImportInfo = { name: string; own_brands: string[]; cap: number; hot_pages: string[] };
+type ImportInfo = { name: string; own_brands: string[]; cap: number; hot_pages: string[]; import_only?: string | null };
+
+/** Loja com catálogo filtrado (stores.import_only, ex.: Carrefour só eletro): título + categoria do feed precisam casar. */
+function onlyFilter(info: ImportInfo | null) {
+  if (!info?.import_only) return () => true;
+  // \m e \M (início/fim de palavra no Postgres) viram \b no JavaScript
+  const re = new RegExp(info.import_only.replace(/\\[mM]/g, "\\b"), "i");
+  const norm = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  return (o: NormalizedOffer) => re.test(norm(`${o.title} ${o.categoryHint ?? ""}`));
+}
 
 async function importInfo(db: ReturnType<typeof createServiceClient>, networkStoreId: string): Promise<ImportInfo> {
   const { data, error } = await db.rpc("store_import_info", { p_network: "awin", p_network_store_id: networkStoreId });
