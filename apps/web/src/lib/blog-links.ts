@@ -38,7 +38,6 @@ const TERMS: [RegExp, string][] = [
   [/\bOlympikus\b/, "/loja/olympikus"],
   [/\bGiuliana Flores\b/, "/loja/giuliana-flores"],
   [/\bMotorola\b/, "/loja/motorola"],
-  [/\bLenovo\b/, "/loja/lenovo-rakuten"],
   [/\bConsul\b/, "/loja/consul"],
 ];
 
