@@ -9,6 +9,17 @@ export interface CategorySeo {
 }
 
 export const CATEGORY_SEO: Record<string, CategorySeo> = {
+  "vinhos-e-destilados": {
+    intro: [
+      "Vinhos tintos, brancos e rosés, espumantes, whisky, cachaça, gin e licores com o preço comparado entre lojas: boas opções para presentear no Natal, em aniversários e no amigo secreto. Aqui não entram cerveja, drinks prontos nem bebidas sem álcool.",
+      "Venda proibida para menores de 18 anos. Aprecie com moderação e, se beber, não dirija.",
+    ],
+    faq: [
+      { q: "Qual vinho dar de presente?", a: "Um tinto chileno ou argentino (Cabernet Sauvignon ou Malbec) costuma agradar a maioria. Para comemorar, um espumante brut é uma escolha segura." },
+      { q: "Whisky 12 anos vale a pena para presente?", a: "Sim: whiskies 12 anos, como os Black Label e os single malts de entrada, são presentes clássicos e aparecem com desconto em datas como Black Friday e Natal." },
+      { q: "Quem pode comprar bebida alcoólica pela internet?", a: "Só maiores de 18 anos. A compra é feita no site da loja, que pede a confirmação da idade." },
+    ],
+  },
   celulares: {
     intro: [
       "Compare o preço de celulares e smartphones de Samsung, Motorola, Apple, Xiaomi e outras marcas em várias lojas ao mesmo tempo. Cada produto mostra o menor preço, as outras lojas que vendem o mesmo modelo e o histórico de preço.",

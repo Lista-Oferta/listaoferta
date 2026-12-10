@@ -25,9 +25,16 @@ import type { ReadableStream as NodeWebStream } from "node:stream/web";
 import { createGunzip } from "node:zlib";
 import { syncStores, upsertOffers } from "../src/sync";
 
-/** zlib aceita gzip com vários blocos (feeds no formato Google vêm assim). */
-const gunzip = (s: ReadableStream<Uint8Array>) =>
-  Readable.toWeb(Readable.fromWeb(s as unknown as NodeWebStream).pipe(createGunzip())) as unknown as ReadableStream<Uint8Array>;
+/**
+ * zlib aceita gzip com vários blocos (feeds no formato Google vêm assim).
+ * Queda da conexão (ECONNRESET) vira erro do feed, não derruba o processo: pipe() não repassa erros.
+ */
+const gunzip = (s: ReadableStream<Uint8Array>) => {
+  const src = Readable.fromWeb(s as unknown as NodeWebStream);
+  const gz = createGunzip();
+  src.on("error", (e) => gz.destroy(e));
+  return Readable.toWeb(src.pipe(gz)) as unknown as ReadableStream<Uint8Array>;
+};
 
 const BATCH = 200;
 const clean = (v: string | undefined) => (v ?? "").replace(/[^\x21-\x7E]/g, "");
@@ -122,31 +129,54 @@ async function main() {
   const todo = picked.filter(({ feed }) => joined.has(feed.advertiserId) && (!onlyFeeds.size || onlyFeeds.has(feed.feedId)));
   console.log(`[awin] ${todo.length} feeds para importar`);
 
+  // Lote que estoura o tempo do banco é dividido ao meio (C&A dava statement timeout com 200)
+  const save = async (list: NormalizedOffer[]): Promise<number> => {
+    try {
+      return (await upsertOffers({}, db, "awin", list)).offers;
+    } catch (e) {
+      if (!/statement timeout/i.test(String(e)) || list.length <= 25) throw e;
+      const h = list.length >> 1;
+      return (await save(list.slice(0, h))) + (await save(list.slice(h)));
+    }
+  };
+
   let total = 0;
   for (const { feed, account } of todo) {
-    const started = Date.now();
-    let count = 0;
-    try {
-      // 1 oferta por modelo (cores/tamanhos viram listas) e só o que está em estoque
-      const collector = new VariantCollector();
-      let read = 0;
-      for await (const o of streamAwinFeed(feed, { gunzip })) {
-        collector.add(o);
-        read++;
+    const info = await importInfo(db, feed.advertiserId).catch(() => null);
+    if (info?.cap === 0) {
+      console.log(`[awin] ${feed.advertiserName} (feed ${feed.feedId}): loja só com cupons (max_products = 0), pulando`);
+      continue;
+    }
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const started = Date.now();
+      let count = 0;
+      try {
+        // 1 oferta por modelo (cores/tamanhos viram listas) e só o que está em estoque
+        const collector = new VariantCollector();
+        let read = 0;
+        for await (const o of streamAwinFeed(feed, { gunzip })) {
+          collector.add(o);
+          read++;
+        }
+        const all = collector.offers();
+        const ranked = rank(info ?? (await importInfo(db, feed.advertiserId)), all.filter((o) => o.inStock));
+        const gone = all.filter((o) => !o.inStock);
+        for (let i = 0; i < ranked.length; i += BATCH) count += await save(ranked.slice(i, i + BATCH));
+        for (let i = 0; i < gone.length; i += BATCH) await save(gone.slice(i, i + BATCH));
+        total += count;
+        console.log(
+          `[awin] ${feed.advertiserName} (feed ${feed.feedId}, conta ${account}): ${read} linhas, ${all.length} modelos, ` +
+            `${count} ofertas gravadas em ${Math.round((Date.now() - started) / 1000)}s`,
+        );
+        break;
+      } catch (e) {
+        // queda de conexão no download: tenta mais uma vez; depois segue para o próximo feed
+        const net = /terminated|ECONNRESET|socket|fetch failed|HTTP 5/i.test(String(e) + String((e as { cause?: unknown })?.cause ?? ""));
+        console.error(`[awin] feed ${feed.feedId} (${feed.advertiserName}) falhou (tentativa ${attempt}):`, e);
+        if (net && attempt < 2) continue;
+        process.exitCode = 1;
+        break;
       }
-      const all = collector.offers();
-      const ranked = await rank(db, feed.advertiserId, all.filter((o) => o.inStock));
-      const gone = all.filter((o) => !o.inStock);
-      for (let i = 0; i < ranked.length; i += BATCH) count += (await upsertOffers({}, db, "awin", ranked.slice(i, i + BATCH))).offers;
-      for (let i = 0; i < gone.length; i += BATCH) await upsertOffers({}, db, "awin", gone.slice(i, i + BATCH));
-      total += count;
-      console.log(
-        `[awin] ${feed.advertiserName} (feed ${feed.feedId}, conta ${account}): ${read} linhas, ${all.length} modelos, ` +
-          `${count} ofertas gravadas em ${Math.round((Date.now() - started) / 1000)}s`,
-      );
-    } catch (e) {
-      console.error(`[awin] feed ${feed.feedId} (${feed.advertiserName}) falhou:`, e);
-      process.exitCode = 1;
     }
   }
   console.log(`[awin] concluído: ${total} ofertas`);
@@ -157,10 +187,15 @@ async function main() {
  * (clicados nos últimos 90 dias ou vendidos em 2+ lojas), depois a marca própria
  * da loja, depois o maior desconto. Só os primeiros `cap` seguem para o banco.
  */
-async function rank(db: ReturnType<typeof createServiceClient>, networkStoreId: string, offers: NormalizedOffer[]) {
+type ImportInfo = { name: string; own_brands: string[]; cap: number; hot_pages: string[] };
+
+async function importInfo(db: ReturnType<typeof createServiceClient>, networkStoreId: string): Promise<ImportInfo> {
   const { data, error } = await db.rpc("store_import_info", { p_network: "awin", p_network_store_id: networkStoreId });
   if (error) throw new Error(`store_import_info: ${error.message}`);
-  const info = (data ?? { name: "", own_brands: [], cap: 10000, hot_pages: [] }) as { name: string; own_brands: string[]; cap: number; hot_pages: string[] };
+  return (data ?? { name: "", own_brands: [], cap: 10000, hot_pages: [] }) as ImportInfo;
+}
+
+function rank(info: ImportInfo, offers: NormalizedOffer[]) {
   const hot = new Set(info.hot_pages);
   const page = (u: string) => u.split(/[?#]/)[0].toLowerCase();
   const disc = (o: NormalizedOffer) => (o.listPrice && o.listPrice > o.price ? 1 - o.price / o.listPrice : 0);

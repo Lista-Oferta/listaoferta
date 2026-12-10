@@ -10,10 +10,11 @@ import ProductImage from "../components/ProductImage.astro";
 import AmazonPicks from "../components/AmazonPicks.astro";
 import { getAmazonPicks } from "../lib/amazon";
 import SearchBox from "../components/SearchBox";
-import { categoryUrl, getMenuCategories, getFeaturedStores, getStats } from "../lib/catalog";
+import { getMenuCategories, getFeaturedStores, getStats } from "../lib/catalog";
 import { gaItemFromDoc } from "../lib/ga";
-import { PARTNER, getHomeCuration, getHomeExtras, getSection, getTrending, homeCoupons, pickHeroDeals } from "../lib/home";
+import { PARTNER, brandSectionKey, getHomeCuration, getHomeExtras, getSection, getTrending, homeCoupons, pickHeroDeals } from "../lib/home";
 import BrandStrip from "../components/BrandStrip.astro";
+import CategoryStrip from "../components/CategoryStrip.astro";
 import { COUPON_NOTICE, STOCK_NOTICE } from "../lib/disclaimers";
 import { FEATURED_BRANDS, curateMenu } from "../lib/menu";
 
@@ -29,12 +30,19 @@ const categories = curateMenu(rawCategories);
 const withProducts = categories;
 const couponStores = extras.couponStores;
 const withCoupon = extras.withCoupon.slice(0, 8);
-// Cor de cada card de categoria (RGB) — sem roxo
-const CHROMA = ["61 139 255", "247 164 1", "20 184 166", "255 107 87", "34 197 94", "56 189 248", "251 191 36", "244 63 94", "14 165 233", "132 204 22"];
 // Vitrines curadas (public.home_sections): a escolhida pela URL ou a primeira
 const sections = curation.sections;
 const selected = Astro.url.searchParams.get("secao");
-const current = sections.find((x) => x.key === selected) ?? sections[0] ?? null;
+// Botões em dois níveis: por marca (vitrines das marcas em destaque com produto) e por categoria (vitrines especiais)
+const BRAND_SECTION_KEYS = new Set([PARTNER.section, "adidas"]);
+const daily = sections.find((x) => x.key === "destaques") ?? sections[0] ?? null;
+type Chip = { key: string; title: string; subtitle: string | null; color?: string };
+const brandChips: Chip[] = FEATURED_BRANDS.filter((b) => (extras.brands.get(b.slug)?.length ?? 0) >= 4).map((b) => ({
+  key: brandSectionKey(b.slug), title: b.name, subtitle: b.tagline, color: b.slug === PARTNER.slug ? "#c44400" : b.color,
+}));
+const catChips: Chip[] = sections.filter((x) => x.key !== daily?.key && !BRAND_SECTION_KEYS.has(x.key)).map((x) => ({ key: x.key, title: x.title, subtitle: x.subtitle ?? null }));
+const allChips = [...(daily ? [{ key: daily.key, title: daily.title, subtitle: daily.subtitle ?? null }] : []), ...brandChips, ...catChips];
+const current = allChips.find((x) => x.key === selected) ?? allChips[0] ?? null;
 // Ofertas do momento: caro + médio + barato, tirados da vitrine aberta, da KaBuM! e da "Até R$ 500"
 const poolKeys = [...new Set([current?.key, PARTNER.section, sections[0]?.key].filter(Boolean))] as string[];
 const [pools, trending, amazonPicks] = await Promise.all([Promise.all(poolKeys.map((k) => getSection(k))), getTrending().catch(() => [] as string[]), getAmazonPicks(12).catch(() => [])]);
@@ -43,7 +51,6 @@ const dealProducts = pools[0] ?? [];
 const heroDeals = curation.hero.length >= 3 ? curation.hero.slice(0, 3) : pickHeroDeals([...curation.hero, ...pools.flat()]);
 // Cupons em destaque: até 2 da KaBuM! (o melhor + o de menor valor), depois 1 por loja, sem repetir
 const coupons = homeCoupons(curation.coupons, curation.partnerCoupons, 6);
-const isPartner = (key: string) => key === PARTNER.section;
 const brl = (n: number | null | undefined) => (n == null ? "" : Number(n).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }));
 const fmt = (n: number) => n.toLocaleString("pt-BR");
 const site = Astro.site!;
@@ -138,6 +145,9 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
     </div>
   </section>
 
+  <!-- Categorias: faixa compacta com ícones, logo abaixo do topo -->
+  <CategoryStrip categories={withProducts} />
+
   <!-- Compre pela marca: cartões na cor de cada marca com 3 produtos dela -->
   <BrandStrip brands={extras.brands} />
 
@@ -151,33 +161,37 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
         </div>
         <a href="/busca?ordem=desconto" class="text-sm font-semibold text-brand-600 hover:underline">Ver todas ›</a>
       </div>
-      <div class="chips-wrap relative mb-4" id="deal-chips-wrap" data-start="true" data-end="true">
-      <button type="button" class="chips-arrow chips-arrow-l" data-dir="-1" aria-label="Vitrines anteriores" tabindex="-1">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
-      </button>
-      <nav class="-mx-4 flex gap-2 overflow-x-auto scroll-smooth px-4 pb-1 text-sm md:mx-0 md:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Vitrines" id="deal-chips">
-        {sections.map((x) =>
-          isPartner(x.key) ? (
-            <a href={`/?secao=${x.key}#destaques`} data-sec={x.key} data-sub={x.subtitle ?? ""} data-on={String(current?.key === x.key)}
-              class="partner-chip inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-[#c44400] bg-white px-3.5 py-1 font-bold text-[#a83a00] transition hover:bg-[#fff1e8] data-[on=true]:bg-[#c44400] data-[on=true]:text-white">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg>
-              {x.title}
-            </a>
-          ) : x.key === "adidas" ? (
-            <a href={`/?secao=${x.key}#destaques`} data-sec={x.key} data-sub={x.subtitle ?? ""} data-on={String(current?.key === x.key)}
-              class="adidas-chip inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-black bg-white px-3.5 py-1 font-bold text-black transition hover:bg-neutral-100 data-[on=true]:bg-black data-[on=true]:text-white">
-              <svg width="16" height="14" viewBox="0 0 24 20" fill="currentColor" aria-hidden="true"><path d="M2 17.5 6.2 15l2.3 4H3.6zM8 12l4.5-2.6L18 19h-5.4zM14.3 5.4 19.6 2.3 24 10l-.1 9h-3.5z" /></svg>
-              {x.title}
-            </a>
-          ) : (
-            <a href={`/?secao=${x.key}#destaques`} data-sec={x.key} data-sub={x.subtitle ?? ""} data-on={String(current?.key === x.key)}
-              class="shrink-0 rounded-full border border-brand-100 bg-white px-3.5 py-1.5 font-semibold text-brand-900 hover:border-brand-600 data-[on=true]:border-brand-900 data-[on=true]:bg-brand-900 data-[on=true]:text-white">{x.title}</a>
-          ),
+      <!-- Vitrines em dois níveis: "Destaques do dia" (padrão), depois por marca e por categoria -->
+      <div id="deal-chips" class="mb-4 space-y-2 text-sm">
+        {daily && (
+          <a href={`/?secao=${daily.key}#destaques`} data-sec={daily.key} data-sub={daily.subtitle ?? ""} data-on={String(current?.key === daily.key)}
+            class="inline-flex items-center gap-1.5 rounded-full border-2 border-brand-900 bg-white px-4 py-1.5 font-bold text-brand-900 hover:bg-brand-50 data-[on=true]:bg-brand-900 data-[on=true]:text-white">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 3 6.5 7 .8-5.2 4.7 1.5 7L12 17.4 5.7 21l1.5-7L2 9.3l7-.8z" /></svg>
+            {daily.title}
+          </a>
         )}
-      </nav>
-      <button type="button" class="chips-arrow chips-arrow-r" data-dir="1" aria-label="Mais vitrines" tabindex="-1">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
-      </button>
+        {[{ label: "Por marca", items: brandChips }, { label: "Por categoria", items: catChips }].filter((r) => r.items.length).map((row) => (
+          <div class="flex items-center gap-2">
+            <span class="w-[74px] shrink-0 text-[11px] font-bold uppercase leading-tight tracking-wide text-muted">{row.label}</span>
+            <div class="chips-wrap relative min-w-0 flex-1" data-chips-wrap data-start="true" data-end="true">
+              <button type="button" class="chips-arrow chips-arrow-l" data-dir="-1" aria-label="Anteriores" tabindex="-1">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+              </button>
+              <nav class="flex gap-2 overflow-x-auto scroll-smooth pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label={`Vitrines ${row.label.toLowerCase()}`} data-chips>
+                {row.items.map((x) => (
+                  <a href={`/?secao=${x.key}#destaques`} data-sec={x.key} data-sub={x.subtitle ?? ""} data-on={String(current?.key === x.key)}
+                    style={x.color ? `--bc:${x.color}` : undefined}
+                    class={x.color
+                      ? "shrink-0 rounded-full border-2 border-[var(--bc)] bg-white px-3.5 py-1 font-bold text-[var(--bc)] transition hover:bg-neutral-50 data-[on=true]:bg-[var(--bc)] data-[on=true]:text-white"
+                      : "shrink-0 rounded-full border border-brand-100 bg-white px-3.5 py-1.5 font-semibold text-brand-900 hover:border-brand-600 data-[on=true]:border-brand-900 data-[on=true]:bg-brand-900 data-[on=true]:text-white"}>{x.title}</a>
+                ))}
+              </nav>
+              <button type="button" class="chips-arrow chips-arrow-r" data-dir="1" aria-label="Mais" tabindex="-1">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+              </button>
+            </div>
+          </div>
+        ))}
       </div>
       <div id="deals-grid" class="transition-opacity max-sm:[&_.grid>*:nth-child(n+9)]:hidden" aria-live="polite">
         <DealsGrid products={dealProducts} listName={`Vitrine: ${current?.key ?? "padrão"}`} couponStores={couponStores} />
@@ -226,44 +240,6 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
   <!-- Lojas com cupons -->
   <StoreTiles stores={curation.stores} />
 
-  <!-- Categorias (inspirado no Chroma Grid): foto fria que ganha cor e brilho onde o ponteiro passa -->
-  {withProducts.length > 0 && (
-    <section class="bg-brand-900 py-8 md:py-12" aria-labelledby="h-cats">
-      <div class="mx-auto max-w-7xl px-4">
-        <div class="mb-4 flex items-end justify-between md:mb-6">
-          <h2 id="h-cats" class="text-xl font-bold text-white md:text-3xl">Navegue por categoria</h2>
-          <button type="button" data-open-dialog="menu-drawer" class="text-sm font-semibold text-accent-200 hover:underline md:hidden">Ver todas</button>
-        </div>
-        <Carousel label="Categorias" tone="dark" class="-mx-4 gap-3 px-4 scroll-px-4 md:mx-0 md:gap-4 md:px-0 md:scroll-px-0">
-          {withProducts.map((c, i) => (
-            <li class="w-36 shrink-0 snap-start sm:w-48 lg:w-52">
-              <a
-                href={categoryUrl(c)}
-                data-chroma
-                style={`--c: ${CHROMA[i % CHROMA.length]}`}
-                class="chroma lift group relative block aspect-[4/5] overflow-hidden rounded-2xl bg-ink-2"
-              >
-                {c.image_url && (
-                  <>
-                    <img src={c.image_url} alt="" width="600" height="400" loading="lazy" decoding="async" class="chroma-base absolute inset-0 h-full w-full object-cover" />
-                    <img src={c.image_url} alt="" aria-hidden="true" width="600" height="400" loading="lazy" decoding="async" class="chroma-color absolute inset-0 h-full w-full object-cover" />
-                  </>
-                )}
-                <span class="chroma-glow pointer-events-none absolute inset-0"></span>
-                <span class="pointer-events-none absolute inset-0 bg-gradient-to-t from-brand-900 via-brand-900/25 to-transparent"></span>
-                <span class="chroma-ring pointer-events-none absolute inset-0 rounded-2xl"></span>
-                <span class="absolute inset-x-0 bottom-0 p-3.5">
-                  <span class="block font-display text-[15px] font-semibold leading-tight text-white md:text-base">{c.label}</span>
-                  <span class="tnum mt-0.5 block text-xs text-brand-100">{fmt(c.products)} produtos</span>
-                </span>
-              </a>
-            </li>
-          ))}
-        </Carousel>
-      </div>
-    </section>
-  )}
-
   <!-- Destaques Amazon: curadoria pelo Studio (sem preço, regra do Associados) -->
   <AmazonPicks picks={amazonPicks} />
 
@@ -303,14 +279,6 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
         });
       });
     }
-    // Categorias: o brilho acompanha o ponteiro dentro de cada card
-    document.querySelectorAll<HTMLElement>("[data-chroma]").forEach((card) => {
-      card.addEventListener("pointermove", (e) => {
-        const r = card.getBoundingClientRect();
-        card.style.setProperty("--x", `${e.clientX - r.left}px`);
-        card.style.setProperty("--y", `${e.clientY - r.top}px`);
-      });
-    });
     // Números que sobem (o HTML já traz o valor final; sem JS ou com "reduzir movimento" fica parado)
     if (!calm) {
       const fmtN = (n: number) => Math.round(n).toLocaleString("pt-BR");
@@ -335,23 +303,24 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
 
     // Vitrines dos destaques: troca a grade sem recarregar a página
     const chips = document.getElementById("deal-chips");
-    // Setas da faixa de vitrines: aparecem só quando há botões escondidos daquele lado
-    const wrap = document.getElementById("deal-chips-wrap");
-    if (chips && wrap) {
+    // Setas de cada faixa de botões: aparecem só quando há botões escondidos daquele lado
+    document.querySelectorAll<HTMLElement>("[data-chips-wrap]").forEach((wrap) => {
+      const nav = wrap.querySelector<HTMLElement>("[data-chips]");
+      if (!nav) return;
       const update = () => {
-        wrap.dataset.start = String(chips.scrollLeft <= 4);
-        wrap.dataset.end = String(chips.scrollLeft + chips.clientWidth >= chips.scrollWidth - 4);
+        wrap.dataset.start = String(nav.scrollLeft <= 4);
+        wrap.dataset.end = String(nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 4);
       };
       wrap.querySelectorAll<HTMLButtonElement>(".chips-arrow").forEach((b) =>
-        b.addEventListener("click", () => chips.scrollBy({ left: Number(b.dataset.dir) * chips.clientWidth * 0.7, behavior: "smooth" })),
+        b.addEventListener("click", () => nav.scrollBy({ left: Number(b.dataset.dir) * nav.clientWidth * 0.7, behavior: "smooth" })),
       );
-      chips.addEventListener("scroll", update, { passive: true });
+      nav.addEventListener("scroll", update, { passive: true });
       addEventListener("resize", update);
       // vitrine escolhida visível na faixa (sem rolar a página)
-      const on = chips.querySelector<HTMLElement>('a[data-on="true"]');
-      if (on && on.offsetLeft + on.offsetWidth > chips.clientWidth) chips.scrollLeft = on.offsetLeft - chips.clientWidth / 2 + on.offsetWidth / 2;
+      const on = nav.querySelector<HTMLElement>('a[data-on="true"]');
+      if (on && on.offsetLeft + on.offsetWidth > nav.clientWidth) nav.scrollLeft = on.offsetLeft - nav.clientWidth / 2 + on.offsetWidth / 2;
       update();
-    }
+    });
     const grid = document.getElementById("deals-grid");
     const sub = document.getElementById("deals-sub");
     chips?.addEventListener("click", async (e) => {

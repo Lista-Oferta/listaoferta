@@ -1,26 +1,166 @@
 {
-  "_sobre": "Lojas foco (grandes lojas/marcas) do ListaOferta. Base para blog, vitrines, posts do Studio e destaques. status: produtos = já tem ofertas no site; cupons = só cupons por enquanto; aguardando = cadastrada, feed de produtos ainda não chegou. Atualizado em 10/12/2026.",
+  "_sobre": "Lojas foco (grandes lojas/marcas) do ListaOferta. Base para blog, vitrines, posts do Studio e destaques. status: produtos = já tem ofertas no site; cupons = só cupons por enquanto; aguardando = cadastrada, feed de produtos ainda não chegou. Atualizado em 10/12/2026. Lenovo fica mesmo sem produtos (a Rakuten não tem feed da Lenovo).",
   "lojas": [
-    { "slug": "kabum", "nome": "KaBuM!", "rede": "awin", "segmento": "Tecnologia e games", "status": "produtos" },
-    { "slug": "adidas", "nome": "adidas", "rede": "awin", "segmento": "Esporte, tênis e moda", "status": "produtos" },
-    { "slug": "centauro", "nome": "Centauro", "rede": "awin", "segmento": "Esporte e tênis", "status": "produtos" },
-    { "slug": "fastshop", "nome": "Fast Shop", "rede": "awin", "segmento": "Eletro e tecnologia", "status": "produtos" },
-    { "slug": "motorola", "nome": "Motorola", "rede": "awin", "segmento": "Celulares", "status": "produtos" },
-    { "slug": "consul", "nome": "Consul", "rede": "awin", "segmento": "Eletrodomésticos", "status": "produtos" },
-    { "slug": "friopecas", "nome": "Friopeças", "rede": "lomadee", "segmento": "Eletro e ar-condicionado", "status": "produtos" },
-    { "slug": "dafiti", "nome": "Dafiti", "rede": "awin", "segmento": "Moda e calçados", "status": "produtos" },
-    { "slug": "c-a", "nome": "C&A", "rede": "awin", "segmento": "Moda", "status": "produtos" },
-    { "slug": "natura", "nome": "Natura", "rede": "awin", "segmento": "Beleza e perfumes", "status": "produtos" },
-    { "slug": "oboticario", "nome": "O Boticário", "rede": "awin", "segmento": "Beleza e perfumes", "status": "produtos" },
-    { "slug": "eudora", "nome": "Eudora", "rede": "awin", "segmento": "Beleza e perfumes", "status": "produtos" },
-    { "slug": "perfumaria-sumire", "nome": "Perfumaria Sumire", "rede": "rakuten", "segmento": "Perfumes importados", "status": "produtos" },
-    { "slug": "livrarias-curitiba", "nome": "Livrarias Curitiba", "rede": "lomadee", "segmento": "Livros", "status": "produtos" },
-    { "slug": "funko", "nome": "Funko", "rede": "lomadee", "segmento": "Colecionáveis e presentes", "status": "produtos" },
-    { "slug": "lego", "nome": "LEGO", "rede": "awin", "segmento": "Brinquedos", "status": "cupons" },
-    { "slug": "cobasi", "nome": "Cobasi", "rede": "awin", "segmento": "Pet", "status": "cupons" },
-    { "slug": "lenovo-rakuten", "nome": "Lenovo", "rede": "rakuten", "segmento": "Notebooks e tecnologia", "status": "cupons" },
-    { "slug": "mobly-awin", "nome": "Mobly", "rede": "awin", "segmento": "Casa e decoração", "status": "aguardando" },
-    { "slug": "olympikus", "nome": "Olympikus", "rede": "awin", "segmento": "Tênis e esporte", "status": "aguardando" },
-    { "slug": "oppo", "nome": "OPPO", "rede": "awin", "segmento": "Celulares", "status": "aguardando" }
+    {
+      "slug": "kabum",
+      "nome": "KaBuM!",
+      "rede": "awin",
+      "segmento": "Tecnologia e games",
+      "status": "produtos"
+    },
+    {
+      "slug": "adidas",
+      "nome": "adidas",
+      "rede": "awin",
+      "segmento": "Esporte, tênis e moda",
+      "status": "produtos"
+    },
+    {
+      "slug": "centauro",
+      "nome": "Centauro",
+      "rede": "awin",
+      "segmento": "Esporte e tênis",
+      "status": "produtos"
+    },
+    {
+      "slug": "fastshop",
+      "nome": "Fast Shop",
+      "rede": "awin",
+      "segmento": "Eletro e tecnologia",
+      "status": "produtos"
+    },
+    {
+      "slug": "motorola",
+      "nome": "Motorola",
+      "rede": "awin",
+      "segmento": "Celulares",
+      "status": "produtos"
+    },
+    {
+      "slug": "consul",
+      "nome": "Consul",
+      "rede": "awin",
+      "segmento": "Eletrodomésticos",
+      "status": "produtos"
+    },
+    {
+      "slug": "friopecas",
+      "nome": "Friopeças",
+      "rede": "lomadee",
+      "segmento": "Eletro e ar-condicionado",
+      "status": "produtos"
+    },
+    {
+      "slug": "dafiti",
+      "nome": "Dafiti",
+      "rede": "awin",
+      "segmento": "Moda e calçados",
+      "status": "produtos"
+    },
+    {
+      "slug": "c-a",
+      "nome": "C&A",
+      "rede": "awin",
+      "segmento": "Moda",
+      "status": "produtos"
+    },
+    {
+      "slug": "natura",
+      "nome": "Natura",
+      "rede": "awin",
+      "segmento": "Beleza e perfumes",
+      "status": "produtos"
+    },
+    {
+      "slug": "oboticario",
+      "nome": "O Boticário",
+      "rede": "awin",
+      "segmento": "Beleza e perfumes",
+      "status": "produtos"
+    },
+    {
+      "slug": "eudora",
+      "nome": "Eudora",
+      "rede": "awin",
+      "segmento": "Beleza e perfumes",
+      "status": "produtos"
+    },
+    {
+      "slug": "perfumaria-sumire",
+      "nome": "Perfumaria Sumire",
+      "rede": "rakuten",
+      "segmento": "Perfumes importados",
+      "status": "produtos"
+    },
+    {
+      "slug": "livrarias-curitiba",
+      "nome": "Livrarias Curitiba",
+      "rede": "lomadee",
+      "segmento": "Livros",
+      "status": "produtos"
+    },
+    {
+      "slug": "funko",
+      "nome": "Funko",
+      "rede": "lomadee",
+      "segmento": "Colecionáveis e presentes",
+      "status": "produtos"
+    },
+    {
+      "slug": "giuliana-flores",
+      "nome": "Giuliana Flores",
+      "rede": "awin",
+      "segmento": "Flores, cestas e presentes",
+      "status": "produtos"
+    },
+    {
+      "slug": "eotica",
+      "nome": "eÓtica",
+      "rede": "awin",
+      "segmento": "Óculos de sol e de grau",
+      "status": "produtos"
+    },
+    {
+      "slug": "lego",
+      "nome": "LEGO",
+      "rede": "awin",
+      "segmento": "Brinquedos",
+      "status": "produtos"
+    },
+    {
+      "slug": "olympikus",
+      "nome": "Olympikus",
+      "rede": "awin",
+      "segmento": "Tênis e esporte",
+      "status": "produtos"
+    },
+    {
+      "slug": "cobasi",
+      "nome": "Cobasi",
+      "rede": "awin",
+      "segmento": "Pet",
+      "status": "cupons"
+    },
+    {
+      "slug": "lenovo-rakuten",
+      "nome": "Lenovo",
+      "rede": "rakuten",
+      "segmento": "Notebooks e tecnologia",
+      "status": "cupons"
+    },
+    {
+      "slug": "mobly-awin",
+      "nome": "Mobly",
+      "rede": "awin",
+      "segmento": "Casa e decoração",
+      "status": "aguardando"
+    },
+    {
+      "slug": "oppo",
+      "nome": "OPPO",
+      "rede": "awin",
+      "segmento": "Celulares",
+      "status": "aguardando"
+    }
   ]
 }
