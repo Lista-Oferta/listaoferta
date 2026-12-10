@@ -1,5 +1,5 @@
 {
-  "_sobre": "Lojas foco (grandes lojas/marcas) do ListaOferta. Base para blog, vitrines, posts do Studio e destaques. status: produtos = já tem ofertas no site; cupons = só cupons por enquanto; aguardando = cadastrada, feed de produtos ainda não chegou. Atualizado em 10/12/2026. Lenovo fica mesmo sem produtos (a Rakuten não tem feed da Lenovo).",
+  "_sobre": "Lojas foco (grandes lojas/marcas) do ListaOferta. Base para blog, vitrines, posts do Studio e destaques. status: produtos = já tem ofertas no site; cupons = só cupons por enquanto; aguardando = cadastrada, feed de produtos ainda não chegou. Atualizado em 10/12/2026. Lenovo só com cupons e fora do menu de marcas: só entra com produto da própria loja (a Rakuten não tem feed da Lenovo).",
   "lojas": [
     {
       "slug": "kabum",
