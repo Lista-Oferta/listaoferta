@@ -1,0 +1,31 @@
+---
+// "Produtos parecidos com desconto" da página de produto, carregado depois da página.
+// É o mesmo para todos os produtos da categoria (?cat=slug): fica 6 h no cache da borda.
+// A página tira o próprio produto da lista e mostra até 8.
+export const partial = true;
+import { STOCK_NOTICE } from "../../lib/disclaimers";
+import ProductCard from "../../components/ProductCard.astro";
+import { parseSearchParams, searchProducts } from "../../lib/search";
+
+const cat = (Astro.url.searchParams.get("cat") ?? "").replace(/[^a-z0-9-]/g, "").slice(0, 80);
+const path = (Astro.url.searchParams.get("path") ?? "").replace(/[^a-z0-9/-]/g, "").slice(0, 160);
+const res = cat
+  ? await searchProducts({ ...parseSearchParams(new URL("https://x/")), facets: { stores: [], category: [cat] }, sort: "desconto" }).catch(() => null)
+  : null;
+const hits = (res?.hits ?? []).slice(0, 9);
+Astro.response.headers.set("Cache-Control", "public, max-age=1800, s-maxage=21600, stale-while-revalidate=21600");
+Astro.response.headers.set("X-Robots-Tag", "noindex");
+---
+
+{hits.length > 0 && (
+  <section class="mt-12" aria-labelledby="h-similar">
+    <div class="mb-4 flex items-end justify-between">
+      <h2 id="h-similar" class="text-xl font-bold md:text-2xl">Produtos parecidos com desconto</h2>
+      {path && <a href={`/${path}?ordem=desconto`} class="text-sm font-semibold text-brand-600 hover:underline">Ver mais</a>}
+    </div>
+    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-ga-list="Produtos parecidos">
+      {hits.map((p) => <div data-similar={p.slug}><ProductCard product={p} /></div>)}
+    </div>
+    <p class="mt-3 text-xs text-muted">{STOCK_NOTICE}</p>
+  </section>
+)}

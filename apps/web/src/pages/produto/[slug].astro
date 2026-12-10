@@ -7,17 +7,15 @@ import { STOCK_NOTICE } from "../../lib/disclaimers";
 import Base from "../../layouts/Base.astro";
 import { toJsonLd } from "../../lib/jsonld";
 import { productLd } from "../../lib/schema";
-import CouponCard from "../../components/CouponCard.astro";
 import CouponModal from "../../components/CouponModal.astro";
-import ProductCard from "../../components/ProductCard.astro";
 import ProductImage from "../../components/ProductImage.astro";
-import { categoryUrl, getCategory, type Coupon } from "../../lib/catalog";
+import { categoryUrl, getCategory } from "../../lib/catalog";
 import { publicDb } from "../../lib/db";
 import { formatPrice } from "../../lib/format";
 import { gaItem } from "../../lib/ga";
 import GaEvent from "../../components/GaEvent.astro";
 import { emailEnabled } from "../../lib/email";
-import { attrLabel, categoryFilters, parseSearchParams, searchProducts } from "../../lib/search";
+import { attrLabel, categoryFilters } from "../../lib/search";
 
 interface Offer {
   id: string;
@@ -29,6 +27,7 @@ interface Offer {
   in_stock: boolean;
   last_seen_at: string;
   variants: Record<string, string[]> | null;
+  price_history: { price: number; captured_at: string }[] | null;
   stores: { id: number; name: string; slug: string; logo_url: string | null; brand_color: string | null } | null;
 }
 
@@ -57,7 +56,7 @@ const { data, error, status } = await db
   .select(
     `id, slug, title, description, gtin, image_url, min_price, max_price, offer_count, discount_pct, attrs,
      brands(name, slug), categories!category_id(name, path, slug),
-     offers(id, title, price, list_price, installments, shipping_price, in_stock, last_seen_at, variants,
+     offers(id, title, price, list_price, installments, shipping_price, in_stock, last_seen_at, variants, price_history(price, captured_at),
             stores(id, name, slug, logo_url, brand_color))`,
   )
   .eq("slug", Astro.params.slug!)
@@ -121,27 +120,15 @@ const variants = [
 ];
 
 // ---------- Histórico de preço (menor preço por dia entre as ofertas) ----------
-const offerIds = offers.map((o) => o.id);
-const [hist, couponsRes, similar] = await Promise.all([
-  offerIds.length
-    ? db.from("price_history").select("offer_id, price, captured_at").in("offer_id", offerIds).order("captured_at", { ascending: true }).limit(500)
-    : Promise.resolve({ data: [] as { offer_id: string; price: number; captured_at: string }[] }),
-  (() => {
-    const storeIds = [...new Set(offers.map((o) => o.stores?.id).filter(Boolean))] as number[];
-    if (!storeIds.length) return Promise.resolve({ data: [] as Coupon[] });
-    return db
-      .from("coupons")
-      .select("id, code, title, description, discount_type, discount_value, expires_at, stores!inner(name, slug, logo_url, website_url)")
-      .in("store_id", storeIds)
-      .eq("is_active", true)
-      .or(`expires_at.is.null,expires_at.gt.${new Date().toISOString()}`)
-      .order("score", { ascending: false, nullsFirst: false })
-      .limit(3);
-  })(),
-  product.categories
-    ? searchProducts({ ...parseSearchParams(new URL("https://x/")), facets: { stores: [], category: [product.categories.slug] }, sort: "desconto" }).catch(() => null)
-    : Promise.resolve(null),
-]);
+// Histórico vem embutido nas ofertas (1 chamada ao banco). Cupons e parecidos carregam depois
+// da página, por /partials/ (robôs não acessam): o robô custa 1 chamada por produto, não 4.
+const hist = {
+  data: offers
+    .flatMap((o) => (o.price_history ?? []).map((h) => ({ offer_id: o.id, price: h.price, captured_at: h.captured_at })))
+    .sort((x, y) => x.captured_at.localeCompare(y.captured_at))
+    .slice(-500),
+};
+const couponStores = [...new Set(offers.map((o) => o.stores?.id).filter(Boolean))].join(",");
 
 type Point = { t: number; price: number };
 const byDay = new Map<string, Map<string, number>>(); // dia -> oferta -> último preço
@@ -181,10 +168,8 @@ const chart = (() => {
   };
 })();
 
-const coupons = (couponsRes.data ?? []) as unknown as Coupon[];
 const alertsOn = emailEnabled() && !!best;
 const suggestedTarget = best ? Math.max(1, Math.floor(Number(best.price) * 0.9)) : 0;
-const similarProducts = (similar?.hits ?? []).filter((p) => p.slug !== product.slug).slice(0, 8);
 
 const jsonLd = productLd(
   {
@@ -231,7 +216,7 @@ const description = best
   ? `${product.title}: menor preço ${formatPrice(best.price)} em ${storeCount} ${storeCount === 1 ? "loja" : "lojas"}. Compare ofertas, veja o histórico de preço e cupons de desconto.`.slice(0, 300)
   : `${product.title}: sem ofertas no momento. Veja o histórico de preço e produtos parecidos.`;
 
-Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=3600, stale-while-revalidate=3600");
+Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=10800, stale-while-revalidate=3600");
 ---
 
 <Base title={title} description={description} ogImage={product.image_url?.startsWith("https://") ? product.image_url : undefined} canonical={new URL(`/produto/${product.slug}`, Astro.site).href} noindex={!inStock.length}>
@@ -427,32 +412,41 @@ Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=3600,
       {/* Cupons das lojas */}
       <aside class="space-y-4 lg:sticky lg:top-24 lg:self-start" aria-labelledby="h-prod-coupons">
         <h2 id="h-prod-coupons" class="text-xl font-bold">Cupons para usar na compra</h2>
-        {coupons.length ? (
-          coupons.map((c) => <CouponCard coupon={c} compact />)
-        ) : (
-          <p class="rounded-2xl bg-cream p-4 text-sm text-muted">Nenhum cupom ativo para as lojas deste produto agora. <a href="/cupons" class="font-semibold text-brand-600 hover:underline">Ver todos os cupons</a></p>
-        )}
+        <div data-lazy={`/partials/produto-cupons?lojas=${couponStores}`} class="space-y-4">
+          <p class="rounded-2xl bg-cream p-4 text-sm text-muted">Carregando cupons…</p>
+        </div>
       </aside>
     </div>
 
-    {/* Parecidos */}
-    {similarProducts.length > 0 && (
-      <section class="mt-12" aria-labelledby="h-similar">
-        <div class="mb-4 flex items-end justify-between">
-          <h2 id="h-similar" class="text-xl font-bold md:text-2xl">Produtos parecidos com desconto</h2>
-          {product.categories && <a href={`/${product.categories.path}?ordem=desconto`} class="text-sm font-semibold text-brand-600 hover:underline">Ver mais</a>}
-        </div>
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-ga-list="Produtos parecidos">
-          {similarProducts.map((p) => <ProductCard product={p} />)}
-        </div>
-        <p class="mt-3 text-xs text-muted">{STOCK_NOTICE}</p>
-      </section>
+    {/* Parecidos (carrega depois, igual para a categoria toda) */}
+    {product.categories && (
+      <div data-lazy={`/partials/produto-parecidos?cat=${product.categories.slug}&path=${product.categories.path}`} data-self={product.slug}></div>
     )}
   </div>
 
   <CouponModal />
 
   <script>
+    // Cupons e parecidos: carregam depois da página (não custam nada quando é robô)
+    const loadLazy = () =>
+      document.querySelectorAll<HTMLElement>("[data-lazy]").forEach(async (box) => {
+        try {
+          const res = await fetch(box.dataset.lazy!);
+          if (!res.ok) return;
+          box.innerHTML = await res.text();
+          const self = box.dataset.self;
+          if (self) {
+            box.querySelector(`[data-similar="${CSS.escape(self)}"]`)?.remove();
+            box.querySelectorAll("[data-similar]").forEach((el, i) => i >= 8 && el.remove());
+          }
+          (window as unknown as { loTrackLists?: (r: Element) => void }).loTrackLists?.(box);
+        } catch {
+          /* sem cupons/parecidos: a página continua funcionando */
+        }
+      });
+    if (document.readyState === "complete") loadLazy();
+    else addEventListener("load", loadLazy, { once: true });
+
     const form = document.getElementById("price-alert") as HTMLFormElement | null;
     form?.addEventListener("submit", async (e) => {
       e.preventDefault();
