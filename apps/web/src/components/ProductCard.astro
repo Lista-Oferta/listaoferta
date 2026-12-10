@@ -25,7 +25,7 @@ const stores = p.stores?.length || 1;
   data-ga-item={JSON.stringify(gaItemFromDoc(p))}
   class="lift group flex flex-col overflow-hidden rounded-2xl border border-brand-100/70 bg-white hover:border-brand-100"
 >
-  <div class={`zoom-frame relative flex aspect-square items-center justify-center overflow-hidden bg-paper ${compact ? "p-2.5" : "p-4"}`}>
+  <div class={`zoom-frame relative flex items-center justify-center overflow-hidden bg-paper ${compact ? "aspect-[4/3] p-2" : "aspect-square p-4"}`}>
     <ProductImage src={p.imageUrl} alt={p.title} category={p.category} class="zoom-img" />
     {discount > 0 && (
       <span class="tnum absolute left-2.5 top-2.5 rounded-lg bg-accent-500 px-2 py-0.5 font-display text-xs font-bold text-brand-900">-{discount}%</span>
