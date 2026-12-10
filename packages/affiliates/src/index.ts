@@ -33,6 +33,10 @@ export interface NormalizedOffer {
   shippingPrice?: number;
   inStock: boolean;
   raw: unknown;
+  /** Variações da mesma página (guardamos só 1 oferta por modelo): {"cor": [...], "tamanho": [...], "opcao": [...]}. */
+  variants?: Record<string, string[]>;
+  /** Chave do modelo no feed (item_group_id/parent_product_id), usada para juntar as variações. */
+  groupKey?: string;
 }
 
 export interface NormalizedCoupon {
@@ -83,4 +87,5 @@ export {
 export { createRakutenAdapter, rakutenStoreName, type RakutenConfig } from "./rakuten";
 export { parseCsv, csvObjects } from "./csv";
 export { decodeEntities, normalizeGtin, parseDiscount, slugify } from "./util";
+export { VariantCollector, MIN_PRICE, ownBrand } from "./variants";
 export { livePrice, type LivePrice } from "./live-price";

@@ -28,6 +28,7 @@ interface Offer {
   shipping_price: number | null;
   in_stock: boolean;
   last_seen_at: string;
+  variants: Record<string, string[]> | null;
   stores: { id: number; name: string; slug: string; logo_url: string | null; brand_color: string | null } | null;
 }
 
@@ -56,7 +57,7 @@ const { data, error, status } = await db
   .select(
     `id, slug, title, description, gtin, image_url, min_price, max_price, offer_count, discount_pct, attrs,
      brands(name, slug), categories!category_id(name, path, slug),
-     offers(id, title, price, list_price, installments, shipping_price, in_stock, last_seen_at,
+     offers(id, title, price, list_price, installments, shipping_price, in_stock, last_seen_at, variants,
             stores(id, name, slug, logo_url, brand_color))`,
   )
   .eq("slug", Astro.params.slug!)
@@ -68,6 +69,9 @@ if (!data) {
   const { data: red } = await db.from("product_redirects").select("products(slug)").eq("slug", Astro.params.slug!).maybeSingle();
   const to = (red as { products?: { slug: string } } | null)?.products?.slug;
   if (to) return Astro.redirect(`/produto/${to}`, 301);
+  // produto retirado do catálogo (sem oferta há 7 dias): 301 para a categoria
+  const { data: gone } = await db.from("product_gone").select("category_path").eq("slug", Astro.params.slug!).maybeSingle();
+  if (gone) return Astro.redirect(gone.category_path ? `/${gone.category_path}` : "/", 301);
   return new Response(null, { status: 404 });
 }
 
@@ -103,7 +107,18 @@ const specs = Object.entries(product.attrs ?? {})
   .filter(([k]) => k !== "marca")
   .sort((a, b) => (order.indexOf(a[0]) + 99) % 999 - (order.indexOf(b[0]) + 99) % 999)
   .map(([k, v]) => ({ label: attrLabel(k, product.categories?.slug), value: Array.isArray(v) ? v.join(", ") : String(v), list: Array.isArray(v) ? (v as string[]) : null, key: k }));
-const variants = specs.filter((s) => s.list && s.list.length > 1);
+// Variações: as do título + as que as lojas informam (guardamos 1 oferta por modelo, com as listas)
+const VARIANT_LABEL: Record<string, string> = { cor: "Cores", tamanho: "Tamanhos", opcao: "Opções" };
+const fromOffers = new Map<string, Set<string>>();
+for (const o of inStock) for (const [k, list] of Object.entries(o.variants ?? {})) {
+  const set = fromOffers.get(k) ?? new Set<string>();
+  list.forEach((v) => set.add(v));
+  fromOffers.set(k, set);
+}
+const variants = [
+  ...specs.filter((s) => s.list && s.list.length > 1 && !fromOffers.has(s.key)),
+  ...[...fromOffers].filter(([, set]) => set.size > 1).map(([k, set]) => ({ label: VARIANT_LABEL[k] ?? k, value: "", list: [...set], key: k })),
+];
 
 // ---------- Histórico de preço (menor preço por dia entre as ofertas) ----------
 const offerIds = offers.map((o) => o.id);
