@@ -1,9 +1,10 @@
 ---
 /**
  * Faixa compacta de categorias (logo abaixo do topo da home): ícone + nome, pouca altura.
- * No celular rola na horizontal; no computador quebra em duas linhas.
+ * Uma linha só, que rola/arrasta (setas no computador).
  */
 import { categoryUrl } from "../lib/catalog";
+import Carousel from "./Carousel.astro";
 
 interface Props {
   categories: { slug: string; path: string; label: string }[];
@@ -42,17 +43,17 @@ const COLORS = ["37 99 235", "234 88 12", "13 148 136", "225 29 72", "22 163 74"
       <h2 id="h-cats" class="text-base font-bold text-brand-900 md:text-lg">Navegue por categoria</h2>
       <button type="button" data-open-dialog="menu-drawer" class="text-sm font-semibold text-brand-600 hover:underline md:hidden">Ver todas</button>
     </div>
-    <ul class="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 scroll-px-4 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-6 md:overflow-visible md:px-0 lg:grid-cols-9 [&::-webkit-scrollbar]:hidden" aria-label="Categorias">
+    <Carousel label="Categorias" size="sm" class="-mx-4 gap-2 px-4 scroll-px-4 md:mx-0 md:px-1 md:scroll-px-1">
       {categories.map((c, i) => (
-        <li class="shrink-0 snap-start md:min-w-0" style={`--ic:${COLORS[i % COLORS.length]}`}>
-          <a href={categoryUrl(c)} class="press group flex h-12 items-center gap-2 rounded-xl bg-white pl-1.5 pr-3 ring-1 ring-brand-100 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-[rgb(var(--ic))] md:h-full md:min-h-[52px] md:pr-2 md:py-1.5">
-            <span class="flex h-9 w-9 shrink-0 items-center lg:h-8 lg:w-8 justify-center rounded-lg bg-[rgb(var(--ic)/0.1)] text-[rgb(var(--ic))] transition group-hover:bg-[rgb(var(--ic))] group-hover:text-white">
+        <li class="shrink-0 snap-start" style={`--ic:${COLORS[i % COLORS.length]}`}>
+          <a href={categoryUrl(c)} class="press group flex h-12 items-center gap-2 rounded-xl bg-white pl-1.5 pr-3 ring-1 ring-brand-100 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-[rgb(var(--ic))]">
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[rgb(var(--ic)/0.1)] text-[rgb(var(--ic))] transition group-hover:bg-[rgb(var(--ic))] group-hover:text-white">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={ICONS[c.slug] ?? FALLBACK} />
             </span>
-            <span class="min-w-0 whitespace-nowrap text-[13px] font-semibold leading-tight text-brand-900 md:whitespace-normal md:hyphens-auto md:break-words lg:text-[12px]">{c.label}</span>
+            <span class="whitespace-nowrap text-[13px] font-semibold text-brand-900">{c.label}</span>
           </a>
         </li>
       ))}
-    </ul>
+    </Carousel>
   </section>
 )}

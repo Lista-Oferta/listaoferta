@@ -9,8 +9,10 @@ interface Props {
   product: ProductDoc;
   /** lojas com cupom ativo: o card ganha o selo "+ cupom" */
   couponStores?: string[];
+  /** card menor (faixas de 5 por linha) */
+  compact?: boolean;
 }
-const { product: p, couponStores } = Astro.props;
+const { product: p, couponStores, compact = false } = Astro.props;
 const official = (p.stores?.length ?? 0) === 1 && OFFICIAL_STORES.has(p.stores[0]!);
 const withCoupon = !!couponStores?.length && (p.stores ?? []).some((x) => couponStores.includes(x));
 const discount = p.discountPct && p.discountPct >= 5 ? Math.round(p.discountPct) : 0;
@@ -23,7 +25,7 @@ const stores = p.stores?.length || 1;
   data-ga-item={JSON.stringify(gaItemFromDoc(p))}
   class="lift group flex flex-col overflow-hidden rounded-2xl border border-brand-100/70 bg-white hover:border-brand-100"
 >
-  <div class="zoom-frame relative flex aspect-square items-center justify-center overflow-hidden bg-paper p-4">
+  <div class={`zoom-frame relative flex aspect-square items-center justify-center overflow-hidden bg-paper ${compact ? "p-2.5" : "p-4"}`}>
     <ProductImage src={p.imageUrl} alt={p.title} category={p.category} class="zoom-img" />
     {discount > 0 && (
       <span class="tnum absolute left-2.5 top-2.5 rounded-lg bg-accent-500 px-2 py-0.5 font-display text-xs font-bold text-brand-900">-{discount}%</span>
@@ -35,11 +37,11 @@ const stores = p.stores?.length || 1;
       </span>
     )}
   </div>
-  <div class="flex flex-1 flex-col p-3.5">
-    <h3 class="line-clamp-2 min-h-10 font-sans text-[13.5px] font-medium leading-snug tracking-normal text-brand-900 group-hover:text-brand-600">{p.title}</h3>
-    <div class="mt-auto pt-3">
+  <div class={`flex flex-1 flex-col ${compact ? "p-2.5" : "p-3.5"}`}>
+    <h3 class={`line-clamp-2 font-sans font-medium leading-snug tracking-normal text-brand-900 group-hover:text-brand-600 ${compact ? "min-h-[2.1rem] text-[12.5px]" : "min-h-10 text-[13.5px]"}`}>{p.title}</h3>
+    <div class={`mt-auto ${compact ? "pt-1.5" : "pt-3"}`}>
       <span class="text-[11px] text-muted">{stores > 1 ? "menor preço em" : "a partir de"}</span>
-      <div class="tnum font-display text-lg font-bold leading-tight text-brand-900">{formatPrice(p.minPrice)}</div>
+      <div class={`tnum font-display font-bold leading-tight text-brand-900 ${compact ? "text-base" : "text-lg"}`}>{formatPrice(p.minPrice)}</div>
       <div class="mt-1 flex items-center gap-1.5 text-[11px] text-muted">
         <span class={`inline-flex h-1.5 w-1.5 rounded-full ${stores > 1 ? "bg-electric" : "bg-brand-100"}`}></span>
         {stores > 1 ? `${stores} lojas comparadas` : p.stores?.[0] ?? "1 loja"}

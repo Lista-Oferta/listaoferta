@@ -1,6 +1,7 @@
 ---
 import Base from "../layouts/Base.astro";
 import DealsGrid from "../components/DealsGrid.astro";
+import ProductCard from "../components/ProductCard.astro";
 import CouponCard from "../components/CouponCard.astro";
 import CouponModal from "../components/CouponModal.astro";
 import Carousel from "../components/Carousel.astro";
@@ -29,7 +30,7 @@ const [rawCategories, curation, stats, stores, extras] = await Promise.all([
 const categories = curateMenu(rawCategories);
 const withProducts = categories;
 const couponStores = extras.couponStores;
-const withCoupon = extras.withCoupon.slice(0, 8);
+const withCoupon = extras.withCoupon.slice(0, 10);
 // Vitrines curadas (public.home_sections): a escolhida pela URL ou a primeira
 const sections = curation.sections;
 const selected = Astro.url.searchParams.get("secao");
@@ -43,6 +44,12 @@ const brandChips: Chip[] = FEATURED_BRANDS.filter((b) => (extras.brands.get(b.sl
 const catChips: Chip[] = sections.filter((x) => x.key !== daily?.key && !BRAND_SECTION_KEYS.has(x.key)).map((x) => ({ key: x.key, title: x.title, subtitle: x.subtitle ?? null }));
 const allChips = [...(daily ? [{ key: daily.key, title: daily.title, subtitle: daily.subtitle ?? null }] : []), ...brandChips, ...catChips];
 const current = allChips.find((x) => x.key === selected) ?? allChips[0] ?? null;
+const groups = [
+  { id: "marca", label: "Por marca", items: brandChips },
+  { id: "categoria", label: "Por categoria", items: catChips },
+].filter((g) => g.items.length);
+// grupo aberto ao carregar: o da vitrine escolhida pela URL (fechados no padrão)
+const openGroup = groups.find((g) => g.items.some((x) => x.key === current?.key))?.id ?? null;
 // Ofertas do momento: caro + médio + barato, tirados da vitrine aberta, da KaBuM! e da "Até R$ 500"
 const poolKeys = [...new Set([current?.key, PARTNER.section, sections[0]?.key].filter(Boolean))] as string[];
 const [pools, trending, amazonPicks] = await Promise.all([Promise.all(poolKeys.map((k) => getSection(k))), getTrending().catch(() => [] as string[]), getAmazonPicks(12).catch(() => [])]);
@@ -161,35 +168,41 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
         </div>
         <a href="/busca?ordem=desconto" class="text-sm font-semibold text-brand-600 hover:underline">Ver todas ›</a>
       </div>
-      <!-- Vitrines em dois níveis: "Destaques do dia" (padrão), depois por marca e por categoria -->
-      <div id="deal-chips" class="mb-4 space-y-2 text-sm">
-        {daily && (
-          <a href={`/?secao=${daily.key}#destaques`} data-sec={daily.key} data-sub={daily.subtitle ?? ""} data-on={String(current?.key === daily.key)}
-            class="inline-flex items-center gap-1.5 rounded-full border-2 border-brand-900 bg-white px-4 py-1.5 font-bold text-brand-900 hover:bg-brand-50 data-[on=true]:bg-brand-900 data-[on=true]:text-white">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 3 6.5 7 .8-5.2 4.7 1.5 7L12 17.4 5.7 21l1.5-7L2 9.3l7-.8z" /></svg>
-            {daily.title}
-          </a>
-        )}
-        {[{ label: "Por marca", items: brandChips }, { label: "Por categoria", items: catChips }].filter((r) => r.items.length).map((row) => (
-          <div class="flex items-center gap-2">
-            <span class="w-[74px] shrink-0 text-[11px] font-bold uppercase leading-tight tracking-wide text-muted">{row.label}</span>
-            <div class="chips-wrap relative min-w-0 flex-1" data-chips-wrap data-start="true" data-end="true">
-              <button type="button" class="chips-arrow chips-arrow-l" data-dir="-1" aria-label="Anteriores" tabindex="-1">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
-              </button>
-              <nav class="flex gap-2 overflow-x-auto scroll-smooth pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label={`Vitrines ${row.label.toLowerCase()}`} data-chips>
-                {row.items.map((x) => (
-                  <a href={`/?secao=${x.key}#destaques`} data-sec={x.key} data-sub={x.subtitle ?? ""} data-on={String(current?.key === x.key)}
-                    style={x.color ? `--bc:${x.color}` : undefined}
-                    class={x.color
-                      ? "shrink-0 rounded-full border-2 border-[var(--bc)] bg-white px-3.5 py-1 font-bold text-[var(--bc)] transition hover:bg-neutral-50 data-[on=true]:bg-[var(--bc)] data-[on=true]:text-white"
-                      : "shrink-0 rounded-full border border-brand-100 bg-white px-3.5 py-1.5 font-semibold text-brand-900 hover:border-brand-600 data-[on=true]:border-brand-900 data-[on=true]:bg-brand-900 data-[on=true]:text-white"}>{x.title}</a>
-                ))}
-              </nav>
-              <button type="button" class="chips-arrow chips-arrow-r" data-dir="1" aria-label="Mais" tabindex="-1">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
-              </button>
-            </div>
+      <!-- Vitrines: "Destaques do dia" (padrão) + "Por marca" e "Por categoria", que abrem a lista de botões abaixo -->
+      <div id="deal-chips" class="mb-4 text-sm">
+        <div class="flex flex-wrap gap-2">
+          {daily && (
+            <a href={`/?secao=${daily.key}#destaques`} data-sec={daily.key} data-sub={daily.subtitle ?? ""} data-on={String(current?.key === daily.key)}
+              class="inline-flex items-center gap-1.5 rounded-full border-2 border-brand-900 bg-white px-4 py-1.5 font-bold text-brand-900 hover:bg-brand-50 data-[on=true]:bg-brand-900 data-[on=true]:text-white">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 3 6.5 7 .8-5.2 4.7 1.5 7L12 17.4 5.7 21l1.5-7L2 9.3l7-.8z" /></svg>
+              {daily.title}
+            </a>
+          )}
+          {groups.map((g) => (
+            <button type="button" data-group={g.id} aria-expanded={String(openGroup === g.id)} aria-controls={`chips-${g.id}`} data-on={String(g.items.some((x) => x.key === current?.key))}
+              class="group inline-flex items-center gap-1.5 rounded-full border-2 border-brand-100 bg-white px-4 py-1.5 font-bold text-brand-900 hover:border-brand-600 aria-expanded:border-brand-600 aria-expanded:bg-brand-50 data-[on=true]:border-brand-900">
+              {g.label}
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" class="transition-transform group-aria-expanded:rotate-180" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+            </button>
+          ))}
+        </div>
+        {groups.map((g) => (
+          <div id={`chips-${g.id}`} data-panel={g.id} hidden={openGroup !== g.id} class="chips-wrap relative mt-3" data-chips-wrap data-start="true" data-end="true">
+            <button type="button" class="chips-arrow chips-arrow-l" data-dir="-1" aria-label="Anteriores" tabindex="-1">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+            </button>
+            <nav class="-mx-4 flex gap-2 overflow-x-auto scroll-smooth px-4 pb-1 md:mx-0 md:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label={g.label} data-chips>
+              {g.items.map((x) => (
+                <a href={`/?secao=${x.key}#destaques`} data-sec={x.key} data-sub={x.subtitle ?? ""} data-on={String(current?.key === x.key)}
+                  style={x.color ? `--bc:${x.color}` : undefined}
+                  class={x.color
+                    ? "shrink-0 rounded-full border-2 border-[var(--bc)] bg-white px-3.5 py-1 font-bold text-[var(--bc)] transition hover:bg-neutral-50 data-[on=true]:bg-[var(--bc)] data-[on=true]:text-white"
+                    : "shrink-0 rounded-full border border-brand-100 bg-white px-3.5 py-1.5 font-semibold text-brand-900 hover:border-brand-600 data-[on=true]:border-brand-900 data-[on=true]:bg-brand-900 data-[on=true]:text-white"}>{x.title}</a>
+              ))}
+            </nav>
+            <button type="button" class="chips-arrow chips-arrow-r" data-dir="1" aria-label="Mais" tabindex="-1">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+            </button>
           </div>
         ))}
       </div>
@@ -229,10 +242,19 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
             <h2 id="h-with-coupon" class="text-xl font-extrabold text-brand-900 md:text-2xl">Ofertas com cupom</h2>
             <p class="text-sm text-muted">Menor preço comparado e ainda o desconto do cupom da loja.</p>
           </div>
-          <a href="/ofertas-com-cupom" class="text-sm font-semibold text-brand-600 hover:underline">Ver todas ›</a>
         </div>
-        <DealsGrid products={withCoupon} listName="Ofertas com cupom" couponStores={couponStores} />
-        <p class="mt-3 text-[11px] text-muted">{STOCK_NOTICE} {COUPON_NOTICE}</p>
+        <!-- 2 linhas de 5 cards compactos (no celular, 6) -->
+        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-5 max-md:[&>*:nth-child(n+7)]:hidden" data-ga-list="Ofertas com cupom">
+          {withCoupon.map((p) => <ProductCard product={p} couponStores={couponStores} compact />)}
+        </div>
+        <div class="mt-5 flex flex-col items-center gap-2">
+          <a href="/ofertas-com-cupom" class="btn-cta press inline-flex items-center gap-2 rounded-2xl px-7 py-3.5 text-base">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 9a3 3 0 0 0 0 6v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3a3 3 0 0 1 0-6V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1z" /><path d="m9 15 6-6" /></svg>
+            Ver todos os produtos com cupom
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          </a>
+          <p class="text-[11px] text-muted">{STOCK_NOTICE} {COUPON_NOTICE}</p>
+        </div>
       </div>
     </section>
   )}
@@ -304,6 +326,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
     // Vitrines dos destaques: troca a grade sem recarregar a página
     const chips = document.getElementById("deal-chips");
     // Setas de cada faixa de botões: aparecem só quando há botões escondidos daquele lado
+    const updaters = new Map<HTMLElement, () => void>();
     document.querySelectorAll<HTMLElement>("[data-chips-wrap]").forEach((wrap) => {
       const nav = wrap.querySelector<HTMLElement>("[data-chips]");
       if (!nav) return;
@@ -311,6 +334,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
         wrap.dataset.start = String(nav.scrollLeft <= 4);
         wrap.dataset.end = String(nav.scrollLeft + nav.clientWidth >= nav.scrollWidth - 4);
       };
+      updaters.set(wrap, update);
       wrap.querySelectorAll<HTMLButtonElement>(".chips-arrow").forEach((b) =>
         b.addEventListener("click", () => nav.scrollBy({ left: Number(b.dataset.dir) * nav.clientWidth * 0.7, behavior: "smooth" })),
       );
@@ -321,6 +345,17 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
       if (on && on.offsetLeft + on.offsetWidth > nav.clientWidth) nav.scrollLeft = on.offsetLeft - nav.clientWidth / 2 + on.offsetWidth / 2;
       update();
     });
+    // "Por marca" / "Por categoria": abre a lista de botões abaixo (uma de cada vez)
+    chips?.querySelectorAll<HTMLButtonElement>("button[data-group]").forEach((btn) =>
+      btn.addEventListener("click", () => {
+        const open = btn.getAttribute("aria-expanded") !== "true";
+        chips.querySelectorAll<HTMLButtonElement>("button[data-group]").forEach((b) => b.setAttribute("aria-expanded", String(open && b === btn)));
+        chips.querySelectorAll<HTMLElement>("[data-panel]").forEach((p) => {
+          p.hidden = !(open && p.dataset.panel === btn.dataset.group);
+          if (!p.hidden) updaters.get(p)?.();
+        });
+      }),
+    );
     const grid = document.getElementById("deals-grid");
     const sub = document.getElementById("deals-sub");
     chips?.addEventListener("click", async (e) => {
@@ -330,6 +365,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
       const sec = a.dataset.sec ?? "";
       if (sub) sub.textContent = a.dataset.sub ?? "";
       chips.querySelectorAll<HTMLElement>("a[data-sec]").forEach((x) => (x.dataset.on = String(x === a)));
+      chips.querySelectorAll<HTMLElement>("button[data-group]").forEach((b) => (b.dataset.on = String(a.closest("[data-panel]")?.getAttribute("data-panel") === b.dataset.group)));
       grid.style.opacity = "0.4";
       try {
         const res = await fetch(`/partials/destaques?secao=${encodeURIComponent(sec)}`);
