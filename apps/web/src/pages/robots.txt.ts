@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { ATTR_KEYS } from "../lib/search";
-import { HEAVY_BOTS } from "../lib/bots";
+import { AI_CRAWLERS, AI_CRAWLER_BLOCKED, HEAVY_BOTS } from "../lib/bots";
 
 /**
  * robots.txt: robôs não percorrem combinações de filtros (são infinitas e pesam no banco).
@@ -9,13 +9,21 @@ import { HEAVY_BOTS } from "../lib/bots";
 const FILTER_PARAMS = ["preco_min", "preco_max", "desconto_min", "com_cupom", "loja", "categoria", ...ATTR_KEYS];
 
 export const GET: APIRoute = ({ site }) => {
-  const lines = [
-    "User-agent: *",
+  const common = [
     "Disallow: /go/",
     "Disallow: /api/",
     "Disallow: /partials/",
     "Disallow: /alerta/",
     ...[...new Set(FILTER_PARAMS)].flatMap((p) => [`Disallow: /*?${p}=`, `Disallow: /*&${p}=`]),
+  ];
+  const lines = [
+    "User-agent: *",
+    ...common,
+    "",
+    // IA: lê home, categorias, blog, cupons e lojas; produtos e busca ficam para Google/Bing
+    ...AI_CRAWLERS.map((b) => `User-agent: ${b}`),
+    ...AI_CRAWLER_BLOCKED.map((p) => `Disallow: ${p}`),
+    ...common,
     "",
     ...HEAVY_BOTS.flatMap((b) => [`User-agent: ${b}`, "Disallow: /", ""]),
     `Sitemap: ${new URL("/sitemap.xml", site).href}`,
