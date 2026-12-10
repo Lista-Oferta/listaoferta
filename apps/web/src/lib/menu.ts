@@ -43,21 +43,22 @@ export const FEATURED_BRANDS: FeaturedBrand[] = [
 ];
 
 export const MENU_ORDER = [
-  // pedido do dono: tecnologia → eletro → livros → perfumes → moda, depois o resto pelos cliques
-  "celulares", "informatica", "games", "tv-audio", "eletrodomesticos", "eletroportateis", "livros", "beleza", "moda",
-  "calcados", "esporte-fitness", "bebes-brinquedos", "vinhos-e-destilados", "casa-decoracao", "ferramentas", "automotivo", "saude", "pet",
+  // desejo + cliques (revisão de 10/12/2026): tecnologia e eletro, beleza/moda/calçados/acessórios, Pet cedo
+  "celulares", "informatica", "games", "tv-audio", "eletrodomesticos", "eletroportateis", "beleza", "moda", "calcados", "acessorios",
+  "pet", "livros", "casa-decoracao", "bebes-brinquedos", "flores-presentes", "vinhos-e-destilados", "esporte-fitness", "ferramentas",
+  "automotivo", "saude",
 ];
 
 export const MENU_HIDDEN_SUBS = new Set([
   "casa-decoracao/cama-mesa-banho", // jogo de cama
   "casa-decoracao/moveis", // cadeira, balcão
   "eletrodomesticos/pecas-eletro", // peças de reposição
+  "automotivo/pecas-auto", // peças de moto e carro
 ]);
 
-/** No menu, "Casa e Decoração" vira "Casa e Cozinha" com eletrodomésticos e eletroportáteis primeiro. */
-export const MENU_GROUPS: Record<string, { label: string; include: string[] }> = {
-  "casa-decoracao": { label: "Casa e Cozinha", include: ["eletrodomesticos", "eletroportateis"] },
-};
+/** Categorias principais que entram como "filhas" de outra no menu. Vazio: cada uma aparece uma vez só
+ *  (Casa e Decoração não repete mais Eletrodomésticos e Eletroportáteis). */
+export const MENU_GROUPS: Record<string, { label: string; include: string[] }> = {};
 
 export interface MenuNode extends CategoryNode {
   label: string;

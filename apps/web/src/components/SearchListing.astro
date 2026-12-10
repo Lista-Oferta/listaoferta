@@ -130,7 +130,7 @@ const SHOW = 8;
 {
   result && (
     <form id="filters" method="get" action={action} class="grid grid-cols-1 gap-6 md:grid-cols-[250px_1fr]">
-      {params.q && <input type="hidden" name="q" value={params.q} />}
+      {params.q && action === "/busca" && <input type="hidden" name="q" value={params.q} />}
 
       <dialog id="filters-drawer" class="drawer bg-white md:!contents" aria-label="Filtros">
         <div class="sticky top-0 z-10 flex items-center justify-between border-b border-brand-100 bg-white px-4 py-3 md:hidden">
@@ -141,6 +141,19 @@ const SHOW = 8;
         </div>
 
         <aside class="self-start divide-y divide-brand-100 px-4 pb-24 md:sticky md:top-24 md:max-h-[calc(100vh-7rem)] md:overflow-y-auto md:rounded-xl md:bg-brand-50 md:px-4 md:pb-4">
+          {/* 0. Busca dentro da categoria/loja (fica junto dos filtros) */}
+          {action !== "/busca" && (
+            <div class="py-3">
+              <label for="f-q" class="mb-1.5 block text-sm font-bold text-brand-900">Buscar nesta {action.startsWith("/loja/") ? "loja" : "categoria"}</label>
+              <div class="flex gap-1.5">
+                <input id="f-q" type="search" name="q" value={params.q ?? ""} placeholder="Ex.: preto, 128 GB, Nike..." maxlength="80"
+                  class="min-w-0 flex-1 rounded-lg border border-brand-100 bg-white px-3 py-2 text-sm outline-none focus:border-brand-600" />
+                <button type="submit" class="shrink-0 rounded-lg bg-brand-900 px-3 text-sm font-bold text-white hover:bg-brand-700" aria-label="Buscar">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                </button>
+              </div>
+            </div>
+          )}
           {/* 1. Filtros da categoria */}
           {attrGroups.map((g) => (
             <details class="group/f py-3" open={g.main || g.selected.size > 0}>
