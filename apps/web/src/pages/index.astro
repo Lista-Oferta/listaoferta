@@ -45,8 +45,8 @@ const catChips: Chip[] = sections.filter((x) => x.key !== daily?.key && !BRAND_S
 const allChips = [...(daily ? [{ key: daily.key, title: daily.title, subtitle: daily.subtitle ?? null }] : []), ...brandChips, ...catChips];
 const current = allChips.find((x) => x.key === selected) ?? allChips[0] ?? null;
 const groups = [
-  { id: "marca", label: "Por marca", items: brandChips },
-  { id: "categoria", label: "Por categoria", items: catChips },
+  { id: "marca", label: "Por marca", short: "Marcas", items: brandChips },
+  { id: "categoria", label: "Por categoria", short: "Categorias", items: catChips },
 ].filter((g) => g.items.length);
 // grupo aberto ao carregar: o da vitrine escolhida pela URL (fechados no padrão)
 const openGroup = groups.find((g) => g.items.some((x) => x.key === current?.key))?.id ?? null;
@@ -170,18 +170,18 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
       </div>
       <!-- Vitrines: "Destaques do dia" (padrão) + "Por marca" e "Por categoria", que abrem a lista de botões abaixo -->
       <div id="deal-chips" class="mb-4 text-sm">
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-nowrap gap-1.5 sm:flex-wrap sm:gap-2">
           {daily && (
             <a href={`/?secao=${daily.key}#destaques`} data-sec={daily.key} data-sub={daily.subtitle ?? ""} data-on={String(current?.key === daily.key)}
-              class="inline-flex items-center gap-1.5 rounded-full border-2 border-brand-900 bg-white px-4 py-1.5 font-bold text-brand-900 hover:bg-brand-50 data-[on=true]:bg-brand-900 data-[on=true]:text-white">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m12 2 3 6.5 7 .8-5.2 4.7 1.5 7L12 17.4 5.7 21l1.5-7L2 9.3l7-.8z" /></svg>
-              {daily.title}
+              class="inline-flex items-center shrink-0 gap-1 whitespace-nowrap rounded-full border-2 border-brand-900 bg-white px-2.5 py-1.5 text-[13px] sm:gap-1.5 sm:px-4 sm:text-sm font-bold text-brand-900 hover:bg-brand-50 data-[on=true]:bg-brand-900 data-[on=true]:text-white">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="hidden sm:block"><path d="m12 2 3 6.5 7 .8-5.2 4.7 1.5 7L12 17.4 5.7 21l1.5-7L2 9.3l7-.8z" /></svg>
+              <span class="sm:hidden">Destaques</span><span class="hidden sm:inline">{daily.title}</span>
             </a>
           )}
           {groups.map((g) => (
             <button type="button" data-group={g.id} aria-expanded={String(openGroup === g.id)} aria-controls={`chips-${g.id}`} data-on={String(g.items.some((x) => x.key === current?.key))}
-              class="group inline-flex items-center gap-1.5 rounded-full border-2 border-brand-100 bg-white px-4 py-1.5 font-bold text-brand-900 hover:border-brand-600 aria-expanded:border-brand-600 aria-expanded:bg-brand-50 data-[on=true]:border-brand-900">
-              {g.label}
+              class="group inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border-2 border-brand-100 bg-white px-2.5 py-1.5 text-[13px] sm:gap-1.5 sm:px-4 sm:text-sm font-bold text-brand-900 hover:border-brand-600 aria-expanded:border-brand-600 aria-expanded:bg-brand-50 data-[on=true]:border-brand-900">
+              <span class="sm:hidden">{g.short}</span><span class="hidden sm:inline">{g.label}</span>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" class="transition-transform group-aria-expanded:rotate-180" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
             </button>
           ))}
