@@ -1,5 +1,5 @@
 /**
- * Conserta fotos "sem imagem" (images*.productserve.com/noimage.gif da Awin, ex.: Fast Shop) buscando a foto
+ * Conserta fotos vazias ou "sem imagem" (images*.productserve.com/noimage.gif da Awin, ex.: Fast Shop) buscando a foto
  * real na loja: lojas VTEX (URL termina em /p) pela API pública de catálogo, em 400 px.
  * Leve: só produtos com noimage ou sem foto, 3 por vez por loja, grava 1 linha por produto consertado.
  *
@@ -15,10 +15,16 @@ const db = createServiceClient(clean(process.env.SUPABASE_URL), clean(process.en
 const UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36";
 
 // produtos com foto ruim
-const { data: prods, error } = await db.from("products").select("id").like("image_url", "%noimage%").limit(LIMIT);
+// (sem foto, a limpeza do catálogo tira o produto depois de 2 dias: product_excluded_reason)
+const { data: prods, error } = await db
+  .from("products")
+  .select("id")
+  .or("image_url.like.%noimage%,image_url.is.null,image_url.eq.")
+  .gt("offer_count", 0)
+  .limit(LIMIT);
 if (error) throw error;
 const ids = (prods ?? []).map((p) => p.id as string);
-console.log(`[fotos] ${ids.length} produtos com "sem imagem"`);
+console.log(`[fotos] ${ids.length} produtos sem foto ou com "sem imagem"`);
 
 // uma oferta de loja VTEX de cada produto
 type Row = { product_id: string; url: string; store_id: number };

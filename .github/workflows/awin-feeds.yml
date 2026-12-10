@@ -49,3 +49,10 @@ jobs:
           ARGS=""
           for f in $FEEDS; do ARGS="$ARGS --feed=$f"; done
           pnpm --filter @listaoferta/ingest awin:feeds -- $ARGS
+      # Foto vazia ou "noimage" (ex.: Fast Shop): busca na loja; sem foto, a limpeza tira o produto em 2 dias
+      - name: Consertar fotos
+        if: always()
+        env:
+          SUPABASE_URL: https://bcavddmyxkodslzhlnzl.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: pnpm --filter @listaoferta/ingest exec tsx scripts/fix-images.ts --limit=3000
