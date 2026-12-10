@@ -57,6 +57,8 @@ export async function getCouponStores(): Promise<string[]> {
 }
 
 /** Vitrine de cada marca: KaBuM! e adidas têm vitrines próprias (curadas); as demais, marca-{slug}. */
+/** Chave da vitrine (sem "section:") de uma marca em destaque. */
+export const brandSectionKey = (slug: string) => brandKey(slug).slice("section:".length);
 const brandKey = (slug: string) => (slug === PARTNER.slug ? `section:${PARTNER.section}` : slug === "adidas" ? "section:adidas" : `section:marca-${slug}`);
 
 /** Variedade de lojas: até `max` por loja primeiro, depois completa com o resto (mesma ordem). */

@@ -101,7 +101,7 @@ export async function feedProduct(slug: string, site: URL) {
 }
 
 /** Regra do automático: nada de comida nem medicamento (categoria principal e título). */
-const BLOCKED_ROOTS = new Set(["bebidas-alimentos", "saude"]);
+const BLOCKED_ROOTS = new Set(["bebidas-alimentos", "vinhos-e-destilados", "saude"]);
 const BLOCKED_TITLE = /(^|[^a-zà-ú])(comprimidos?|c[aá]psulas?|xarope|rem[eé]dio|medicamento|gen[eé]rico|pomada|col[ií]rio|suplementos?|whey|creatina|vitaminas?|alimentos?|chocolates?|biscoitos?|bebidas?|cervejas?|vinhos?|caf[eé] (em|gr[aã]os?|mo[ií]do|sol[uú]vel))([^a-zà-ú]|$)/i;
 export const allowedForPost = (p: FeedProduct) => !(p.rootCategory && BLOCKED_ROOTS.has(p.rootCategory)) && !BLOCKED_TITLE.test(p.title);
 

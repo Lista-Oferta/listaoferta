@@ -23,6 +23,8 @@ if (!found) {
   // banco fora do ar (lista de categorias vazia): 503, nunca 404
   if (!(await getCategories()).length) return new Response(null, { status: 503, headers: { "Retry-After": "120" } });
   const segs = path.split("/").filter(Boolean);
+  // antiga subcategoria de bebidas (virou a principal Vinhos e Destilados)
+  if (/^(bebidas|vinhos|bebidas-alimentos\/bebidas)$/.test(segs.join("/"))) return Astro.redirect("/vinhos-e-destilados", 301);
   // padrões antigos: /categoria/{x} → /{x}
   if (segs[0] === "categoria" && segs.length > 1) return Astro.redirect("/" + segs.slice(1).join("/"), 301);
   // subcategoria sem a principal: /{sub} → /{principal}/{sub}; sub desconhecida → a principal
@@ -30,7 +32,7 @@ if (!found) {
   if (legacy && legacy.path !== path) return Astro.redirect(categoryUrl(legacy) + Astro.url.search, 301);
   const parentHit = segs.length > 1 ? await getCategoryByPath(segs[0]!) : null;
   if (parentHit) return Astro.redirect(categoryUrl(parentHit.cat), 301);
-  // categorias retiradas (mercado, bebidas): home
+  // categorias retiradas (mercado, alimentos): home
   if (/^(mercado|bebidas|bebidas-alimentos|alimentos)/.test(segs[0] ?? "")) return Astro.redirect("/", 301);
   return new Response(null, { status: 404 });
 }

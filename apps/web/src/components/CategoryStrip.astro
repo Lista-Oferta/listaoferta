@@ -1,0 +1,58 @@
+---
+/**
+ * Faixa compacta de categorias (logo abaixo do topo da home): ícone + nome, pouca altura.
+ * No celular rola na horizontal; no computador quebra em duas linhas.
+ */
+import { categoryUrl } from "../lib/catalog";
+
+interface Props {
+  categories: { slug: string; path: string; label: string }[];
+}
+const { categories } = Astro.props;
+
+// Ícones de traço (24×24) por categoria principal
+const ICONS: Record<string, string> = {
+  celulares: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+  informatica: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/>',
+  games: '<rect x="2" y="6" width="20" height="12" rx="6"/><path d="M6 12h4M8 10v4"/><circle cx="15" cy="13" r="1"/><circle cx="18" cy="11" r="1"/>',
+  "tv-audio": '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="m8 21 4-4 4 4"/>',
+  eletrodomesticos: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M5 10h14M9 5.5v2M9 13v3"/>',
+  eletroportateis: '<path d="M4 11h16v4a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6z"/><path d="M2 11h20M9 7V5M12 7V3M15 7V5"/>',
+  livros: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
+  beleza: '<rect x="6" y="9" width="12" height="13" rx="3"/><path d="M10 9V6h4v3M8 3h8"/>',
+  moda: '<path d="M20.4 6.6 16 3a4 4 0 0 1-8 0L3.6 6.6l2 4L8 9.5V21h8V9.5l2.4 1.1z"/>',
+  calcados: '<path d="M3 17V8l5 2 2-2 5 4 5 1a2 2 0 0 1 2 2v2z"/><path d="M3 20h19"/>',
+  "esporte-fitness": '<path d="M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12"/>',
+  "bebes-brinquedos": '<rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/><rect x="8" y="3" width="8" height="8" rx="1"/>',
+  "vinhos-e-destilados": '<path d="M8 2h8v5a4 4 0 0 1-8 0z"/><path d="M12 11v10M8 21h8M8 5h8"/>',
+  "casa-decoracao": '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/>',
+  ferramentas: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>',
+  automotivo: '<path d="M3 17v-4l2.5-5h13l2.5 5v4z"/><circle cx="7.5" cy="17.5" r="2"/><circle cx="16.5" cy="17.5" r="2"/>',
+  saude: '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/>',
+  pet: '<circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="4" cy="8" r="2"/><path d="M8 14a4 4 0 0 1 8 0c0 2.5 2 3 2 5a3 3 0 0 1-3 3c-1.5 0-2-1-3-1s-1.5 1-3 1a3 3 0 0 1-3-3c0-2 2-2.5 2-5z"/>',
+};
+const FALLBACK = '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>';
+// Cor de cada ícone (RGB) — sem roxo
+const COLORS = ["37 99 235", "234 88 12", "13 148 136", "225 29 72", "22 163 74", "2 132 199", "202 138 4", "219 39 119", "79 70 229", "101 163 13"];
+---
+
+{categories.length > 0 && (
+  <section class="mx-auto max-w-7xl px-4 pt-5 md:pt-7" aria-labelledby="h-cats">
+    <div class="mb-2.5 flex items-center justify-between">
+      <h2 id="h-cats" class="text-base font-bold text-brand-900 md:text-lg">Navegue por categoria</h2>
+      <button type="button" data-open-dialog="menu-drawer" class="text-sm font-semibold text-brand-600 hover:underline md:hidden">Ver todas</button>
+    </div>
+    <ul class="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-1 scroll-px-4 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-6 md:overflow-visible md:px-0 lg:grid-cols-9 [&::-webkit-scrollbar]:hidden" aria-label="Categorias">
+      {categories.map((c, i) => (
+        <li class="shrink-0 snap-start" style={`--ic:${COLORS[i % COLORS.length]}`}>
+          <a href={categoryUrl(c)} class="press group flex h-12 items-center gap-2 rounded-xl bg-white pl-1.5 pr-3 ring-1 ring-brand-100 transition hover:-translate-y-0.5 hover:shadow-md hover:ring-[rgb(var(--ic))] md:h-[52px]">
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[rgb(var(--ic)/0.1)] text-[rgb(var(--ic))] transition group-hover:bg-[rgb(var(--ic))] group-hover:text-white">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={ICONS[c.slug] ?? FALLBACK} />
+            </span>
+            <span class="whitespace-nowrap text-[13px] font-semibold leading-tight text-brand-900 md:whitespace-normal">{c.label}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+)}

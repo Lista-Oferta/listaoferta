@@ -19,6 +19,7 @@ export interface FeaturedBrand {
 export const FEATURED_BRANDS: FeaturedBrand[] = [
   { slug: "kabum", name: "KaBuM!", tagline: "Gamer e tecnologia", color: "#0b4ea2", about: "A KaBuM! é uma das maiores lojas de tecnologia e games do Brasil: notebooks, PCs gamer, periféricos, consoles, celulares e eletrônicos de marcas como Logitech, Redragon, HyperX, Samsung e Lenovo." },
   { slug: "adidas", name: "adidas", tagline: "Tênis, chuteiras e roupas", color: "#000000", about: "Loja oficial adidas: tênis icônicos como Samba, Gazelle, Campus e Superstar, tênis de corrida Ultraboost e Adizero, chuteiras, camisas de time e roupas esportivas." },
+  { slug: "lego", name: "LEGO", tagline: "Brinquedos e presentes", color: "#d01012", about: "Loja oficial LEGO: sets de Star Wars, Harry Potter, Technic, City, Icons, Friends e Botanicals para crianças e adultos, ótimos para presentear." },
   { slug: "centauro", name: "Centauro", tagline: "Esporte e tênis de marca", color: "#d71920", about: "A Centauro é a maior rede de artigos esportivos do Brasil: tênis de corrida e casual de Nike, adidas, Mizuno, Asics e Olympikus, roupas de treino, chuteiras e equipamentos." },
   { slug: "fastshop", name: "Fast Shop", tagline: "Eletro, TVs e smartphones", color: "#e30613", about: "A Fast Shop vende eletrodomésticos, eletroportáteis, TVs, smartphones e notebooks de marcas premium como Apple, Samsung, LG, Brastemp e Electrolux." },
   { slug: "motorola", name: "Motorola", tagline: "Celulares direto da marca", color: "#0c0c0c", about: "Loja oficial Motorola: smartphones Moto G, Edge e Razr, fones e acessórios, direto da fabricante e com garantia oficial." },
@@ -34,7 +35,7 @@ export const FEATURED_BRANDS: FeaturedBrand[] = [
 export const MENU_ORDER = [
   // pedido do dono: tecnologia → eletro → livros → perfumes → moda, depois o resto pelos cliques
   "celulares", "informatica", "games", "tv-audio", "eletrodomesticos", "eletroportateis", "livros", "beleza", "moda",
-  "calcados", "esporte-fitness", "bebes-brinquedos", "casa-decoracao", "ferramentas", "automotivo", "saude", "pet",
+  "calcados", "esporte-fitness", "bebes-brinquedos", "vinhos-e-destilados", "casa-decoracao", "ferramentas", "automotivo", "saude", "pet",
 ];
 
 export const MENU_HIDDEN_SUBS = new Set([
@@ -74,7 +75,7 @@ export function curateMenu(tree: CategoryNode[]): MenuNode[] {
 
 /** Lojas que são a própria marca (selo "Loja oficial" no card): nomes como em products.store_names. */
 export const OFFICIAL_STORES = new Set([
-  "adidas", "Motorola", "Natura", "oBoticario", "Eudora", "FUNKO", "Consul", "LEGO", "Lenovo", "OPPO", "Panasonic",
+  "adidas", "Motorola", "Natura", "oBoticario", "Eudora", "FUNKO", "Consul", "LEGO", "Lego", "Lenovo", "OPPO", "Panasonic",
   "Olympikus", "Malwee", "Brinox", "NutriBullet", "Itatiaia", "Hunter Fan", "PCYES",
 ]);
 
