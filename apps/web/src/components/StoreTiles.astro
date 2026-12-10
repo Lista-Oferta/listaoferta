@@ -7,7 +7,7 @@
 import Carousel from "./Carousel.astro";
 import { couponBadge } from "../lib/catalog";
 import { isLight, type FeaturedStore } from "../lib/home";
-import { logoFit } from "../lib/logos";
+import { logoCardBg, logoFit } from "../lib/logos";
 
 interface Props {
   stores: FeaturedStore[];
@@ -15,8 +15,8 @@ interface Props {
 const { stores } = Astro.props;
 const wide = stores.slice(0, 7);
 const fit = (s: FeaturedStore) => logoFit(s.slug, s.logo_url);
-// logo vazado vira branco/preto sobre a cor; logo claro (branco) ganha caixa escura em vez de branca
-const whiteBox = (s: FeaturedStore) => (fit(s).light ? "bg-brand-900" : "bg-white");
+// caixa do logo: a cor de fundo do próprio logo, cor da marca para logo branco, senão branco puro
+const boxStyle = (s: FeaturedStore) => `background-color:${logoCardBg(fit(s), s.color)}`;
 const logoClass = (s: FeaturedStore) =>
   s.mode === "transparent" ? (isLight(s.color) ? "brightness-0" : "brightness-0 invert") : "";
 ---
@@ -36,7 +36,7 @@ const logoClass = (s: FeaturedStore) =>
         return (
           <li class="overflow-hidden rounded-2xl" style={`background-color:${s.color}`}>
             <a href={`/loja/${s.slug}`} class="press group relative flex h-full items-center gap-4 px-4 ring-1 ring-black/5" title={`Cupons ${s.name}`}>
-              <span class={`flex h-16 w-full max-w-[150px] shrink-0 items-center justify-center overflow-hidden rounded-xl ${s.mode === "white" ? whiteBox(s) : ""}`}>
+              <span class="flex h-16 w-full max-w-[150px] shrink-0 items-center justify-center overflow-hidden rounded-xl" style={s.mode === "white" ? boxStyle(s) : undefined}>
                 <img src={fit(s).src} alt={s.name} width="150" height="64" loading="lazy" decoding="async" style={fit(s).style} class={logoClass(s)} />
               </span>
               <span class={`x-more min-w-0 ${light ? "text-brand-900" : "text-white"}`}>
@@ -66,7 +66,7 @@ const logoClass = (s: FeaturedStore) =>
                 title={`Cupons ${s.name}`}
               >
                 {s.mode === "white" ? (
-                  <span class={`flex h-12 w-full items-center justify-center overflow-hidden rounded-lg ${whiteBox(s)}`}>
+                  <span class="flex h-12 w-full items-center justify-center overflow-hidden rounded-lg" style={boxStyle(s)}>
                     <img src={fit(s).src} alt={s.name} width="120" height="48" loading="lazy" decoding="async" style={fit(s).style} class={logoClass(s)} />
                   </span>
                 ) : (

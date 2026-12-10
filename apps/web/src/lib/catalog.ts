@@ -158,10 +158,10 @@ export async function getFeaturedStores(limit = 12) {
   if (!db) return [];
   const { data } = await db
     .from("stores")
-    .select("name, slug, logo_url")
+    .select("name, slug, logo_url, brand_color")
     .not("logo_url", "is", null)
     .eq("has_products", true) // regra: só lojas com produtos cadastrados
     .order("name")
     .limit(limit);
-  return (data ?? []) as { name: string; slug: string; logo_url: string }[];
+  return (data ?? []) as { name: string; slug: string; logo_url: string; brand_color: string | null }[];
 }
