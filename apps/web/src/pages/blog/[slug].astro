@@ -8,6 +8,7 @@ import Ofertas from "../../components/blog/Ofertas.astro";
 import CuponsDaLoja from "../../components/blog/CuponsDaLoja.astro";
 import Dica from "../../components/blog/Dica.astro";
 import BaratoECompleto from "../../components/blog/BaratoECompleto.astro";
+import { autoLink } from "../../lib/blog-links";
 import { BLOG_CATEGORIES, BLOG_REDIRECTS, formatDate, getPosts, pageTitle, postUrl, readingMinutes } from "../../lib/blog";
 import { parseBlogBody } from "../../lib/blog-md";
 import { getCategory, getCategoryByPath } from "../../lib/catalog";
@@ -22,13 +23,25 @@ if (!post) return Astro.redirect(BLOG_REDIRECTS[Astro.params.slug ?? ""] ?? "/bl
 const mdx = post.entry ? await render(post.entry) : null;
 const Content = mdx?.Content;
 const parsed = post.entry ? null : parseBlogBody(post.body);
+// linkagem interna automática nos posts do banco (os MDX já têm links escritos à mão)
+if (parsed) {
+  const used = new Set<string>([`/blog/${post.id}`]);
+  for (const b of parsed.blocks) if (b.kind === "html") b.html = autoLink(b.html, used);
+}
 const headings = mdx?.headings ?? parsed!.headings;
 const d = post.data;
 const url = postUrl(post);
 const cat = BLOG_CATEGORIES[d.category];
 const toc = headings.filter((h) => h.depth === 2);
-const related = posts.filter((p) => p.id !== post.id && p.data.category === d.category).slice(0, 3);
-const more = related.length < 3 ? [...related, ...posts.filter((p) => p.id !== post.id && !related.includes(p)).slice(0, 3 - related.length)] : related;
+// "Leia também": os mais parecidos (mesma categoria do blog, tags e categoria de produtos em comum), depois os mais novos
+const tagsOf = (x: typeof post) => new Set([...(x.data.tags ?? []), x.data.relatedCategory?.split("/")[0]].filter(Boolean) as string[]);
+const mine = tagsOf(post);
+const more = posts
+  .filter((p) => p.id !== post.id)
+  .map((p, i) => ({ p, s: (p.data.category === d.category ? 2 : 0) + [...tagsOf(p)].filter((t) => mine.has(t)).length - i / 1000 }))
+  .sort((a, b) => b.s - a.s)
+  .slice(0, 3)
+  .map((x) => x.p);
 // relatedCategory guarda o caminho (informatica/perifericos); aceita também só o slug
 const relatedCategory = d.relatedCategory
   ? ((await getCategoryByPath(d.relatedCategory).catch(() => null))?.cat ?? (await getCategory(d.relatedCategory.split("/").pop()!).catch(() => null)))

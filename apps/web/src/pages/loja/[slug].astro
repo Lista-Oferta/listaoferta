@@ -9,10 +9,10 @@ import { collectionLd, productItems } from "../../lib/schema";
 import CouponCard from "../../components/CouponCard.astro";
 import CouponModal from "../../components/CouponModal.astro";
 import SearchListing from "../../components/SearchListing.astro";
-import { getCoupons } from "../../lib/catalog";
+import { categoryUrl, getCategories, getCoupons } from "../../lib/catalog";
 import { publicDb } from "../../lib/db";
 import { getBrandSections, isLight } from "../../lib/home";
-import { featuredBrand } from "../../lib/menu";
+import { FEATURED_BRANDS, featuredBrand } from "../../lib/menu";
 import { fitDescription, fitTitle } from "../../lib/seo";
 import { logoCardBg, logoFit } from "../../lib/logos";
 import DealsGrid from "../../components/DealsGrid.astro";
@@ -30,7 +30,7 @@ const { data: store, error: storeError } = await db
 if (storeError) return new Response(null, { status: 503, headers: { "Retry-After": "120" } });
 // loja desconhecida ou removida: lista de marcas (e "-2" duplicada → a original, se existir)
 if (!store) return Astro.redirect(/-\d+$/.test(Astro.params.slug!) ? `/loja/${Astro.params.slug!.replace(/-\d+$/, "")}` : "/marcas", 301);
-const s = store as { id: number; name: string; slug: string; logo_url: string | null; website_url: string | null; brand_color: string | null; logo_mode: string | null };
+const s = store as { id: number; name: string; slug: string; logo_url: string | null; website_url: string | null; brand_color: string | null; logo_mode: string | null; segment: string | null };
 
 const params = parseSearchParams(Astro.url);
 params.facets.stores = [s.name]; // loja fixa
@@ -52,6 +52,10 @@ if (!coupons.length && !products && !hasActiveFilters(params, "stores") && !para
 }
 
 const color = brand?.color ?? s.brand_color ?? "#164e86";
+// categorias com mais produtos da loja (da própria busca) → links para as categorias
+const allCats = await getCategories().catch(() => []);
+const topCats = Object.entries(result?.facetDistribution.category ?? {}).sort((a, b) => b[1] - a[1])
+  .map(([n, c]) => ({ cat: allCats.find((x) => x.name === n), c, name: n })).filter((x) => x.cat).slice(0, 10);
 const fit = logoFit(s.slug, s.logo_url ?? "");
 const light = isLight(color);
 const filtered = !!params.q || hasActiveFilters(params, "stores") || params.sort !== "relevancia" || params.page > 1;
@@ -59,13 +63,17 @@ const url = `/loja/${s.slug}`;
 const name = brand?.name ?? s.name;
 const title = fitTitle(`Cupom ${name}: códigos de desconto e ofertas | ListaOferta`, `Cupom ${name}: desconto e ofertas | ListaOferta`, `Cupom ${name}: códigos de desconto e ofertas`, `Cupom ${name} e ofertas`);
 const description = fitDescription(`Cupom de desconto ${name} válido hoje${coupons.length ? `: ${coupons.length} ${coupons.length === 1 ? "código ativo" : "códigos ativos"}` : ""} e ${products.toLocaleString("pt-BR")} ofertas com preço comparado${brand ? ` (${brand.tagline.toLowerCase()})` : ""}. Revele o código, compare e pague menos.`);
-const faq = brand
-  ? [
+const faq = [
       { q: `O ListaOferta tem cupom de desconto ${name}?`, a: coupons.length ? `Sim. Hoje há ${coupons.length} ${coupons.length === 1 ? "cupom ativo" : "cupons ativos"} da ${name} nesta página. ${COUPON_NOTICE}` : `No momento não há cupom ativo da ${name}. A página é atualizada várias vezes ao dia: volte para conferir.` },
       { q: `Como usar o cupom ${name}?`, a: `Clique em "Ver cupom", copie o código e vá para a ${name} pelo botão do ListaOferta. No carrinho, cole o código no campo de cupom antes de pagar e confira as regras, como valor mínimo.` },
       { q: `Os preços da ${name} são atualizados?`, a: `Sim. Os preços das ofertas em destaque são conferidos direto na loja várias vezes ao dia, e produtos sem estoque saem da lista. ${STOCK_NOTICE}` },
-    ]
-  : [];
+      ...(topCats.length ? [{ q: `O que comprar na ${name}?`, a: `As categorias com mais ofertas da ${name} hoje são ${topCats.slice(0, 4).map((c) => c.name.toLowerCase()).join(", ")}.` }] : []),
+    ];
+// Sobre a loja: texto da marca em destaque ou montado com o segmento e as categorias da loja
+const about = brand?.about
+  ?? `A ${name} é uma loja parceira do ListaOferta${s.segment ? ` do segmento ${s.segment.toLowerCase()}` : ""}${topCats.length ? `, com ofertas de ${topCats.slice(0, 3).map((c) => c.name.toLowerCase()).join(", ")}` : ""}${coupons.length ? ` e ${coupons.length} ${coupons.length === 1 ? "cupom ativo" : "cupons ativos"}` : ""}.`;
+// outras marcas em destaque (linkagem interna)
+const otherBrands = FEATURED_BRANDS.filter((b) => b.slug !== s.slug).slice(0, 12);
 const faqLd = faq.length
   ? { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }
   : null;
@@ -146,13 +154,23 @@ Astro.response.headers.set("Cache-Control", error ? "no-store" : "public, max-ag
     )}
   </div>
 
-  {brand && !filtered && (
-    <section class="mx-auto max-w-7xl px-4 pb-12" aria-labelledby="h-brand-about">
+  {!filtered && (
+    <section class="mx-auto max-w-7xl space-y-8 px-4 pb-12" aria-labelledby="h-brand-about">
+      {topCats.length > 0 && (
+        <div>
+          <h2 class="mb-3 text-lg font-bold text-brand-900">Categorias com ofertas {name}</h2>
+          <ul class="flex flex-wrap gap-2 text-sm">
+            {topCats.map((x) => (
+              <li><a href={categoryUrl(x.cat!)} class="inline-flex items-center gap-1.5 rounded-full border border-brand-100 bg-white px-3.5 py-1.5 font-semibold text-brand-900 hover:border-brand-600">{x.name} <span class="text-xs text-muted">{x.c.toLocaleString("pt-BR")}</span></a></li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div class="grid gap-8 rounded-2xl border border-brand-100 p-5 md:grid-cols-2 md:p-8">
         <div>
           <h2 id="h-brand-about" class="text-lg font-bold text-brand-900 md:text-xl">Sobre a {name}</h2>
-          <p class="mt-2 text-sm leading-relaxed text-muted">{brand.about}</p>
-          <p class="mt-2 text-sm leading-relaxed text-muted">No ListaOferta você compara o preço da {name} com outras lojas, vê o histórico e encontra os cupons válidos antes de comprar.</p>
+          <p class="mt-2 text-sm leading-relaxed text-muted">{about}</p>
+          <p class="mt-2 text-sm leading-relaxed text-muted">No ListaOferta você compara o preço da {name} com outras lojas, vê o histórico e encontra os cupons válidos antes de comprar. Veja também as <a href="/ofertas-com-cupom" class="font-semibold text-brand-600 hover:underline">ofertas com cupom</a> de todas as lojas.</p>
         </div>
         <div>
           <h2 class="text-lg font-bold text-brand-900 md:text-xl">Perguntas frequentes</h2>
@@ -165,6 +183,15 @@ Astro.response.headers.set("Cache-Control", error ? "no-store" : "public, max-ag
             ))}
           </dl>
         </div>
+      </div>
+      <div>
+        <h2 class="mb-3 text-lg font-bold text-brand-900">Outras marcas em destaque</h2>
+        <ul class="flex flex-wrap gap-2 text-sm">
+          {otherBrands.map((b) => (
+            <li><a href={`/loja/${b.slug}`} class="inline-block rounded-full px-3.5 py-1.5 font-bold text-white hover:opacity-90" style={`background-color:${b.color}`}>{b.name}</a></li>
+          ))}
+          <li><a href="/marcas" class="inline-block rounded-full border border-brand-100 px-3.5 py-1.5 font-semibold text-brand-900 hover:border-brand-600">Todas as marcas ›</a></li>
+        </ul>
       </div>
     </section>
   )}

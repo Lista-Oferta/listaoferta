@@ -36,7 +36,10 @@ export const GET: APIRoute = async ({ params, request }) => {
   const ua = request.headers.get("user-agent") ?? "";
   const country = request.headers.get("cf-ipcountry");
 
-  waitUntil(
+  // Robôs e prévias de link (WhatsApp, Facebook...) não contam clique: poupa escrita no banco
+  // e não distorce o ranking "os que mais saem" do catálogo.
+  const isBot = !ua || /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|telegram|discord|curl|wget|python|headless|lighthouse/i.test(ua);
+  if (!isBot) waitUntil(
     (async () => {
       const svc = serviceDb();
       if (!svc) return;

@@ -132,3 +132,39 @@ export const CATEGORY_SEO: Record<string, CategorySeo> = {
     ],
   },
 };
+
+const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: n >= 100 ? 0 : 2 });
+const list = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}`);
+
+/**
+ * Texto e FAQ automáticos para qualquer categoria (sem texto fixo em CATEGORY_SEO), com dados reais
+ * da própria busca da página (lojas, faixa de preço, produtos com cupom): nenhuma consulta extra.
+ */
+export function autoCategorySeo(o: {
+  name: string;
+  parentName?: string | null;
+  products: number;
+  stores: Record<string, number>;
+  price: { min: number; max: number; p50: number } | null;
+  couponCount: number;
+}): CategorySeo {
+  const n = o.name.toLowerCase();
+  const top = Object.entries(o.stores).sort((a, b) => b[1] - a[1]);
+  const names = top.slice(0, 4).map(([s]) => s);
+  const intro = [
+    `Compare preços de ${n}${o.parentName ? ` (${o.parentName.toLowerCase()})` : ""} em ${top.length > 1 ? `${top.length} lojas` : "lojas parceiras"}${names.length ? `, como ${list(names)}` : ""}. São ${o.products.toLocaleString("pt-BR")} produtos com o menor preço de cada modelo, o histórico de preço e os cupons de desconto válidos hoje.`,
+    o.price
+      ? `Os preços vão de ${brl(o.price.min)} a ${brl(o.price.max)}, e metade dos produtos custa até ${brl(o.price.p50)}. Use os filtros de preço, loja e desconto para achar a melhor oferta.`
+      : "Use os filtros de preço, loja e desconto para achar a melhor oferta.",
+  ];
+  const faq: CategorySeo["faq"] = [];
+  if (top[0]) faq.push({ q: `Qual loja tem mais opções de ${n}?`, a: `Hoje a ${top[0][0]} tem mais opções (${top[0][1].toLocaleString("pt-BR")} produtos)${top[1] ? `, seguida de ${top[1][0]}` : ""}. O ListaOferta compara o preço do mesmo produto entre as lojas.` });
+  if (o.price) faq.push({ q: `Quanto custa ${n}?`, a: `Entre ${brl(o.price.min)} e ${brl(o.price.max)} nas lojas comparadas; o preço do meio é ${brl(o.price.p50)}. Os preços mudam ao longo do dia e são conferidos nas lojas.` });
+  faq.push({
+    q: `Tem cupom de desconto para ${n}?`,
+    a: o.couponCount > 0
+      ? `Sim: ${o.couponCount.toLocaleString("pt-BR")} produtos desta categoria são de lojas com cupom ativo (filtro "Com cupom"). Veja também a página Ofertas com cupom.`
+      : "No momento não há cupom ativo nas lojas desta categoria. Confira a página de cupons, que é atualizada várias vezes ao dia.",
+  });
+  return { intro, faq };
+}
