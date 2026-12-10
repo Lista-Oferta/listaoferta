@@ -1,6 +1,6 @@
 import { defineMiddleware } from "astro:middleware";
 import { waitUntil } from "cloudflare:workers";
-import { HEAVY_BOTS } from "./lib/bots";
+import { AI_CRAWLERS, AI_CRAWLER_BLOCKED, HEAVY_BOTS } from "./lib/bots";
 
 /** Endereço oficial do site. O domínio sem www redireciona (301) para cá, preservando caminho e query. */
 const CANONICAL_HOST = "www.listaoferta.com.br";
@@ -10,6 +10,7 @@ const BOT_RE = /bot|crawl|spider|slurp|claude|gptbot|chatgpt|perplexity|semrush|
 const BOT_PARAMS = new Set(["pagina", "q", "ordem"]);
 /** Robôs de SEO/raspagem que só consomem o banco e não trazem visitas: bloqueados no site todo (também no robots.txt). */
 const HEAVY_RE = new RegExp(HEAVY_BOTS.join("|"), "i");
+const AI_RE = new RegExp(AI_CRAWLERS.join("|"), "i");
 
 function isBotFilterCrawl(req: Request, url: URL) {
   if (!url.search) return false;
@@ -111,6 +112,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
   // Para eles, só página, busca e ordenação (até a página 20). Pessoas não são afetadas. Ver também /robots.txt.
   if (HEAVY_RE.test(context.request.headers.get("user-agent") ?? "") && !url.pathname.startsWith("/robots.txt")) {
     return secure(new Response("Acesso de robôs de SEO não permitido.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex, nofollow" } }));
+  }
+  // Robôs de IA que varrem o site: sem produtos e busca (respondido aqui, sem tocar no banco)
+  if (AI_CRAWLER_BLOCKED.some((p) => url.pathname.startsWith(p)) && AI_RE.test(context.request.headers.get("user-agent") ?? "")) {
+    return secure(new Response("Páginas de produto e busca não disponíveis para robôs de IA. Veja as categorias e o blog.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex, nofollow" } }));
   }
   if (context.request.method === "GET" && isBotFilterCrawl(context.request, url)) {
     return secure(new Response("Filtros não disponíveis para robôs.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "public, max-age=3600" } }));
