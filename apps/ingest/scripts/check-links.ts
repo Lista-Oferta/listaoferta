@@ -3,6 +3,8 @@
  *   - 404/410, ou caiu na busca ou na página inicial da loja → link_dead_at (a oferta sai do estoque);
  *   - 200 → link vivo (se estava morto, volta);
  *   - 403/429/5xx/demora → não dá para saber (loja bloqueia robôs); só marca como conferida.
+ * A foto também é conferida: 400/404/410 (ex.: loja que trocou de plataforma) → a foto é apagada e a
+ * limpeza do catálogo tira o produto (regra "sem foto", product_excluded_reason).
  * Confere primeiro as nunca conferidas, depois as mais antigas (rodízio diário no GitHub Actions).
  *
  * Variáveis: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
@@ -57,6 +59,20 @@ const PER_HOST = 3;
 const GAP_MS = 250;
 const hosts = new Map<string, { active: number; next: number; pauseUntil: number }>();
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Foto quebrada? Só 400/404/410 contam (403/5xx/demora podem ser bloqueio de robô). */
+async function imageDead(url: string): Promise<boolean> {
+  try {
+    let res = await fetch(url, { method: "HEAD", headers: { "User-Agent": UA }, redirect: "follow", signal: AbortSignal.timeout(15_000) });
+    if (res.status === 405 || res.status === 501) {
+      res = await fetch(url, { headers: { "User-Agent": UA, Range: "bytes=0-1023" }, redirect: "follow", signal: AbortSignal.timeout(15_000) });
+      res.body?.cancel().catch(() => {});
+    }
+    return res.status === 400 || res.status === 404 || res.status === 410;
+  } catch {
+    return false;
+  }
+}
+
 async function politeCheck(url: string): Promise<Verdict> {
   const host = new URL(url).host;
   const h = hosts.get(host) ?? { active: 0, next: 0, pauseUntil: 0 };
@@ -76,12 +92,12 @@ async function politeCheck(url: string): Promise<Verdict> {
 const db = createServiceClient(need("SUPABASE_URL"), need("SUPABASE_SERVICE_ROLE_KEY"));
 
 // fila: nunca conferidas primeiro, depois as mais antigas
-type Row = { id: string; url: string | null; link_dead_at: string | null };
+type Row = { id: string; url: string | null; link_dead_at: string | null; image_url: string | null; product_id: string | null };
 const rows: Row[] = [];
 for (let from = 0; rows.length < LIMIT; from += 1000) {
   let q = db
     .from("offers")
-    .select(STORE ? "id, url, link_dead_at, stores!inner(name)" : "id, url, link_dead_at")
+    .select(STORE ? "id, url, link_dead_at, image_url, product_id, stores!inner(name)" : "id, url, link_dead_at, image_url, product_id")
     .not("url", "is", null)
     .order("link_checked_at", { ascending: true, nullsFirst: true })
     .range(from, from + Math.min(1000, LIMIT - rows.length) - 1);
@@ -94,13 +110,16 @@ for (let from = 0; rows.length < LIMIT; from += 1000) {
 console.log(`[links] ${rows.length} ofertas para conferir${STORE ? ` (loja ~ ${STORE})` : ""}${DRY ? " (dry-run)" : ""}`);
 
 const result: Record<Verdict, Row[]> = { dead: [], alive: [], unknown: [], throttled: [] };
+const deadImages: Row[] = [];
 let i = 0;
 const started = Date.now();
 await Promise.all(
   Array.from({ length: CONCURRENCY }, async () => {
     while (i < rows.length) {
       const r = rows[i++]!;
-      result[await politeCheck(r.url!)].push(r);
+      const v = await politeCheck(r.url!);
+      result[v].push(r);
+      if (v !== "dead" && r.image_url && (await imageDead(r.image_url))) deadImages.push(r);
       if (i % 500 === 0) console.log(`[links] ${i}/${rows.length} · mortos ${result.dead.length} · ${Math.round((Date.now() - started) / 1000)}s`);
     }
   }),
@@ -125,7 +144,12 @@ if (!DRY) {
   await update(revived, { link_dead_at: null, link_checked_at: now });
   // "throttled" (a loja pediu calma) fica sem data: volta na próxima rodada
   await update([...alive, ...result.unknown.map((r) => r.id)], { link_checked_at: now });
+  // foto quebrada: some da oferta e do produto (se for a mesma); sem foto, a limpeza tira o produto
+  await update(deadImages.map((r) => r.id), { image_url: null });
+  for (const r of deadImages) {
+    if (r.product_id) await db.from("products").update({ image_url: null }).eq("id", r.product_id).eq("image_url", r.image_url!);
+  }
 }
 console.log(
-  `[links] fim em ${Math.round((Date.now() - started) / 1000)}s · vivos ${result.alive.length} · mortos ${result.dead.length} (novos ${newlyDead.length}) · voltaram ${revived.length} · sem resposta ${result.unknown.length} · loja pediu calma ${result.throttled.length}`,
+  `[links] fim em ${Math.round((Date.now() - started) / 1000)}s · vivos ${result.alive.length} · mortos ${result.dead.length} (novos ${newlyDead.length}) · voltaram ${revived.length} · sem resposta ${result.unknown.length} · loja pediu calma ${result.throttled.length} · fotos quebradas ${deadImages.length}`,
 );
