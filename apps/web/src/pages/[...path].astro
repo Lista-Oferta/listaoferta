@@ -13,7 +13,8 @@ import SearchListing from "../components/SearchListing.astro";
 import { hasActiveFilters, parseSearchParams, searchProducts } from "../lib/search";
 import { categoryUrl, getCategories, getCategory, getCategoryByPath } from "../lib/catalog";
 import { fitDescription, fitTitle } from "../lib/seo";
-import { CATEGORY_SEO } from "../lib/category-seo";
+import { CATEGORY_SEO, autoCategorySeo } from "../lib/category-seo";
+import { brandByStoreName } from "../lib/menu";
 
 const path = (Astro.params.path ?? "").replace(/\/+$/, "");
 // maiúsculas → minúsculas (/MODA → /moda)
@@ -70,8 +71,18 @@ const breadcrumb = {
   itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, item: new URL(c.href, Astro.site).href })),
 };
 
-// texto e perguntas frequentes fixos das categorias mais buscadas (só na página base)
-const seo = !filtered ? (CATEGORY_SEO[cat.path] ?? null) : null;
+// texto e perguntas frequentes: fixos nas categorias mais buscadas, automáticos (dados da própria busca) nas outras; só na página base
+const seo = filtered || error || !result
+  ? null
+  : (CATEGORY_SEO[cat.path] ?? autoCategorySeo({
+      name: cat.name, parentName: parent?.name, products: cat.products, stores: result.facetDistribution.stores,
+      price: result.price, couponCount: result.couponCount,
+    }));
+// linkagem interna: marcas em destaque que vendem nesta categoria → página da marca
+const catBrands = !filtered && result
+  ? Object.entries(result.facetDistribution.stores).sort((a, b) => b[1] - a[1])
+      .map(([n, c]) => ({ b: brandByStoreName(n), c })).filter((x) => x.b).slice(0, 10)
+  : [];
 const faqLd = seo?.faq.length
   ? { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: seo.faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }
   : null;
@@ -142,6 +153,16 @@ if (error) Astro.response.headers.set("Cache-Control", "no-store");
   <div class="mx-auto max-w-7xl px-4 py-6">
     <SearchListing params={params} result={result} error={error} action={url} hiddenFacet="category" categorySlug={cat.slug} />
   </div>
+  {catBrands.length > 0 && (
+    <section class="mx-auto max-w-7xl px-4 pb-8" aria-labelledby="h-cat-brands">
+      <h2 id="h-cat-brands" class="mb-3 text-lg font-bold text-brand-900">{cat.name} nas melhores lojas e marcas</h2>
+      <ul class="flex flex-wrap gap-2 text-sm">
+        {catBrands.map(({ b, c }) => (
+          <li><a href={`/loja/${b!.slug}`} class="inline-flex items-center gap-1.5 rounded-full border-2 px-3.5 py-1.5 font-bold hover:bg-brand-50" style={`border-color:${b!.color};color:${b!.color}`}>{b!.name} <span class="text-xs font-semibold text-muted">{c.toLocaleString("pt-BR")}</span></a></li>
+        ))}
+      </ul>
+    </section>
+  )}
   {seo && (
     <section class="mx-auto max-w-7xl px-4 pb-12" aria-labelledby="h-cat-about">
       <div class="grid gap-8 rounded-2xl border border-brand-100 p-5 md:grid-cols-2 md:p-8">
