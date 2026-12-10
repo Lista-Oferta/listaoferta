@@ -38,7 +38,9 @@ export class VariantCollector {
   private groups = new Map<string, Group>();
 
   add(o: NormalizedOffer) {
-    const key = `${o.networkStoreId}|${o.groupKey ? `g:${o.groupKey}` : `${pageOf(o.url)}|${norm(o.title)}`}`;
+    // groupKey de verdade: feeds como o da Giuliana Flores mandam "N"/"Y" nessa coluna (viraria 1 produto só)
+    const gk = o.groupKey && o.groupKey.length >= 3 && !/^(yes|no|true|false|null|none)$/i.test(o.groupKey) ? o.groupKey : null;
+    const key = `${o.networkStoreId}|${gk ? `g:${gk}` : `${pageOf(o.url)}|${norm(o.title)}`}`;
     let g = this.groups.get(key);
     if (!g) {
       g = { minId: "", anyId: o.externalId, store: o.networkStoreId, values: new Map() };

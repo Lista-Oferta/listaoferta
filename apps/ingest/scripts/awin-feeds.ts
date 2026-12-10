@@ -170,8 +170,8 @@ async function main() {
         );
         break;
       } catch (e) {
-        // queda de conexão no download: tenta mais uma vez; depois segue para o próximo feed
-        const net = /terminated|ECONNRESET|socket|fetch failed|HTTP 5/i.test(String(e) + String((e as { cause?: unknown })?.cause ?? ""));
+        // queda de conexão ou banco lento: tenta mais uma vez; depois segue para o próximo feed
+        const net = /terminated|ECONNRESET|socket|fetch failed|HTTP 5|statement timeout/i.test(String(e) + String((e as { cause?: unknown })?.cause ?? ""));
         console.error(`[awin] feed ${feed.feedId} (${feed.advertiserName}) falhou (tentativa ${attempt}):`, e);
         if (net && attempt < 2) continue;
         process.exitCode = 1;
