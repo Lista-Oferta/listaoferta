@@ -41,6 +41,17 @@ export function parseDiscount(text: string): Pick<NormalizedCoupon, "discountTyp
 /** Decodifica entidades HTML que algumas lojas mandam no título ("Capad&#xF3;cia" → "Capadócia"). */
 export function decodeEntities(text: string): string {
   if (!text || !text.includes("&")) return text;
+  // feeds com entidade dupla ("&amp;#xe9;"): decodifica até estabilizar (no máximo 3 vezes)
+  let out = text;
+  for (let i = 0; i < 3; i++) {
+    const next = decodeOnce(out);
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+
+function decodeOnce(text: string): string {
   return text
     .replace(/&#x([0-9a-f]{1,6});/gi, (_, h: string) => String.fromCodePoint(parseInt(h, 16)))
     .replace(/&#([0-9]{1,7});/g, (_, d: string) => String.fromCodePoint(Number(d)))

@@ -1,4 +1,5 @@
 ---
+import { cut, fitDescription } from "../../lib/seo";
 import { STOCK_NOTICE } from "../../lib/disclaimers";
 /**
  * Página de produto: foto (com ilustração de reserva), ficha técnica (atributos), menor preço,
@@ -63,6 +64,8 @@ const { data, error, status } = await db
   .maybeSingle();
 
 if (error) console.error("[produto]", status, JSON.stringify(error));
+// erro/tempo esgotado no banco: 503 (o middleware entrega a cópia vencida; nunca 404, que tira a página do Google)
+if (error && !data) return new Response(null, { status: 503, headers: { "Retry-After": "120" } });
 if (!data) {
   // produto fundido em outro (deduplicação): 301 para o que ficou
   const { data: red } = await db.from("product_redirects").select("products(slug)").eq("slug", Astro.params.slug!).maybeSingle();
@@ -71,7 +74,8 @@ if (!data) {
   // produto retirado do catálogo (sem oferta há 7 dias): 301 para a categoria
   const { data: gone } = await db.from("product_gone").select("category_path").eq("slug", Astro.params.slug!).maybeSingle();
   if (gone) return Astro.redirect(gone.category_path ? `/${gone.category_path}` : "/", 301);
-  return new Response(null, { status: 404 });
+  // produto antigo sem registro (apagado antes do product_gone): 301 para a home, em vez de 404
+  return Astro.redirect("/", 301);
 }
 
 const product = data as unknown as Product;
@@ -211,10 +215,12 @@ const gaOffer = (o: { price: number | string; list_price?: number | string | nul
   gaItem({ slug: product.slug, title: product.title, brand, ...gaCat, price: o?.price, listPrice: o?.list_price, store: o?.stores?.name });
 const gaBest = gaOffer(best);
 
-const title = `${product.title}${best ? ` a partir de ${formatPrice(best.price)}` : ""} | ListaOferta`;
-const description = best
-  ? `${product.title}: menor preço ${formatPrice(best.price)} em ${storeCount} ${storeCount === 1 ? "loja" : "lojas"}. Compare ofertas, veja o histórico de preço e cupons de desconto.`.slice(0, 300)
-  : `${product.title}: sem ofertas no momento. Veja o histórico de preço e produtos parecidos.`;
+// título ≤ 60 (nome cortado em palavra + preço), descrição ≤ 160
+const priceTxt = best ? ` por ${formatPrice(best.price)}` : "";
+const title = cut(product.title, 60 - priceTxt.length) + priceTxt;
+const description = fitDescription(best
+  ? `${cut(product.title, 70)}: menor preço ${formatPrice(best.price)} em ${storeCount} ${storeCount === 1 ? "loja" : "lojas"}. Compare ofertas, veja o histórico de preço e cupons de desconto.`
+  : `${cut(product.title, 80)}: sem ofertas no momento. Veja o histórico de preço e produtos parecidos.`);
 
 Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=10800, stale-while-revalidate=3600");
 ---

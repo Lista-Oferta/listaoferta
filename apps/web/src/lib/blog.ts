@@ -40,10 +40,10 @@ export interface Post {
 }
 
 export const BLOG_CATEGORIES: Record<BlogCategory, { name: string; description: string }> = {
-  guias: { name: "Guias de compra", description: "Qual comprar, o que observar e as melhores opções por faixa de preço." },
-  comparativos: { name: "Comparativos", description: "Produto contra produto: especificações e preços lado a lado." },
-  cupons: { name: "Cupons e lojas", description: "Como usar cupons de desconto e economizar em cada loja." },
-  datas: { name: "Datas e promoções", description: "Black Friday, Natal, Dia das Mães e outras datas para comprar mais barato." },
+  guias: { name: "Guias de compra", description: "Guias de compra do ListaOferta: qual modelo comprar, o que observar nas especificações e as melhores opções por faixa de preço, com ofertas atualizadas." },
+  comparativos: { name: "Comparativos", description: "Comparativos de produtos lado a lado: especificações, prós e contras e o menor preço de cada modelo nas lojas, para você escolher sem errar." },
+  cupons: { name: "Cupons e lojas", description: "Como usar cupons de desconto em cada loja, regras dos códigos, frete grátis e dicas para pagar menos nas compras online com segurança." },
+  datas: { name: "Datas e promoções", description: "Black Friday, Natal, Dia das Mães e outras datas do varejo: quando comprar, ideias de presente e como achar o menor preço com cupom." },
 };
 
 interface DbRow {
@@ -140,3 +140,8 @@ export function pageTitle(d: Post["data"]) {
   const base = d.seoTitle ?? d.title;
   return base.length + 14 <= 60 ? `${base} | ListaOferta` : base;
 }
+
+/** Posts que saíram do ar ou mudaram de endereço → destino (301). O resto vai para /blog. */
+export const BLOG_REDIRECTS: Record<string, string> = {
+  "presente-de-amigo-secreto-ate-50-reais": "/blog/ideias-presente-amigo-secreto-50",
+};

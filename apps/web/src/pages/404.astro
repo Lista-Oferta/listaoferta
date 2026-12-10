@@ -1,0 +1,35 @@
+---
+/** Página não encontrada: busca, marcas e categorias (sem consulta extra: categorias em cache). */
+import Base from "../layouts/Base.astro";
+import SearchBox from "../components/SearchBox";
+import { categoryUrl, getMenuCategories } from "../lib/catalog";
+import { curateMenu, FEATURED_BRANDS } from "../lib/menu";
+
+const categories = curateMenu(await getMenuCategories().catch(() => [])).slice(0, 12);
+Astro.response.status = 404;
+---
+
+<Base title="Página não encontrada | ListaOferta" description="A página que você procurou não existe mais. Busque o produto ou veja as ofertas e cupons de hoje." noindex>
+  <section class="mx-auto max-w-3xl px-4 py-12 text-center md:py-20">
+    <p class="font-display text-5xl font-bold text-accent-500">404</p>
+    <h1 class="mt-2 text-2xl font-bold text-brand-900 md:text-3xl">Página não encontrada</h1>
+    <p class="mt-2 text-sm text-muted">O produto pode ter saído do ar ou o endereço mudou. Busque o que procura:</p>
+    <div class="mx-auto mt-6 max-w-xl text-left">
+      <SearchBox client:load variant="hero" popular={categories.slice(0, 8).map((c) => ({ name: c.label, path: c.path }))} />
+    </div>
+    <div class="mt-8 flex flex-wrap justify-center gap-2 text-sm">
+      <a href="/" class="rounded-full bg-brand-900 px-4 py-2 font-semibold text-white">Ir para a home</a>
+      <a href="/ofertas-com-cupom" class="rounded-full border border-brand-100 px-4 py-2 font-semibold text-brand-900">Ofertas com cupom</a>
+      <a href="/cupons" class="rounded-full border border-brand-100 px-4 py-2 font-semibold text-brand-900">Cupons</a>
+      <a href="/blog" class="rounded-full border border-brand-100 px-4 py-2 font-semibold text-brand-900">Blog</a>
+    </div>
+    <h2 class="mt-10 text-sm font-semibold uppercase tracking-wide text-muted">Marcas em destaque</h2>
+    <ul class="mt-3 flex flex-wrap justify-center gap-2 text-sm">
+      {FEATURED_BRANDS.map((b) => <li><a href={`/loja/${b.slug}`} class="rounded-full px-3 py-1.5 font-semibold text-white" style={`background-color:${b.color}`}>{b.name}</a></li>)}
+    </ul>
+    <h2 class="mt-8 text-sm font-semibold uppercase tracking-wide text-muted">Categorias</h2>
+    <ul class="mt-3 flex flex-wrap justify-center gap-2 text-sm">
+      {categories.map((c) => <li><a href={categoryUrl(c)} class="rounded-full border border-brand-100 px-3 py-1.5 text-brand-900 hover:border-brand-600">{c.label}</a></li>)}
+    </ul>
+  </section>
+</Base>

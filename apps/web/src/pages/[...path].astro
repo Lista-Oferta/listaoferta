@@ -11,14 +11,27 @@ import { collectionLd, productItems } from "../lib/schema";
 import Carousel from "../components/Carousel.astro";
 import SearchListing from "../components/SearchListing.astro";
 import { hasActiveFilters, parseSearchParams, searchProducts } from "../lib/search";
-import { categoryUrl, getCategory, getCategoryByPath } from "../lib/catalog";
+import { categoryUrl, getCategories, getCategory, getCategoryByPath } from "../lib/catalog";
+import { fitDescription, fitTitle } from "../lib/seo";
+import { CATEGORY_SEO } from "../lib/category-seo";
 
 const path = (Astro.params.path ?? "").replace(/\/+$/, "");
+// maiúsculas → minúsculas (/MODA → /moda)
+if (path !== path.toLowerCase()) return Astro.redirect("/" + path.toLowerCase() + Astro.url.search, 301);
 let found = await getCategoryByPath(path);
 if (!found) {
-  // subcategoria sem a principal: /{sub} → /{principal}/{sub}
-  const legacy = !path.includes("/") ? await getCategory(path) : null;
+  // banco fora do ar (lista de categorias vazia): 503, nunca 404
+  if (!(await getCategories()).length) return new Response(null, { status: 503, headers: { "Retry-After": "120" } });
+  const segs = path.split("/").filter(Boolean);
+  // padrões antigos: /categoria/{x} → /{x}
+  if (segs[0] === "categoria" && segs.length > 1) return Astro.redirect("/" + segs.slice(1).join("/"), 301);
+  // subcategoria sem a principal: /{sub} → /{principal}/{sub}; sub desconhecida → a principal
+  const legacy = await getCategory(segs[segs.length - 1] ?? "");
   if (legacy && legacy.path !== path) return Astro.redirect(categoryUrl(legacy) + Astro.url.search, 301);
+  const parentHit = segs.length > 1 ? await getCategoryByPath(segs[0]!) : null;
+  if (parentHit) return Astro.redirect(categoryUrl(parentHit.cat), 301);
+  // categorias retiradas (mercado, bebidas): home
+  if (/^(mercado|bebidas|bebidas-alimentos|alimentos)/.test(segs[0] ?? "")) return Astro.redirect("/", 301);
   return new Response(null, { status: 404 });
 }
 const { cat, parent, root, children } = found;
@@ -41,8 +54,8 @@ const filtered =
 const url = categoryUrl(cat);
 const canonical = new URL(url, Astro.site).href;
 const fullName = parent ? `${cat.name} em ${parent.name}` : cat.name;
-const title = `${cat.name}: ofertas e menores preços | ListaOferta`;
-const description = `${cat.description ?? root.description ?? ""} Compare ${cat.products.toLocaleString("pt-BR")} produtos em ${fullName.toLowerCase()} e encontre o menor preço.`.trim();
+const title = fitTitle(`${cat.name}: ofertas e menores preços | ListaOferta`, `${cat.name}: ofertas e menores preços`, `${cat.name}: menor preço`);
+const description = fitDescription(`${cat.description ?? root.description ?? ""} Compare ${cat.products.toLocaleString("pt-BR")} produtos em ${fullName.toLowerCase()} e encontre o menor preço.`.trim());
 
 const crumbs = [
   { name: "Início", href: "/" },
@@ -55,6 +68,11 @@ const breadcrumb = {
   itemListElement: crumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, item: new URL(c.href, Astro.site).href })),
 };
 
+// texto e perguntas frequentes fixos das categorias mais buscadas (só na página base)
+const seo = !filtered ? (CATEGORY_SEO[cat.path] ?? null) : null;
+const faqLd = seo?.faq.length
+  ? { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: seo.faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }
+  : null;
 const pageLd = collectionLd({ name: cat.name, description, url, items: productItems(result?.hits) }, Astro.site!);
 
 Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=10800, stale-while-revalidate=3600");
@@ -65,6 +83,7 @@ if (error) Astro.response.headers.set("Cache-Control", "no-store");
 <Base title={title} description={description} noindex={filtered} canonical={canonical}>
   <script type="application/ld+json" slot="head" set:html={toJsonLd(breadcrumb)} />
   {!filtered && <script type="application/ld+json" slot="head" set:html={toJsonLd(pageLd)} />}
+  {faqLd && <script type="application/ld+json" slot="head" set:html={toJsonLd(faqLd)} />}
 
   <section class="hero-grid relative overflow-hidden text-white">
     {cat.image_url && (
@@ -121,4 +140,25 @@ if (error) Astro.response.headers.set("Cache-Control", "no-store");
   <div class="mx-auto max-w-7xl px-4 py-6">
     <SearchListing params={params} result={result} error={error} action={url} hiddenFacet="category" categorySlug={cat.slug} />
   </div>
+  {seo && (
+    <section class="mx-auto max-w-7xl px-4 pb-12" aria-labelledby="h-cat-about">
+      <div class="grid gap-8 rounded-2xl border border-brand-100 p-5 md:grid-cols-2 md:p-8">
+        <div>
+          <h2 id="h-cat-about" class="text-lg font-bold text-brand-900 md:text-xl">Sobre {cat.name}</h2>
+          {seo.intro.map((t) => <p class="mt-2 text-sm leading-relaxed text-muted">{t}</p>)}
+        </div>
+        <div>
+          <h2 class="text-lg font-bold text-brand-900 md:text-xl">Perguntas frequentes</h2>
+          <dl class="mt-2 space-y-3 text-sm">
+            {seo.faq.map((f) => (
+              <div>
+                <dt class="font-semibold text-brand-900">{f.q}</dt>
+                <dd class="mt-0.5 leading-relaxed text-muted">{f.a}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
+    </section>
+  )}
 </Base>

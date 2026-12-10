@@ -3,11 +3,16 @@ import type { ProductDoc } from "@listaoferta/search";
 import { formatPrice } from "../lib/format";
 import ProductImage from "./ProductImage.astro";
 import { gaItemFromDoc } from "../lib/ga";
+import { OFFICIAL_STORES } from "../lib/menu";
 
 interface Props {
   product: ProductDoc;
+  /** lojas com cupom ativo: o card ganha o selo "+ cupom" */
+  couponStores?: string[];
 }
-const { product: p } = Astro.props;
+const { product: p, couponStores } = Astro.props;
+const official = (p.stores?.length ?? 0) === 1 && OFFICIAL_STORES.has(p.stores[0]!);
+const withCoupon = !!couponStores?.length && (p.stores ?? []).some((x) => couponStores.includes(x));
 const discount = p.discountPct && p.discountPct >= 5 ? Math.round(p.discountPct) : 0;
 // lojas distintas (variações da mesma loja não contam como lojas)
 const stores = p.stores?.length || 1;
@@ -22,6 +27,12 @@ const stores = p.stores?.length || 1;
     <ProductImage src={p.imageUrl} alt={p.title} category={p.category} class="zoom-img" />
     {discount > 0 && (
       <span class="tnum absolute left-2.5 top-2.5 rounded-lg bg-accent-500 px-2 py-0.5 font-display text-xs font-bold text-brand-900">-{discount}%</span>
+    )}
+    {(official || withCoupon) && (
+      <span class="absolute bottom-2 left-2 right-2 flex flex-wrap gap-1">
+        {official && <span class="rounded-md bg-brand-900 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Loja oficial</span>}
+        {withCoupon && <span class="rounded-md bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">+ cupom</span>}
+      </span>
     )}
   </div>
   <div class="flex flex-1 flex-col p-3.5">

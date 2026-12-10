@@ -1,0 +1,44 @@
+---
+/** Marcas em destaque: lojas oficiais e grandes lojas, cada uma com cor própria → /loja/{slug}. Sem consulta ao banco. */
+import Base from "../layouts/Base.astro";
+import { FEATURED_BRANDS } from "../lib/menu";
+import { logoCardBg, logoFit } from "../lib/logos";
+import { toJsonLd } from "../lib/jsonld";
+import { collectionLd } from "../lib/schema";
+
+const brands = FEATURED_BRANDS.map((b) => ({ ...b, fit: logoFit(b.slug, "") }));
+const url = "/marcas";
+const title = "Marcas e lojas em destaque: ofertas e cupons | ListaOferta";
+const description = "KaBuM!, adidas, Centauro, Fast Shop, Motorola, Natura, O Boticário e mais: ofertas com preço comparado e cupons de desconto das melhores marcas.";
+const pageLd = collectionLd({ name: "Marcas em destaque", description, url, items: brands.map((b) => ({ name: b.name, url: `/loja/${b.slug}`, image: b.fit.src })) }, Astro.site!);
+Astro.response.headers.set("Cache-Control", "public, max-age=600, s-maxage=86400");
+---
+
+<Base title={title} description={description} canonical={new URL(url, Astro.site).href}>
+  <script type="application/ld+json" slot="head" set:html={toJsonLd(pageLd)} />
+  <section class="hero-grid text-white">
+    <div class="mx-auto max-w-7xl px-4 py-7 md:py-12">
+      <nav class="mb-1 text-xs text-brand-100" aria-label="Breadcrumb"><a href="/" class="hover:underline">Início</a> › <span aria-current="page">Marcas</span></nav>
+      <h1 class="text-[1.65rem] font-bold leading-tight md:text-[2.6rem]">Marcas e lojas em destaque</h1>
+      <p class="mt-2 max-w-2xl text-sm text-brand-100 md:text-base">Lojas oficiais e as maiores lojas do Brasil, com preço comparado e cupom de desconto.</p>
+    </div>
+  </section>
+  <div class="mx-auto max-w-7xl px-4 py-8">
+    <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      {brands.map((b) => (
+        <li>
+          <a href={`/loja/${b.slug}`} class="lift press flex h-full flex-col overflow-hidden rounded-2xl text-white" style={`background-color:${b.color}`}>
+            <span class="m-2 mb-0 flex h-20 items-center justify-center overflow-hidden rounded-xl" style={`background-color:${logoCardBg(b.fit, b.color)}`}>
+              <img src={b.fit.src} alt={b.name} width="160" height="64" loading="lazy" decoding="async" style={b.fit.style} />
+            </span>
+            <span class="p-3">
+              <span class="block font-display font-bold leading-tight">{b.name}</span>
+              <span class="mt-0.5 block text-xs opacity-80">{b.tagline}</span>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+    <p class="mt-8 text-sm text-muted">Procurando outra loja? Veja <a href="/cupons" class="font-semibold text-brand-600 hover:underline">todas as lojas e cupons</a>.</p>
+  </div>
+</Base>

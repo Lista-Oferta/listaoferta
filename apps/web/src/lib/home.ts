@@ -46,6 +46,60 @@ export async function getHomeCuration() {
   };
 }
 
+let couponStoresCache: { at: number; data: string[] } | null = null;
+/** Nomes das lojas com cupom ativo (selo "+ cupom" nos cards); cache de 10 min por isolate. */
+export async function getCouponStores(): Promise<string[]> {
+  if (couponStoresCache && Date.now() - couponStoresCache.at < 10 * 60_000) return couponStoresCache.data;
+  const m = await readCache(["stores:coupon-names"]);
+  const data = (m.get("stores:coupon-names") as string[]) ?? [];
+  couponStoresCache = { at: Date.now(), data };
+  return data;
+}
+
+/** Vitrine de cada marca: KaBuM! e adidas têm vitrines próprias (curadas); as demais, marca-{slug}. */
+const brandKey = (slug: string) => (slug === PARTNER.slug ? `section:${PARTNER.section}` : slug === "adidas" ? "section:adidas" : `section:marca-${slug}`);
+
+/** Variedade de lojas: até `max` por loja primeiro, depois completa com o resto (mesma ordem). */
+export function diversifyStores(list: ProductDoc[], max = 2): ProductDoc[] {
+  const count = new Map<string, number>();
+  const first: ProductDoc[] = [];
+  const rest: ProductDoc[] = [];
+  for (const p of list) {
+    const k = p.stores?.length === 1 ? p.stores[0]! : `multi:${p.id}`;
+    const n = count.get(k) ?? 0;
+    (n < max ? first : rest).push(p);
+    count.set(k, n + 1);
+  }
+  return [...first, ...rest];
+}
+
+/** Extras da home numa consulta só: vitrines por marca, produtos com cupom e lojas com cupom. */
+export async function getHomeExtras(slugs: string[]) {
+  const keys = [...new Set([...slugs.map(brandKey), "section:com-cupom", "stores:coupon-names"])];
+  const m = await readCache(keys);
+  return {
+    brands: new Map(slugs.map((x) => [x, ((m.get(brandKey(x)) as ProductDoc[]) ?? [])])),
+    withCoupon: diversifyStores((m.get("section:com-cupom") as ProductDoc[]) ?? []),
+    couponStores: (m.get("stores:coupon-names") as string[]) ?? [],
+  };
+}
+
+/** Página /ofertas-com-cupom: produtos de lojas com cupom + os melhores cupons, numa consulta só. */
+export async function getCouponDeals() {
+  const m = await readCache(["section:com-cupom", "stores:coupon-names", "coupons:home"]);
+  return {
+    products: diversifyStores((m.get("section:com-cupom") as ProductDoc[]) ?? [], 3),
+    couponStores: (m.get("stores:coupon-names") as string[]) ?? [],
+    coupons: dedupeCoupons((m.get("coupons:home") as Coupon[]) ?? []),
+  };
+}
+
+/** Vitrines ocultas por marca (marca-{slug}), numa consulta só. */
+export async function getBrandSections(slugs: string[]): Promise<Map<string, ProductDoc[]>> {
+  const m = await readCache(slugs.map(brandKey));
+  return new Map(slugs.map((x) => [x, ((m.get(brandKey(x)) as ProductDoc[]) ?? [])]));
+}
+
 let trendingCache: { at: number; data: string[] } | null = null;
 /** Buscas em alta (7 dias), cache de 10 min por isolate. */
 export async function getTrending(): Promise<string[]> {

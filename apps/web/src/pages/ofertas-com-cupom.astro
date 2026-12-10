@@ -1,0 +1,70 @@
+---
+/**
+ * Ofertas com cupom: produtos desejados de lojas que têm cupom ativo (vitrine oculta com-cupom, home_cache)
+ * + os melhores cupons, 1 por loja. Uma consulta ao banco, cache de borda de 1 h.
+ */
+import Base from "../layouts/Base.astro";
+import DealsGrid from "../components/DealsGrid.astro";
+import CouponCard from "../components/CouponCard.astro";
+import CouponModal from "../components/CouponModal.astro";
+import { getCouponDeals } from "../lib/home";
+import { COUPON_NOTICE, STOCK_NOTICE } from "../lib/disclaimers";
+import { toJsonLd } from "../lib/jsonld";
+import { collectionLd, productItems } from "../lib/schema";
+
+const { products, couponStores, coupons } = await getCouponDeals().catch(() => ({ products: [], couponStores: [] as string[], coupons: [] }));
+const stores = [...new Set(products.flatMap((p) => p.stores ?? []).filter((s) => couponStores.includes(s)))];
+const title = "Ofertas com cupom de desconto hoje | ListaOferta";
+const description = `${products.length} produtos com menor preço comparado em lojas com cupom ativo: tecnologia, eletro, perfumes, tênis e moda. Pague menos somando oferta e cupom.`;
+const url = "/ofertas-com-cupom";
+const pageLd = collectionLd({ name: "Ofertas com cupom de desconto", description, url, items: productItems(products.slice(0, 24)) }, Astro.site!);
+const breadcrumb = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "Início", item: new URL("/", Astro.site).href },
+    { "@type": "ListItem", position: 2, name: "Ofertas com cupom", item: new URL(url, Astro.site).href },
+  ],
+};
+Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=3600, stale-while-revalidate=7200");
+---
+
+<Base title={title} description={description} canonical={new URL(url, Astro.site).href}>
+  <script type="application/ld+json" slot="head" set:html={toJsonLd(pageLd)} />
+  <script type="application/ld+json" slot="head" set:html={toJsonLd(breadcrumb)} />
+
+  <section class="hero-grid text-white">
+    <div class="mx-auto max-w-7xl px-4 py-7 md:py-12">
+      <nav class="mb-1 text-xs text-brand-100" aria-label="Breadcrumb"><a href="/" class="hover:underline">Início</a> › <span aria-current="page">Ofertas com cupom</span></nav>
+      <h1 class="text-[1.65rem] font-bold leading-tight md:text-[2.6rem]">Ofertas com cupom de desconto</h1>
+      <p class="mt-2 max-w-2xl text-sm text-brand-100 md:text-base">Produtos com o menor preço comparado em lojas que têm cupom ativo hoje. Escolha o produto, veja o cupom da loja e pague ainda menos.</p>
+    </div>
+  </section>
+
+  <div class="mx-auto max-w-7xl px-4 py-8">
+    {coupons.length > 0 && (
+      <section class="mb-10" aria-labelledby="h-cc-coupons">
+        <div class="mb-4 flex items-end justify-between">
+          <h2 id="h-cc-coupons" class="text-xl font-bold text-brand-900 md:text-2xl">Melhores cupons de hoje</h2>
+          <a href="/cupons" class="text-sm font-semibold text-brand-600 hover:underline">Todos os cupons ›</a>
+        </div>
+        <div class="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {coupons.slice(0, 6).map((c) => <CouponCard coupon={c} compact />)}
+        </div>
+      </section>
+    )}
+
+    <section aria-labelledby="h-cc-products">
+      <h2 id="h-cc-products" class="mb-1 text-xl font-bold text-brand-900 md:text-2xl">Produtos com cupom</h2>
+      <p class="mb-4 text-sm text-muted">{stores.length > 0 ? `Lojas com cupom nesta lista: ${stores.slice(0, 10).join(", ")}${stores.length > 10 ? " e mais" : ""}.` : ""}</p>
+      <DealsGrid products={products} listName="Ofertas com cupom" couponStores={couponStores} />
+      <p class="mt-4 text-[11px] text-muted">{STOCK_NOTICE} {COUPON_NOTICE}</p>
+    </section>
+
+    <section class="mt-12 max-w-3xl text-sm leading-relaxed text-muted" aria-labelledby="h-cc-how">
+      <h2 id="h-cc-how" class="mb-2 text-lg font-bold text-brand-900">Como usar oferta e cupom juntos</h2>
+      <p>Abra o produto, compare o preço entre as lojas e clique em "Ver cupons" para revelar o código da loja escolhida. Copie o código, vá para a loja pelo botão do ListaOferta e aplique o cupom no carrinho antes de pagar. Confira as regras do cupom, como valor mínimo e categorias participantes.</p>
+    </section>
+  </div>
+  <CouponModal />
+</Base>

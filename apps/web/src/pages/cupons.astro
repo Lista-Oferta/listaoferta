@@ -43,7 +43,7 @@ const coupons = filtered.filter((c) => !fromPost.includes(c));
 const title = current ? `Cupons ${current.name}: códigos de desconto válidos | ListaOferta` : "Cupons de desconto válidos hoje | ListaOferta";
 const description = current
   ? `${current.n} cupons de desconto ${current.name}. Revele o código e economize.`
-  : `${all.length} cupons de desconto de ${stores.length} lojas, atualizados várias vezes ao dia.`;
+  : `Cupons de desconto válidos hoje de ${stores.length} lojas: ${all.length} códigos e ofertas conferidos várias vezes ao dia. Revele o código e economize na compra.`;
 
 const href = (changes: Record<string, string | null>) => {
   const u = new URL(Astro.url);
@@ -60,7 +60,7 @@ const couponsCrumbs = breadcrumbLd([{ name: "Início", url: "/" }, { name: "Cupo
 Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=1800, stale-while-revalidate=3600");
 ---
 
-<Base title={title} description={description} canonical={new URL(storeSlug ? `/cupons?loja=${storeSlug}` : "/cupons", Astro.site).href} noindex={!!type || !!postId}>
+<Base title={title} description={description} canonical={new URL(storeSlug ? `/loja/${storeSlug}` : "/cupons", Astro.site).href} noindex={!!type || !!postId}>
   <script type="application/ld+json" slot="head" set:html={toJsonLd(couponsCrumbs)} />
   {!storeSlug && !type && <script type="application/ld+json" slot="head" set:html={toJsonLd(couponsLd)} />}
   <section class="hero-grid text-white">
@@ -133,7 +133,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=1800,
         <div class="mb-6 rounded-2xl border-2 border-accent-500 bg-accent-50/40 p-4">
           <h2 class="mb-1 text-lg font-extrabold text-brand-900">Cupons do nosso post</h2>
           <p class="mb-3 text-sm text-muted">Os mesmos cupons da arte que você viu. Toque em revelar para ver o código e ir à loja.</p>
-          <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div class="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {fromPost.map((c) => <CouponCard coupon={c} />)}
           </div>
         </div>
@@ -145,7 +145,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=1800,
         coupons.length === 0 ? (
           <p class="py-16 text-center text-muted">Nenhum cupom com esses filtros no momento.</p>
         ) : (
-          <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div class="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {coupons.map((c) => <CouponCard coupon={c} />)}
           </div>
         )
