@@ -172,18 +172,38 @@ export function createLomadeeAdapter(config: LomadeeConfig): AffiliateAdapter {
 
       const offers: NormalizedOffer[] = [];
       for (const p of res.data ?? []) {
+        // Opções com o mesmo preço (tamanhos, cores) viram 1 oferta com a lista de opções;
+        // preços diferentes (ex.: 128 GB x 256 GB) continuam separadas, pois são produtos diferentes.
+        // O id é o da 1ª opção do grupo (o mesmo de antes), para não recriar a oferta.
         const options = p.options?.length ? p.options : [undefined];
+        const multiple = (p.options?.length ?? 0) > 1;
+        const byPrice = new Map<number, { opts: NonNullable<typeof options[number]>[]; first: typeof options[number] }>();
         for (const opt of options) {
-          const pricing = opt?.pricing?.[0];
-          const price = reais(pricing?.price);
+          const price = reais(opt?.pricing?.[0]?.price);
           if (price === undefined) continue;
-          const listPrice = reais(pricing?.listPrice ?? undefined);
-          const multiple = (p.options?.length ?? 0) > 1;
+          if (opt && !(p.available && (opt.available ?? true))) continue; // opção esgotada não entra
+          const g = byPrice.get(price) ?? { opts: [], first: opt };
+          if (opt) g.opts.push(opt);
+          byPrice.set(price, g);
+        }
+        if (!byPrice.size) {
+          // tudo esgotado: avisa para apagar a oferta que já existe
+          offers.push({
+            network: "lomadee", networkStoreId: p.organizationId, externalId: options[0] ? `${p.id}:${options[0].id}` : p.id,
+            title: p.name, url: p.url, affiliateUrl: deepLink(p.url), price: 0, inStock: false, raw: null,
+          });
+          continue;
+        }
+        for (const [price, g] of byPrice) {
+          const opt = g.first;
+          const listPrice = reais(opt?.pricing?.[0]?.listPrice ?? undefined);
+          const names = g.opts.map((o) => o.name?.trim()).filter((n): n is string => !!n && !p.name.includes(n));
+          const single = names.length <= 1;
           offers.push({
             network: "lomadee",
             networkStoreId: p.organizationId,
             externalId: opt ? `${p.id}:${opt.id}` : p.id,
-            title: decodeEntities(multiple && opt?.name && !p.name.includes(opt.name) ? `${p.name} ${opt.name}` : p.name),
+            title: decodeEntities(multiple && single && names[0] && byPrice.size > 1 ? `${p.name} ${names[0]}` : p.name),
             description: p.description,
             gtin: normalizeGtin(opt?.ean),
             url: p.url,
@@ -191,8 +211,9 @@ export function createLomadeeAdapter(config: LomadeeConfig): AffiliateAdapter {
             imageUrl: opt?.images?.[0]?.url ?? p.images?.[0]?.url,
             price,
             listPrice: listPrice && listPrice > price ? listPrice : undefined,
-            inStock: p.available && (opt?.available ?? true),
+            inStock: true,
             raw: null, // não guardamos o payload bruto (economiza CPU e espaço no banco)
+            variants: single ? undefined : { opcao: [...new Set(names)].slice(0, 40) },
           });
         }
       }

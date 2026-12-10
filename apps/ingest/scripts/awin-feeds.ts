@@ -15,6 +15,8 @@ import {
   createAwinAdapter,
   fetchAwinFeedList,
   streamAwinFeed,
+  VariantCollector,
+  ownBrand,
   type AwinFeed,
   type NormalizedOffer,
 } from "@listaoferta/affiliates";
@@ -27,7 +29,7 @@ import { syncStores, upsertOffers } from "../src/sync";
 const gunzip = (s: ReadableStream<Uint8Array>) =>
   Readable.toWeb(Readable.fromWeb(s as unknown as NodeWebStream).pipe(createGunzip())) as unknown as ReadableStream<Uint8Array>;
 
-const BATCH = 500;
+const BATCH = 200;
 const clean = (v: string | undefined) => (v ?? "").replace(/[^\x21-\x7E]/g, "");
 const need = (k: string) => {
   const v = clean(process.env[k]);
@@ -90,12 +92,18 @@ async function main() {
     const pick = feeds.filter((f) => onlyFeeds.size ? onlyFeeds.has(f.feedId) : f.region === "BR").slice(0, 3);
     for (const feed of pick) {
       let n = 0;
-      const sample: NormalizedOffer[] = [];
+      const collector = new VariantCollector();
       for await (const o of streamAwinFeed(feed, { gunzip })) {
-        if (sample.length < 3) sample.push(o);
+        collector.add(o);
         n++;
       }
-      console.log(`\n[dry-run] ${feed.advertiserName} (feed ${feed.feedId}, ${feed.format}): ${n} ofertas válidas de ${feed.products}`);
+      const models = collector.offers();
+      const live = models.filter((o) => o.inStock);
+      console.log(
+        `\n[dry-run] ${feed.advertiserName} (feed ${feed.feedId}, ${feed.format}): ${n} linhas válidas de ${feed.products}; ` +
+          `${models.length} modelos, ${live.length} em estoque`,
+      );
+      const sample = [...live.filter((o) => o.variants).slice(0, 2), ...live.slice(0, 1)];
       for (const o of sample) {
         console.log(JSON.stringify({ ...o, description: o.description?.slice(0, 60) }, null, 0).slice(0, 600));
       }
@@ -118,24 +126,50 @@ async function main() {
   for (const { feed, account } of todo) {
     const started = Date.now();
     let count = 0;
-    let buf: NormalizedOffer[] = [];
     try {
+      // 1 oferta por modelo (cores/tamanhos viram listas) e só o que está em estoque
+      const collector = new VariantCollector();
+      let read = 0;
       for await (const o of streamAwinFeed(feed, { gunzip })) {
-        buf.push(o);
-        if (buf.length >= BATCH) {
-          count += (await upsertOffers({}, db, "awin", buf)).offers;
-          buf = [];
-        }
+        collector.add(o);
+        read++;
       }
-      if (buf.length) count += (await upsertOffers({}, db, "awin", buf)).offers;
+      const all = collector.offers();
+      const ranked = await rank(db, feed.advertiserId, all.filter((o) => o.inStock));
+      const gone = all.filter((o) => !o.inStock);
+      for (let i = 0; i < ranked.length; i += BATCH) count += (await upsertOffers({}, db, "awin", ranked.slice(i, i + BATCH))).offers;
+      for (let i = 0; i < gone.length; i += BATCH) await upsertOffers({}, db, "awin", gone.slice(i, i + BATCH));
       total += count;
-      console.log(`[awin] ${feed.advertiserName} (feed ${feed.feedId}, conta ${account}): ${count} ofertas em ${Math.round((Date.now() - started) / 1000)}s`);
+      console.log(
+        `[awin] ${feed.advertiserName} (feed ${feed.feedId}, conta ${account}): ${read} linhas, ${all.length} modelos, ` +
+          `${count} ofertas gravadas em ${Math.round((Date.now() - started) / 1000)}s`,
+      );
     } catch (e) {
       console.error(`[awin] feed ${feed.feedId} (${feed.advertiserName}) falhou:`, e);
       process.exitCode = 1;
     }
   }
   console.log(`[awin] concluído: ${total} ofertas`);
+}
+
+/**
+ * Ordem de prioridade para o limite de produtos por loja: os que mais saem
+ * (clicados nos últimos 90 dias ou vendidos em 2+ lojas), depois a marca própria
+ * da loja, depois o maior desconto. Só os primeiros `cap` seguem para o banco.
+ */
+async function rank(db: ReturnType<typeof createServiceClient>, networkStoreId: string, offers: NormalizedOffer[]) {
+  const { data, error } = await db.rpc("store_import_info", { p_network: "awin", p_network_store_id: networkStoreId });
+  if (error) throw new Error(`store_import_info: ${error.message}`);
+  const info = (data ?? { name: "", own_brands: [], cap: 10000, hot_pages: [] }) as { name: string; own_brands: string[]; cap: number; hot_pages: string[] };
+  const hot = new Set(info.hot_pages);
+  const page = (u: string) => u.split(/[?#]/)[0].toLowerCase();
+  const disc = (o: NormalizedOffer) => (o.listPrice && o.listPrice > o.price ? 1 - o.price / o.listPrice : 0);
+  const score = (o: NormalizedOffer) => (hot.has(page(o.url)) ? 4 : 0) + (ownBrand(o.brand, info.name, info.own_brands) ? 2 : 0);
+  return offers
+    .map((o) => ({ o, s: score(o), d: disc(o) }))
+    .sort((a, b) => b.s - a.s || b.d - a.d || b.o.price - a.o.price)
+    .slice(0, info.cap)
+    .map((x) => x.o);
 }
 
 main().catch((e) => {

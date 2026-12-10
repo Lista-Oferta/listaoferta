@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AffiliateAdapter, NormalizedOffer } from "@listaoferta/affiliates";
-import { slugify } from "@listaoferta/affiliates";
+import { MIN_PRICE, slugify } from "@listaoferta/affiliates";
 import { reindexProducts } from "./indexer";
 import type { Env } from "./env";
 
@@ -68,7 +68,38 @@ export async function upsertOffers(env: Pick<Env, "MEILI_HOST" | "MEILI_ADMIN_KE
     console.warn(`[ingest] ${unique.size - known.length} ofertas ignoradas: loja não cadastrada (${[...missing].slice(0, 5).join(", ")})`);
   }
 
-  const rows = known
+  // Catálogo enxuto (plano gratuito do Supabase): fora de estoque e abaixo de R$ 20 não entram
+  // (e a que já existe é apagada); bloqueadas (link morto, variação, acima do limite) não voltam;
+  // loja no limite de produtos só atualiza as que já tem.
+  const accepted: NormalizedOffer[] = [];
+  const byStore = new Map<number, NormalizedOffer[]>();
+  for (const o of known) {
+    const sid = stores.get(o.networkStoreId)!;
+    byStore.set(sid, [...(byStore.get(sid) ?? []), o]);
+  }
+  for (const [sid, list] of byStore) {
+    const ok = (o: NormalizedOffer) => o.inStock && o.price >= MIN_PRICE;
+    const { data, error } = await db.rpc("offer_import_prepare", {
+      p_store: sid,
+      p_ids: list.filter(ok).map((o) => o.externalId),
+      p_gone: list.filter((o) => !ok(o)).map((o) => o.externalId),
+    });
+    if (error) throw new Error(`offer_import_prepare: ${error.message}`);
+    const r = data as { count: number; cap: number; existing: string[]; blocked: string[] };
+    const existing = new Set(r.existing);
+    const blocked = new Set(r.blocked);
+    let room = Math.max(0, r.cap - r.count);
+    for (const o of list) {
+      if (!ok(o) || blocked.has(o.externalId)) continue;
+      if (existing.has(o.externalId)) accepted.push(o);
+      else if (room > 0) {
+        accepted.push(o);
+        room--;
+      }
+    }
+  }
+
+  const rows = accepted
     .map((o) => ({
       store_id: stores.get(o.networkStoreId)!,
       external_id: o.externalId,
@@ -85,6 +116,7 @@ export async function upsertOffers(env: Pick<Env, "MEILI_HOST" | "MEILI_ADMIN_KE
       category_hint: o.categoryHint ?? null,
       in_stock: o.inStock,
       raw: (o.raw ?? null) as object | null,
+      variants: o.variants ?? null,
       last_seen_at: now,
     }));
 

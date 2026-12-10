@@ -233,6 +233,17 @@ function finish(o: Omit<NormalizedOffer, "network" | "raw">): NormalizedOffer | 
   return { ...o, network: NETWORK, raw: null, title: decodeEntities(o.title).slice(0, 300), description: o.description?.slice(0, 1000) };
 }
 
+/** Cor e tamanho da linha do feed (nomes de coluna variam entre os formatos Awin e Google). */
+function variantsOf(r: Record<string, string>) {
+  const pick = (...keys: string[]) => firstOf(...keys.map((k) => r[k]));
+  const cor = pick("colour", "color", "Fashion:colour", "custom_colour", "cor");
+  const tamanho = pick("Fashion:size", "size", "tamanho", "custom_size");
+  const v: Record<string, string[]> = {};
+  if (cor) v.cor = [cor];
+  if (tamanho) v.tamanho = [tamanho];
+  return Object.keys(v).length ? v : undefined;
+}
+
 /** Feed no formato Awin (colunas aw_deep_link, product_name, search_price...). */
 function fromAwinRow(r: Record<string, string>): NormalizedOffer | null {
   const price = money(firstOf(r.search_price, r.store_price));
@@ -254,6 +265,8 @@ function fromAwinRow(r: Record<string, string>): NormalizedOffer | null {
     listPrice: money(firstOf(r.rrp_price, r.product_price_old)),
     shippingPrice: money(r.delivery_cost),
     inStock: stock ? stock === "1" || stock.toLowerCase() === "yes" : !/out|esgot|indispon/.test(stockStatus),
+    variants: variantsOf(r),
+    groupKey: firstOf(r.parent_product_id, r.item_group_id),
   });
 }
 
@@ -276,5 +289,7 @@ function fromGoogleRow(r: Record<string, string>): NormalizedOffer | null {
     price: (sale && base && sale < base ? sale : base) ?? 0,
     listPrice: sale && base && sale < base ? base : undefined,
     inStock: !availability || /in.?stock|em estoque|preorder|backorder/.test(availability),
+    variants: variantsOf(r),
+    groupKey: firstOf(r.item_group_id),
   });
 }
