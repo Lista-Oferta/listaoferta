@@ -8,15 +8,16 @@ import Ofertas from "../../components/blog/Ofertas.astro";
 import CuponsDaLoja from "../../components/blog/CuponsDaLoja.astro";
 import Dica from "../../components/blog/Dica.astro";
 import BaratoECompleto from "../../components/blog/BaratoECompleto.astro";
-import { BLOG_CATEGORIES, formatDate, getPosts, pageTitle, postUrl, readingMinutes } from "../../lib/blog";
+import { BLOG_CATEGORIES, BLOG_REDIRECTS, formatDate, getPosts, pageTitle, postUrl, readingMinutes } from "../../lib/blog";
 import { parseBlogBody } from "../../lib/blog-md";
-import { getCategory } from "../../lib/catalog";
+import { getCategory, getCategoryByPath } from "../../lib/catalog";
 import { toJsonLd } from "../../lib/jsonld";
 import { articleLd, breadcrumbLd, faqLd } from "../../lib/schema";
 
 const posts = await getPosts();
 const post = posts.find((p) => p.id === Astro.params.slug);
-if (!post) return new Response(null, { status: 404 });
+// post removido ou com outro endereço: 301 (mapa fixo, sem consulta) ou para a lista do blog
+if (!post) return Astro.redirect(BLOG_REDIRECTS[Astro.params.slug ?? ""] ?? "/blog", 301);
 
 const mdx = post.entry ? await render(post.entry) : null;
 const Content = mdx?.Content;
@@ -28,7 +29,10 @@ const cat = BLOG_CATEGORIES[d.category];
 const toc = headings.filter((h) => h.depth === 2);
 const related = posts.filter((p) => p.id !== post.id && p.data.category === d.category).slice(0, 3);
 const more = related.length < 3 ? [...related, ...posts.filter((p) => p.id !== post.id && !related.includes(p)).slice(0, 3 - related.length)] : related;
-const relatedCategory = d.relatedCategory ? await getCategory(d.relatedCategory).catch(() => null) : null;
+// relatedCategory guarda o caminho (informatica/perifericos); aceita também só o slug
+const relatedCategory = d.relatedCategory
+  ? ((await getCategoryByPath(d.relatedCategory).catch(() => null))?.cat ?? (await getCategory(d.relatedCategory.split("/").pop()!).catch(() => null)))
+  : null;
 
 const crumbs = [
   { name: "Início", url: "/" },
@@ -45,7 +49,7 @@ const ld = [
 Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=1800, stale-while-revalidate=86400");
 ---
 
-<Base title={pageTitle(d)} description={d.description} canonical={new URL(url, Astro.site).href} ogImage={d.cover}>
+<Base title={pageTitle(d)} description={d.description} canonical={new URL(url, Astro.site).href} ogImage={d.cover} ogType="article">
   {ld.map((x) => <script type="application/ld+json" slot="head" set:html={toJsonLd(x)} />)}
   <Fragment slot="head">
     <meta property="article:published_time" content={d.date.toISOString()} />

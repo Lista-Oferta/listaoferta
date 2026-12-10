@@ -11,28 +11,38 @@ import CouponModal from "../../components/CouponModal.astro";
 import SearchListing from "../../components/SearchListing.astro";
 import { getCoupons } from "../../lib/catalog";
 import { publicDb } from "../../lib/db";
-import { isLight } from "../../lib/home";
+import { getBrandSections, isLight } from "../../lib/home";
+import { featuredBrand } from "../../lib/menu";
+import { fitDescription, fitTitle } from "../../lib/seo";
+import { logoCardBg, logoFit } from "../../lib/logos";
+import DealsGrid from "../../components/DealsGrid.astro";
+import { COUPON_NOTICE, STOCK_NOTICE } from "../../lib/disclaimers";
 import { hasActiveFilters, parseSearchParams, searchProducts } from "../../lib/search";
 
 const db = publicDb();
 if (!db) return new Response("Banco não configurado", { status: 503 });
 
-const { data: store } = await db
+const { data: store, error: storeError } = await db
   .from("stores")
   .select("id, name, slug, logo_url, website_url, brand_color, logo_mode, segment")
   .eq("slug", Astro.params.slug!)
   .maybeSingle();
-if (!store) return new Response(null, { status: 404 });
+if (storeError) return new Response(null, { status: 503, headers: { "Retry-After": "120" } });
+// loja desconhecida ou removida: lista de marcas (e "-2" duplicada → a original, se existir)
+if (!store) return Astro.redirect(/-\d+$/.test(Astro.params.slug!) ? `/loja/${Astro.params.slug!.replace(/-\d+$/, "")}` : "/marcas", 301);
 const s = store as { id: number; name: string; slug: string; logo_url: string | null; website_url: string | null; brand_color: string | null; logo_mode: string | null };
 
 const params = parseSearchParams(Astro.url);
 params.facets.stores = [s.name]; // loja fixa
-const [coupons, result] = await Promise.all([
+// marca em destaque (lib/menu.ts): cor, chamada, texto e "mais desejados" (vitrine oculta marca-{slug}, já no cache)
+const brand = featuredBrand(s.slug);
+const [coupons, result, brandTop] = await Promise.all([
   getCoupons({ storeSlug: s.slug, limit: 30 }),
   searchProducts(params).catch((e) => {
     console.error("[loja]", e);
     return null;
   }),
+  brand ? getBrandSections([s.slug]).then((m) => m.get(s.slug) ?? []).catch(() => []) : Promise.resolve([]),
 ]);
 const error = result === null;
 const products = result?.totalHits ?? 0;
@@ -41,12 +51,24 @@ if (!coupons.length && !products && !hasActiveFilters(params, "stores") && !para
   return Astro.redirect("/cupons", 302);
 }
 
-const color = s.brand_color ?? "#164e86";
+const color = brand?.color ?? s.brand_color ?? "#164e86";
+const fit = logoFit(s.slug, s.logo_url ?? "");
 const light = isLight(color);
 const filtered = !!params.q || hasActiveFilters(params, "stores") || params.sort !== "relevancia" || params.page > 1;
 const url = `/loja/${s.slug}`;
-const title = `${s.name}: cupons de desconto e ofertas | ListaOferta`;
-const description = `${coupons.length ? `${coupons.length} cupons ativos e ` : ""}${products.toLocaleString("pt-BR")} produtos da ${s.name} com preços comparados. Veja os códigos e economize.`;
+const name = brand?.name ?? s.name;
+const title = fitTitle(`Cupom ${name}: códigos de desconto e ofertas | ListaOferta`, `Cupom ${name}: desconto e ofertas | ListaOferta`, `Cupom ${name}: códigos de desconto e ofertas`, `Cupom ${name} e ofertas`);
+const description = fitDescription(`Cupom de desconto ${name} válido hoje${coupons.length ? `: ${coupons.length} ${coupons.length === 1 ? "código ativo" : "códigos ativos"}` : ""} e ${products.toLocaleString("pt-BR")} ofertas com preço comparado${brand ? ` (${brand.tagline.toLowerCase()})` : ""}. Revele o código, compare e pague menos.`);
+const faq = brand
+  ? [
+      { q: `O ListaOferta tem cupom de desconto ${name}?`, a: coupons.length ? `Sim. Hoje há ${coupons.length} ${coupons.length === 1 ? "cupom ativo" : "cupons ativos"} da ${name} nesta página. ${COUPON_NOTICE}` : `No momento não há cupom ativo da ${name}. A página é atualizada várias vezes ao dia: volte para conferir.` },
+      { q: `Como usar o cupom ${name}?`, a: `Clique em "Ver cupom", copie o código e vá para a ${name} pelo botão do ListaOferta. No carrinho, cole o código no campo de cupom antes de pagar e confira as regras, como valor mínimo.` },
+      { q: `Os preços da ${name} são atualizados?`, a: `Sim. Os preços das ofertas em destaque são conferidos direto na loja várias vezes ao dia, e produtos sem estoque saem da lista. ${STOCK_NOTICE}` },
+    ]
+  : [];
+const faqLd = faq.length
+  ? { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }
+  : null;
 const breadcrumb = {
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
@@ -74,16 +96,24 @@ Astro.response.headers.set("Cache-Control", error ? "no-store" : "public, max-ag
 <Base title={title} description={description} noindex={filtered} canonical={new URL(url, Astro.site).href}>
   <script type="application/ld+json" slot="head" set:html={toJsonLd(breadcrumb)} />
   {!filtered && <script type="application/ld+json" slot="head" set:html={toJsonLd(pageLd)} />}
+  {!filtered && faqLd && <script type="application/ld+json" slot="head" set:html={toJsonLd(faqLd)} />}
 
   <section class="hero-grid relative overflow-hidden text-white">
     <div class="pointer-events-none absolute inset-y-0 right-0 w-1/2 opacity-40" style={`background: radial-gradient(500px circle at 80% 50%, ${color}, transparent 70%)`} aria-hidden="true"></div>
     <div class="relative mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 md:flex-row md:items-center md:py-12">
-      <span class="flex h-24 w-44 shrink-0 items-center justify-center overflow-hidden rounded-2xl shadow-xl" style={`background-color:${s.logo_mode === "white" ? "#fff" : color}`}>
-        {s.logo_url && <img src={s.logo_url} alt={s.name} width="176" height="96" class={`h-28 max-w-full scale-110 object-contain ${s.logo_mode === "transparent" ? (light ? "brightness-0" : "brightness-0 invert") : ""}`} />}
-      </span>
+      {fit.level !== "original" ? (
+        <span class="flex h-20 w-40 shrink-0 items-center justify-center overflow-hidden rounded-2xl shadow-xl md:h-24 md:w-44" style={`background-color:${logoCardBg(fit, color)}`}>
+          <img src={fit.src} alt={name} width="176" height="96" style={fit.style} />
+        </span>
+      ) : (
+        <span class="flex h-20 w-40 shrink-0 items-center justify-center overflow-hidden rounded-2xl shadow-xl md:h-24 md:w-44" style={`background-color:${s.logo_mode === "white" ? "#fff" : color}`}>
+          {s.logo_url && <img src={s.logo_url} alt={name} width="176" height="96" class={`h-28 max-w-full scale-110 object-contain ${s.logo_mode === "transparent" ? (light ? "brightness-0" : "brightness-0 invert") : ""}`} />}
+        </span>
+      )}
       <div>
-        <nav class="mb-1 text-xs text-brand-100" aria-label="Breadcrumb"><a href="/" class="hover:underline">Início</a> › <a href="/cupons" class="hover:underline">Cupons</a> › <span aria-current="page">{s.name}</span></nav>
-        <h1 class="text-[1.75rem] font-bold leading-tight md:text-[2.6rem]">Cupons e ofertas {s.name}</h1>
+        <nav class="mb-1 text-xs text-brand-100" aria-label="Breadcrumb"><a href="/" class="hover:underline">Início</a> › <a href="/cupons" class="hover:underline">Cupons</a> › <span aria-current="page">{name}</span></nav>
+        <h1 class="text-[1.65rem] font-bold leading-tight md:text-[2.6rem]">Cupom de desconto {name} e ofertas</h1>
+        {brand && <p class="mt-1 text-sm font-semibold text-accent-200">{brand.tagline}</p>}
         <p class="mt-2 text-sm text-brand-100">
           <span class="tnum font-display font-semibold text-accent-500">{coupons.length}</span> {coupons.length === 1 ? "cupom ativo" : "cupons ativos"} ·
           <span class="tnum font-display font-semibold text-white">{products.toLocaleString("pt-BR")}</span> produtos com preço comparado
@@ -93,10 +123,16 @@ Astro.response.headers.set("Cache-Control", error ? "no-store" : "public, max-ag
   </section>
 
   <div class="mx-auto max-w-7xl px-4 py-8">
+    {!filtered && brandTop.length >= 4 && (
+      <section class="mb-10" aria-labelledby="h-brand-top">
+        <h2 id="h-brand-top" class="mb-4 text-xl font-bold md:text-2xl">Mais desejados {name}</h2>
+        <DealsGrid products={brandTop.slice(0, 8)} listName={`Marca: ${name}`} />
+      </section>
+    )}
     {coupons.length > 0 && (
       <section class="mb-10" aria-labelledby="h-store-coupons">
         <h2 id="h-store-coupons" class="mb-4 text-xl font-bold md:text-2xl">Cupons {s.name}</h2>
-        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div class="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {coupons.map((c) => <CouponCard coupon={c} />)}
         </div>
       </section>
@@ -109,6 +145,29 @@ Astro.response.headers.set("Cache-Control", error ? "no-store" : "public, max-ag
       </section>
     )}
   </div>
+
+  {brand && !filtered && (
+    <section class="mx-auto max-w-7xl px-4 pb-12" aria-labelledby="h-brand-about">
+      <div class="grid gap-8 rounded-2xl border border-brand-100 p-5 md:grid-cols-2 md:p-8">
+        <div>
+          <h2 id="h-brand-about" class="text-lg font-bold text-brand-900 md:text-xl">Sobre a {name}</h2>
+          <p class="mt-2 text-sm leading-relaxed text-muted">{brand.about}</p>
+          <p class="mt-2 text-sm leading-relaxed text-muted">No ListaOferta você compara o preço da {name} com outras lojas, vê o histórico e encontra os cupons válidos antes de comprar.</p>
+        </div>
+        <div>
+          <h2 class="text-lg font-bold text-brand-900 md:text-xl">Perguntas frequentes</h2>
+          <dl class="mt-2 space-y-3 text-sm">
+            {faq.map((f) => (
+              <div>
+                <dt class="font-semibold text-brand-900">{f.q}</dt>
+                <dd class="mt-0.5 leading-relaxed text-muted">{f.a}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
+    </section>
+  )}
 
   <CouponModal />
 </Base>

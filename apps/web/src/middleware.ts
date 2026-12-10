@@ -108,6 +108,12 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return secure(Response.redirect(url.toString(), 301));
   }
 
+  // Endereço com barra no fim (/moda/) ou /index.html: 301 para o canônico
+  if (url.pathname.length > 1 && (url.pathname.endsWith("/") || url.pathname.endsWith("/index.html"))) {
+    url.pathname = url.pathname.replace(/\/index\.html$/, "").replace(/\/+$/, "") || "/";
+    return secure(Response.redirect(url.toString(), 301));
+  }
+
   // Robôs não navegam por combinações de filtros: são infinitas, ficam fora do cache e derrubaram o banco (30/11/2026).
   // Para eles, só página, busca e ordenação (até a página 20). Pessoas não são afetadas. Ver também /robots.txt.
   if (HEAVY_RE.test(context.request.headers.get("user-agent") ?? "") && !url.pathname.startsWith("/robots.txt")) {

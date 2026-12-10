@@ -8,6 +8,8 @@ export const GET: APIRoute = async ({ site }) => {
   const urls = [
     { loc: new URL("/", site).href, priority: "1.0" },
     { loc: new URL("/cupons", site).href, priority: "0.9" },
+    { loc: new URL("/ofertas-com-cupom", site).href, priority: "0.9" },
+    { loc: new URL("/marcas", site).href, priority: "0.8" },
     { loc: new URL("/privacidade", site).href, priority: "0.2" },
     { loc: new URL("/exclusao-de-dados", site).href, priority: "0.1" },
   ];

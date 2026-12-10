@@ -11,7 +11,10 @@ export const GET: APIRoute = async ({ params, site }) => {
   const { data, error } = await db.rpc("sitemap_products" as never, { p_page: n, p_size: PRODUCTS_PER_SITEMAP } as never);
   if (error) {
     console.error("[sitemap]", error.message || error.code);
-    return new Response("Erro", { status: 500 });
+    // página além do fim (consulta pesada que estoura o tempo) → 404; senão erro temporário
+    const { data: total } = await db.rpc("sitemap_product_count" as never);
+    if (typeof total === "number" && n > Math.ceil(total / PRODUCTS_PER_SITEMAP)) return new Response("Not found", { status: 404 });
+    return new Response("Indisponível", { status: 503, headers: { "Retry-After": "300" } });
   }
   const rows = (data ?? []) as unknown as [string, string][];
   if (!rows.length) return new Response("Not found", { status: 404 });

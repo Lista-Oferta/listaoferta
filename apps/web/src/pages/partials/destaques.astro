@@ -2,12 +2,12 @@
 // Fragmento HTML usado pelas vitrines da home (troca a grade sem recarregar a página).
 export const partial = true;
 import DealsGrid from "../../components/DealsGrid.astro";
-import { getSection } from "../../lib/home";
+import { getCouponStores, getSection } from "../../lib/home";
 
 const key = Astro.url.searchParams.get("secao");
-const products = await getSection(key);
+const [products, couponStores] = await Promise.all([getSection(key), getCouponStores().catch(() => [])]);
 Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=1800, stale-while-revalidate=3600");
 Astro.response.headers.set("X-Robots-Tag", "noindex");
 ---
 
-<DealsGrid products={products} listName={`Vitrine: ${key ?? "padrão"}`} />
+<DealsGrid products={products} listName={`Vitrine: ${key ?? "padrão"}`} couponStores={couponStores} />

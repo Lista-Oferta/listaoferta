@@ -6,14 +6,15 @@ interface Props {
   products: ProductDoc[];
   /** nome da lista no GA4 (view_item_list / select_item) */
   listName?: string;
+  couponStores?: string[];
 }
-const { products, listName = "Ofertas" } = Astro.props;
+const { products, listName = "Ofertas", couponStores } = Astro.props;
 ---
 
 {
   products.length ? (
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4" data-ga-list={listName}>
-      {products.map((p) => <ProductCard product={p} />)}
+      {products.map((p) => <ProductCard product={p} couponStores={couponStores} />)}
     </div>
   ) : (
     <p class="rounded-xl bg-brand-50 py-12 text-center text-sm text-muted">Nenhuma oferta nesta categoria agora.</p>

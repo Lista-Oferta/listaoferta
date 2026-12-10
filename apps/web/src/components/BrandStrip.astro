@@ -1,0 +1,61 @@
+---
+/**
+ * "Compre pela marca": cartões na cor de cada marca em destaque, com 3 produtos dela (vitrines ocultas marca-{slug}).
+ * Regra: só marcas com produto na vitrine; logo pela regra de lib/logos.ts.
+ */
+import type { ProductDoc } from "@listaoferta/search";
+import Carousel from "./Carousel.astro";
+import ProductImage from "./ProductImage.astro";
+import { FEATURED_BRANDS } from "../lib/menu";
+import { logoCardBg, logoFit } from "../lib/logos";
+import { formatPrice } from "../lib/format";
+import { gaItemFromDoc } from "../lib/ga";
+
+interface Props {
+  brands: Map<string, ProductDoc[]>;
+}
+const { brands } = Astro.props;
+const list = FEATURED_BRANDS.map((b) => ({ ...b, fit: logoFit(b.slug, ""), items: (brands.get(b.slug) ?? []).filter((p) => p.imageUrl).slice(0, 3) }))
+  .filter((b) => b.items.length >= 2);
+---
+
+{list.length > 0 && (
+  <section class="mx-auto max-w-7xl px-4 pt-8 md:pt-12" aria-labelledby="h-brands">
+    <div class="mb-4 flex items-end justify-between gap-3">
+      <div>
+        <h2 id="h-brands" class="text-xl font-extrabold text-brand-900 md:text-2xl">Compre pela marca</h2>
+        <p class="text-sm text-muted">Lojas oficiais e as maiores do Brasil, com preço comparado e cupom.</p>
+      </div>
+    </div>
+    <Carousel label="Marcas em destaque" class="-mx-4 gap-3 px-4 scroll-px-4 md:mx-0 md:gap-4 md:px-0 md:scroll-px-0">
+      {list.map((b) => (
+        <li class="w-[17rem] shrink-0 snap-start md:w-[19rem]">
+          <div class="flex h-full flex-col overflow-hidden rounded-2xl text-white" style={`background-color:${b.color}`} data-ga-list={`Marca: ${b.name}`}>
+            <a href={`/loja/${b.slug}`} class="flex items-center gap-3 p-3">
+              <span class="flex h-12 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl" style={`background-color:${logoCardBg(b.fit, b.color)}`}>
+                <img src={b.fit.src} alt={b.name} width="96" height="48" loading="lazy" decoding="async" style={b.fit.style} />
+              </span>
+              <span class="min-w-0">
+                <span class="block font-display text-base font-bold leading-tight">{b.name}</span>
+                <span class="block truncate text-xs opacity-80">{b.tagline}</span>
+              </span>
+            </a>
+            <ul class="grid flex-1 grid-cols-3 gap-1.5 px-3">
+              {b.items.map((p) => (
+                <li>
+                  <a href={`/produto/${p.slug}`} data-ga-item={JSON.stringify(gaItemFromDoc(p))} class="press block overflow-hidden rounded-xl bg-white text-brand-900">
+                    <span class="flex aspect-square items-center justify-center p-1.5">
+                      <ProductImage src={p.imageUrl} alt={p.title} category={p.category} size={110} iconSize={28} />
+                    </span>
+                    <span class="tnum block truncate px-1.5 pb-1.5 text-center font-display text-[12px] font-bold">{formatPrice(p.minPrice)}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <a href={`/loja/${b.slug}`} class="m-3 rounded-xl bg-white/15 py-2 text-center text-sm font-bold transition hover:bg-white/25">Ver ofertas {b.name} ›</a>
+          </div>
+        </li>
+      ))}
+    </Carousel>
+  </section>
+)}

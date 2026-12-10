@@ -20,6 +20,8 @@ interface Props {
   canonical?: string;
   /** Imagem de compartilhamento (Open Graph). Padrão: logo. */
   ogImage?: string;
+  /** Tipo Open Graph: website (padrão) ou article (posts do blog). */
+  ogType?: "website" | "article";
 }
 
 const { title, description = "Compare preços e encontre cupons de desconto nas melhores lojas.", noindex = false } = Astro.props;
@@ -53,13 +55,14 @@ const currentCat = categories.some((c) => c.slug === firstSegment) ? firstSegmen
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     {noindex && <meta name="robots" content="noindex, follow" />}
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content={Astro.props.ogType ?? "website"} />
     <meta property="og:locale" content="pt_BR" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:site_name" content="ListaOferta" />
     <meta property="og:image" content={ogImage} />
+    <meta property="og:image:alt" content={title} />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://cdn.lomadee.com.br" crossorigin />
     <script type="application/ld+json" set:html={toJsonLd(siteGraph(Astro.site!))} />
@@ -82,7 +85,7 @@ const currentCat = categories.some((c) => c.slug === firstSegment) ? firstSegmen
           <SearchBox client:load initialQuery={q} trending={trending} popular={categories.slice(0, 8).map((c) => ({ name: c.name, path: c.path }))} />
         </div>
         <nav class="hidden items-center gap-1 text-sm font-semibold text-brand-900 md:flex" aria-label="Principal">
-          <a href="/busca?ordem=desconto" class="flex items-center gap-1.5 rounded-full px-3 py-2 hover:bg-brand-50 hover:text-brand-600">
+          <a href="/ofertas-com-cupom" class="flex items-center gap-1.5 rounded-full px-3 py-2 hover:bg-brand-50 hover:text-brand-600">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12.6 2.6 21.4 11.4a2 2 0 0 1 0 2.8l-7.2 7.2a2 2 0 0 1-2.8 0L2.6 12.6A2 2 0 0 1 2 11.2V4a2 2 0 0 1 2-2h7.2a2 2 0 0 1 1.4.6z" /><circle cx="7.5" cy="7.5" r="1.5" /></svg>
             Ofertas
           </a>
@@ -116,7 +119,7 @@ const currentCat = categories.some((c) => c.slug === firstSegment) ? firstSegmen
                     <p class="text-lg font-bold text-brand-900">Marcas em destaque</p>
                     <p class="text-[13px] text-muted">Lojas oficiais e parceiras, com preço comparado e cupom.</p>
                   </div>
-                  <a href="/cupons" class="text-sm font-semibold text-brand-600 hover:underline">Todas as lojas e cupons ›</a>
+                  <a href="/marcas" class="text-sm font-semibold text-brand-600 hover:underline">Todas as marcas ›</a>
                 </div>
                 <ul class="grid grid-cols-4 gap-3 lg:grid-cols-6">
                   {brands.map((b) => (
@@ -199,7 +202,7 @@ const currentCat = categories.some((c) => c.slug === firstSegment) ? firstSegmen
         </div>
         <div class="flex gap-2 px-4 py-3">
           <a href="/cupons" class="flex-1 rounded-full bg-accent-500 py-2.5 text-center text-sm font-bold text-brand-900">Cupons</a>
-          <a href="/busca?ordem=desconto" class="flex-1 rounded-full border-2 border-brand-900 py-2 text-center text-sm font-bold text-brand-900">Ofertas</a>
+          <a href="/ofertas-com-cupom" class="flex-1 rounded-full border-2 border-brand-900 py-2 text-center text-sm font-bold text-brand-900">Ofertas</a>
           <a href="/blog" class="flex-1 rounded-full border-2 border-brand-100 py-2 text-center text-sm font-bold text-brand-900">Blog</a>
         </div>
         <div class="flex-1 overflow-y-auto pb-6">
@@ -297,6 +300,8 @@ const currentCat = categories.some((c) => c.slug === firstSegment) ? firstSegmen
             <ul class="space-y-2">
               <li><a href="/cupons" class="hover:text-white">Cupons de desconto</a></li>
               <li><a href="/cupons?tipo=codigo" class="hover:text-white">Cupons com código</a></li>
+              <li><a href="/ofertas-com-cupom" class="hover:text-white">Ofertas com cupom</a></li>
+              <li><a href="/marcas" class="hover:text-white">Marcas em destaque</a></li>
               <li><a href="/busca?ordem=desconto" class="hover:text-white">Maiores descontos</a></li>
               <li><a href="/busca?desconto_min=50" class="hover:text-white">50% off ou mais</a></li>
               <li><a href="/blog" class="hover:text-white">Blog: guias de compra</a></li>
