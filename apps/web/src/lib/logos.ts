@@ -19,6 +19,8 @@ interface Fit {
   r: number;
   t: boolean;
   l: boolean;
+  /** cor de fundo do logo (logo com fundo sólido colorido) */
+  b?: string;
 }
 const FITS = manifest as Record<string, Fit>;
 
@@ -40,6 +42,8 @@ export interface LogoFit {
   /** logo branco sobre transparente: usar caixa escura */
   light: boolean;
   transparent: boolean;
+  /** cor de fundo própria do logo, se houver */
+  bg?: string;
 }
 
 /** `slug` da loja e a URL original do logo (usada se ainda não houver versão ajustada). */
@@ -47,5 +51,25 @@ export function logoFit(slug: string | null | undefined, url: string): LogoFit {
   const f = slug ? FITS[slug] : undefined;
   if (!f) return { src: url, style: `${FALLBACK};object-fit:contain`, level: "original", light: false, transparent: false };
   const lv = LOGO_LEVELS.find((x) => f.r >= x.min) ?? LOGO_LEVELS[LOGO_LEVELS.length - 1];
-  return { src: `/logos/${slug}.webp`, style: `${lv.style};object-fit:contain`, level: lv.name, light: f.l, transparent: f.t };
+  return { src: `/logos/${slug}.webp`, style: `${lv.style};object-fit:contain`, level: lv.name, light: f.l, transparent: f.t, bg: f.b };
+}
+
+const DARK = "#03183A";
+const isDark = (hex: string) => {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!m) return false;
+  const [r, g, b] = [m[1], m[2], m[3]].map((x) => parseInt(x!, 16));
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b! < 140;
+};
+
+/**
+ * Cor do cartão atrás do logo:
+ *  - logo com fundo colorido próprio → a mesma cor (o logo "continua" no cartão);
+ *  - logo branco (vazado) → cor da marca, se for escura; senão azul-marinho;
+ *  - o resto → branco puro.
+ */
+export function logoCardBg(fit: LogoFit, brandColor?: string | null): string {
+  if (fit.bg) return fit.bg;
+  if (fit.light) return brandColor && isDark(brandColor) ? brandColor : DARK;
+  return "#ffffff";
 }
