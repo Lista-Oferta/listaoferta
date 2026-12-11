@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>ListaOferta → WhatsApp</title>
+  <style>
+    body { font: 14px system-ui, sans-serif; width: 340px; padding: 12px; color: #111; }
+    label { display: block; margin: 10px 0 4px; font-weight: 600; }
+    input { width: 100%; box-sizing: border-box; padding: 7px; border: 1px solid #bbb; border-radius: 6px; }
+    button { margin-top: 12px; background: #0b4ea2; color: #fff; border: 0; border-radius: 6px; padding: 8px 14px; font-weight: 600; cursor: pointer; }
+    #msg { margin-top: 8px; color: #0a7a2f; }
+    small { color: #666; }
+  </style>
+</head>
+<body>
+  <strong>ListaOferta → Canal do WhatsApp</strong>
+  <label for="url">Endereço do Studio</label>
+  <input id="url" placeholder="https://listaoferta-studio.listaoferta-web.workers.dev" />
+  <label for="token">Senha do Studio</label>
+  <input id="token" type="password" autocomplete="off" />
+  <small>A mesma senha do painel. Fica salva só neste navegador.</small>
+  <br /><button id="save">Salvar</button>
+  <div id="msg"></div>
+  <script src="options.js"></script>
+</body>
+</html>

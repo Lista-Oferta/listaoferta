@@ -272,11 +272,7 @@ async function publishPost(env: Env, brand: Brand, post: Post, targets: Target[]
       results[t] = t === "instagram"
         ? await publishInstagram(env, brand.social ?? {}, post.format, images, caption, post.video_url, !!post.extra?.alsoStory)
         : // no Facebook o link no texto é clicável: leva direto ao produto
-          await publishFacebook(env, brand.social ?? {}, post.format, images, post.video_url, !!post.extra?.alsoStory, `${caption}\n\n👉 ${post.kind === "cupons" ? "Ver os cupons" : "Ver a oferta"}: ${post.product.url}${post.product.url.includes("?") ? "&" : "?"}${post.kind === "cupons" ? `post=${post.id}&` : ""}utm_source=facebook&utm_medium=post${
-            post.kind === "comparar-modelos" && (post.extra?.models?.length ?? 0) > 1
-              ? `\n\nCada modelo:\n${post.extra!.models!.map((m) => `• ${m.name}: ${(brand.source?.baseUrl ?? "https://www.listaoferta.com.br").replace(/\/$/, "")}/produto/${m.slug}?utm_source=facebook&utm_medium=post`).join("\n")}`
-              : ""
-          }`);
+          await publishFacebook(env, brand.social ?? {}, post.format, images, post.video_url, !!post.extra?.alsoStory, `${caption}${linkText(post, brand, "facebook")}`);
     } catch (e) {
       results[t] = { error: (e as Error).message, at: new Date().toISOString() };
     }
@@ -290,6 +286,25 @@ async function publishPost(env: Env, brand: Brand, post: Post, targets: Target[]
     error: failed.length ? failed.map((t) => `${TARGETS[t]}: ${results[t]?.error}`).join(" · ") : null,
   } as Partial<Post>);
   return saved!;
+}
+
+/** Link do produto no fim do texto (Facebook e WhatsApp: lá o link é clicável e leva direto ao produto). */
+function linkText(post: Post, brand: Brand, source: "facebook" | "whatsapp") {
+  const utm = `utm_source=${source}&utm_medium=post`;
+  const base = (brand.source?.baseUrl ?? "https://www.listaoferta.com.br").replace(/\/$/, "");
+  const main = `${post.product.url}${post.product.url.includes("?") ? "&" : "?"}${post.kind === "cupons" ? `post=${post.id}&` : ""}${utm}`;
+  const models =
+    post.kind === "comparar-modelos" && (post.extra?.models?.length ?? 0) > 1
+      ? `\n\nCada modelo:\n${post.extra!.models!.map((m) => `• ${m.name}: ${base}/produto/${m.slug}?${utm}`).join("\n")}`
+      : "";
+  return `\n\n👉 ${post.kind === "cupons" ? "Ver os cupons" : "Ver a oferta"}: ${main}${models}`;
+}
+
+/** Texto do canal do WhatsApp: legenda (com os textos de defesa), sem hashtags (não funcionam lá), e o link. */
+function whatsappText(post: Post, brand: Brand) {
+  // "link na bio" é do Instagram: no WhatsApp o link vai no próprio texto
+  const caption = post.copy.caption.replace(/[ \t]*\(?(confira |acesse |clique no |veja o )?link na bio\)?[.!]*[ \t]*(📲|👆|🔗)?/gi, " ").replace(/[ \t]{2,}/g, " ").replace(/ +\n/g, "\n").trim();
+  return `${caption}${linkText(post, brand, "whatsapp")}`;
 }
 
 async function api(req: Request, env: Env, url: URL): Promise<Response> {
@@ -450,6 +465,37 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   }
 
   // ---- posts
+  // ---- canal do WhatsApp (extensão do Chrome: prepara arte + texto no WhatsApp Web e a pessoa só dá Enter)
+  if (parts[0] === "whatsapp") {
+    const brand = await getBrand(env);
+    const id = parts[1];
+    if (!id && req.method === "GET") {
+      const posts = await d.select<Post>("studio_posts", `select=*&brand_id=eq.${brand.id}&status=in.(publicado,aprovado,agendado)&order=created_at.desc&limit=20`);
+      return json({
+        posts: posts
+          .filter((p) => p.images?.[0])
+          .map((p) => ({
+            id: p.id,
+            title: p.copy.headline || p.product.title,
+            kind: p.kind,
+            status: p.status,
+            image: p.images[0]!.replace(/\?v=\d+$/, ""),
+            text: whatsappText(p, brand),
+            sentAt: p.extra?.whatsappAt ?? null,
+            createdAt: p.created_at,
+          })),
+      });
+    }
+    // marca como enviado ao canal (a lista mostra ✓)
+    if (id && /^[0-9a-f-]{36}$/i.test(id) && req.method === "POST") {
+      const [p] = await d.select<Post>("studio_posts", `select=id,extra&id=eq.${id}&brand_id=eq.${brand.id}`);
+      if (!p) return bad("post não encontrado", 404);
+      await d.update<Post>("studio_posts", `id=eq.${id}`, { extra: { ...(p.extra ?? {}), whatsappAt: new Date().toISOString() } } as Partial<Post>);
+      return json({ ok: true });
+    }
+    return bad("rota inválida", 404);
+  }
+
   if (parts[0] === "posts") {
     const brand = await getBrand(env);
     const id = parts[1];
