@@ -198,24 +198,29 @@ ${PERSONAS.map((p) => `  slot ${p.slot} = ${p.name}: ${p.likes}`).join("\n")}
 
 // ---------- 3b. validação com IA: grande desejo E bastante vendido (reprovado sai, entra a reserva)
 const chosen = [...new Set([...pick.personas.flatMap((p) => p.ids), ...pick.hero_barato, ...pick.hero_caro, ...pick.hero_medio, ...pick.samsung])].filter((i) => cands[i]);
+/** Nota mínima (0 a 10) em desejo e em vendas para ficar na vitrine. */
+const MIN_SCORE = 6;
 const check = await ai(
-  z.object({ items: z.array(z.object({ id: z.number().int(), desejo: z.boolean(), vendido: z.boolean(), motivo: z.string() })) }),
-  "Você é especialista em varejo e e-commerce do Brasil. Seja exigente e responda em português do Brasil.",
-  `Estes produtos vão para a vitrine principal de um comparador de preços. Para CADA número, responda:
-- desejo: é um produto de grande desejo (o consumidor brasileiro sonha em ter, marca forte, modelo conhecido ou lançamento)? Genérico, acessório, peça, item sem graça ou de marca desconhecida = false.
-- vendido: é um produto bastante vendido no Brasil (campeão de vendas, modelo popular ou linha muito procurada)? Modelo de nicho, antigo/encalhado ou raro = false.
-- motivo: até 10 palavras.
+  z.object({ items: z.array(z.object({ id: z.number().int(), desejo: z.number().min(0).max(10), vendas: z.number().min(0).max(10), motivo: z.string() })) }),
+  "Você é especialista em varejo e e-commerce do Brasil. Seja exigente, mas justo, e responda em português do Brasil.",
+  `Hoje é ${dateBr}. Estes produtos vão para a vitrine principal de um comparador de preços. TODOS EXISTEM e estão à venda agora em lojas oficiais:
+modelos que você não conhece (Galaxy S26, Z Flip8, Buds4, Watch8, novas gerações de JBL, PS5, iPhone...) são LANÇAMENTOS recentes, nunca "fictícios".
+Para CADA número, dê duas notas de 0 a 10:
+- desejo: o quanto o consumidor brasileiro sonha em ter (marca forte, modelo conhecido ou lançamento, bonito na foto). Genérico, acessório, peça, item sem graça ou de marca desconhecida = nota baixa. Preço alto NÃO reduz o desejo.
+- vendas: o quanto o produto (ou a LINHA dele, para lançamentos: Galaxy S/A/Flip, Buds, JBL Flip/Charge/Tune, Air Fryer, PS5...) vende no Brasil. Modelo de nicho, antigo/encalhado ou raro = nota baixa. Preço alto só reduz se o produto for de nicho.
+- motivo: até 10 palavras, coerente com as notas.
 
 ${chosen.map((i) => `${i}. ${cands[i]!.title} | marca: ${cands[i]!.brand ?? "-"} | R$ ${cands[i]!.minPrice.toFixed(2)} | ${cands[i]!.stores.length} loja(s)`).join("\n")}`,
   0.2,
 ).catch((e) => (log("validação da IA falhou, seguindo sem ela:", (e as Error).message), null));
 const rejected = new Set<number>();
 for (const it of check?.items ?? []) {
-  if (cands[it.id] && (!it.desejo || !it.vendido)) {
+  if (cands[it.id] && (it.desejo < MIN_SCORE || it.vendas < MIN_SCORE)) {
     rejected.add(it.id);
-    log(`reprovado pela IA: ${cands[it.id]!.title.slice(0, 60)} (${it.motivo})`);
+    log(`reprovado pela IA (desejo ${it.desejo}, vendas ${it.vendas}): ${cands[it.id]!.title.slice(0, 60)} (${it.motivo})`);
   }
 }
+if (check) log(`validação: ${check.items.length - rejected.size} aprovados, ${rejected.size} reprovados (nota mínima ${MIN_SCORE})`);
 const approved = (ids: number[]) => ids.filter((i) => !rejected.has(i));
 
 // ---------- validação (números da lista, faixas de preço, sem repetir)
