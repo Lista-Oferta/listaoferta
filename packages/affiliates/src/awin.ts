@@ -47,7 +47,12 @@ interface AwinPromotion {
 }
 
 /** "Samsung BR" → "Samsung" */
-export const awinStoreName = (name: string) => name.replace(/\s+(BR|Brasil|Brazil)$/i, "").trim();
+/** Nomes que a Awin manda em maiúsculas → como a marca escreve. */
+const STORE_NAME_FIX: Record<string, string> = { "BELEZA NA WEB": "Beleza na Web" };
+export const awinStoreName = (name: string) => {
+  const n = name.replace(/\s+(BR|Brasil|Brazil)$/i, "").trim();
+  return STORE_NAME_FIX[n.toUpperCase()] ?? n;
+};
 
 export function createAwinAdapter(config: AwinConfig): AffiliateAdapter {
   const f = config.fetchImpl ?? fetch;
