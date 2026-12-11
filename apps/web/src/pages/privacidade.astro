@@ -3,7 +3,7 @@
 import Base from "../layouts/Base.astro";
 import { COUPON_NOTICE, STOCK_NOTICE } from "../lib/disclaimers";
 
-const UPDATED = "01/12/2026";
+const UPDATED = "11/12/2026";
 const CONTACT = "contato@listaoferta.com.br";
 Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400");
 ---
@@ -24,7 +24,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=86400
     <h2>Resumo</h2>
     <ul>
       <li>Você pode usar o site sem cadastro e sem informar nenhum dado pessoal.</li>
-      <li>Não vendemos dados. Cookies de estatística (Google Analytics) e de publicidade só com a sua permissão.</li>
+      <li>Não vendemos dados. Cookies de estatística (Google Analytics) e de publicidade (Meta Pixel) só com a sua permissão.</li>
       <li>O único dado pessoal que pedimos é o <strong>e-mail</strong>, e só se você criar um alerta de preço.</li>
       <li>Para falar sobre seus dados, escreva para <a href={`mailto:${CONTACT}`}>{CONTACT}</a>.</li>
     </ul>
@@ -61,6 +61,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=86400
       <li><strong>Supabase</strong>: banco de dados.</li>
       <li><strong>Resend</strong>: envio dos e-mails de alerta.</li>
       <li><strong>Google</strong> (Analytics e Tag Manager): estatística de uso, só para quem aceitar os cookies de estatística.</li>
+      <li><strong>Meta</strong> (Pixel do Facebook e Instagram): medir e direcionar nossos anúncios, só para quem aceitar os cookies de marketing.</li>
     </ul>
     <p>Esses serviços podem guardar dados em servidores fora do Brasil. A transferência internacional segue o art. 33 da LGPD, com cláusulas contratuais e garantias de proteção. Também podemos informar dados se a lei ou uma autoridade exigir.</p>
 
@@ -74,11 +75,11 @@ Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=86400
         <tbody class="text-muted">
           <tr class="border-b border-brand-50"><td class="py-2 pr-4 font-semibold text-brand-900">Necessários</td><td class="py-2 pr-4"><code>lo_consent</code> guarda a sua escolha (12 meses). Cookies de segurança da Cloudflare (ex.: <code>__cf_bm</code>, até 30 minutos) protegem contra robôs.</td><td class="py-2">Sempre ativos</td></tr>
           <tr class="border-b border-brand-50"><td class="py-2 pr-4 font-semibold text-brand-900">Estatística</td><td class="py-2 pr-4"><strong>Google Analytics 4</strong> (pelo Google Tag Manager): mede o uso do site de forma agregada (páginas vistas, origem da visita). Cookies <code>_ga</code> e <code>_ga_*</code>, até 2 anos. Operador: Google, com transferência internacional (art. 33 da LGPD).</td><td class="py-2">Só com a sua permissão. Sem permissão, nenhum script do Google é carregado.</td></tr>
-          <tr><td class="py-2 pr-4 font-semibold text-brand-900">Marketing</td><td class="py-2 pr-4">Medir campanhas e anúncios.</td><td class="py-2">Só com a sua permissão. Hoje não usamos nenhum.</td></tr>
+          <tr><td class="py-2 pr-4 font-semibold text-brand-900">Marketing</td><td class="py-2 pr-4"><strong>Meta Pixel</strong> (Facebook e Instagram): mede o resultado dos nossos anúncios e permite mostrar ofertas a quem já visitou o site (páginas vistas, produtos vistos, buscas e cliques para as lojas, sem nome, e-mail ou telefone). Cookies <code>_fbp</code> e <code>_fbc</code>, até 90 dias. Operador: Meta Platforms, com transferência internacional (art. 33 da LGPD).</td><td class="py-2">Só com a sua permissão. Sem permissão, nenhum script da Meta é carregado.</td></tr>
         </tbody>
       </table>
     </div>
-    <p>Se passarmos a usar cookies de estatística ou marketing, eles só serão ativados para quem aceitar, e esta tabela será atualizada.</p>
+    <p>Cookies de estatística e marketing só são ativados para quem aceitar, e você pode mudar a escolha a qualquer momento. Se passarmos a usar outra ferramenta, esta tabela será atualizada.</p>
 
     <h2>Seus direitos</h2>
     <p>Pela LGPD (art. 18), você pode pedir: confirmação de que tratamos seus dados, acesso, correção, anonimização, bloqueio ou eliminação, portabilidade, informação sobre com quem compartilhamos e a revogação do consentimento. Escreva para <a href={`mailto:${CONTACT}`}>{CONTACT}</a>; respondemos em até 15 dias. Você também pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).</p>

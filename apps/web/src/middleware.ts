@@ -39,12 +39,12 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Content-Security-Policy": [
     "default-src 'self'",
     // Google Tag Manager + GA4 (só carregam com consentimento: components/Analytics.astro) e o modo "Visualizar" do GTM
-    // + Cloudflare Web Analytics (sem cookies, injetado pela Cloudflare)
-    "script-src 'self' 'unsafe-inline' https://*.googletagmanager.com https://tagmanager.google.com https://static.cloudflareinsights.com",
+    // + Cloudflare Web Analytics (sem cookies, injetado pela Cloudflare) + Meta Pixel (só com consentimento de Marketing)
+    "script-src 'self' 'unsafe-inline' https://*.googletagmanager.com https://tagmanager.google.com https://static.cloudflareinsights.com https://connect.facebook.net",
     "style-src 'self' 'unsafe-inline' https://tagmanager.google.com https://fonts.googleapis.com",
     "img-src 'self' data: https:",
     "font-src 'self' data: https://fonts.gstatic.com",
-    "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://cloudflareinsights.com",
+    "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://cloudflareinsights.com https://connect.facebook.net https://www.facebook.com",
     "frame-src https://*.googletagmanager.com",
     "frame-ancestors 'none'",
     "base-uri 'self'",
