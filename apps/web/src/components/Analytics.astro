@@ -6,45 +6,14 @@
  * - Estatística libera analytics_storage; Marketing libera ad_storage, ad_user_data e ad_personalization.
  * Trocar o contêiner: GTM_ID abaixo.
  *
- * Meta Pixel (anúncios no Facebook/Instagram): só com a permissão de Marketing. Antes disso o
- * fbq é só uma fila e o fbevents.js nem é baixado; se a pessoa retirar a permissão, vira
- * fbq("consent", "revoke"). Os eventos do GA4 (loTrack) são repassados ao pixel em META_EVENTS,
- * sem dado pessoal (sem correspondência avançada: nada de e-mail/telefone).
+ * Meta Pixel e outras tags de anúncio ficam DENTRO do GTM (importação em docs/gtm/meta-pixel.json),
+ * exigindo ad_storage (Marketing). Para elas, cada evento do loTrack também vai para o dataLayer
+ * como "lo_{nome}" com variáveis planas lo_* (sem dado pessoal).
  */
 const GTM_ID = "GTM-5XHSZGPJ";
-const META_PIXEL_ID = "1029221526892309";
 ---
 
-<script is:inline define:vars={{ GTM_ID, META_PIXEL_ID }}>
-  // ===== Meta Pixel: fila desde já, script só com consentimento de Marketing =====
-  (function (f) {
-    if (f.fbq) return;
-    const n = (f.fbq = function () {
-      n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments);
-    });
-    if (!f._fbq) f._fbq = n;
-    n.push = n;
-    n.loaded = true;
-    n.version = "2.0";
-    n.queue = [];
-  })(window);
-  fbq("init", META_PIXEL_ID);
-  fbq("track", "PageView");
-  let metaLoaded = false;
-  const applyMeta = (c) => {
-    if (!c.marketing) {
-      if (metaLoaded) fbq("consent", "revoke");
-      return;
-    }
-    fbq("consent", "grant");
-    if (metaLoaded) return;
-    metaLoaded = true;
-    const s = document.createElement("script");
-    s.async = true;
-    s.src = "https://connect.facebook.net/en_US/fbevents.js";
-    document.head.appendChild(s);
-  };
-
+<script is:inline define:vars={{ GTM_ID }}>
   window.dataLayer = window.dataLayer || [];
   function gtag() {
     dataLayer.push(arguments);
@@ -69,7 +38,6 @@ const META_PIXEL_ID = "1029221526892309";
       ad_user_data: g(c.marketing),
       ad_personalization: g(c.marketing),
     });
-    applyMeta(c);
     // só carrega o GTM com alguma permissão
     if (!loaded && (c.analytics || c.marketing)) {
       loaded = true;
@@ -96,25 +64,29 @@ const META_PIXEL_ID = "1029221526892309";
     : path === "/links" ? "links"
     : /^\/[a-z0-9-]+(\/[a-z0-9-]+)?\/?$/.test(path) ? "categoria"
     : "outros";
-  // eventos do GA4 → eventos padrão do Meta (os que não estão aqui não vão para o pixel)
-  const metaItems = (p) => (p.items || []).filter((i) => i && i.item_id);
-  const META_EVENTS = {
-    view_item: (p) => ["ViewContent", { content_type: "product", content_ids: metaItems(p).map((i) => i.item_id), content_name: metaItems(p)[0]?.item_name, content_category: metaItems(p)[0]?.item_category, value: p.value, currency: "BRL" }],
-    search: (p) => ["Search", { search_string: p.search_term }],
-    ir_para_loja: (p) => ["Lead", { content_type: "product", content_ids: p.item_id ? [p.item_id] : undefined, content_name: p.item_name, value: p.value, currency: "BRL", store: p.store, link_type: p.link_type }],
-    revelar_cupom: (p) => ["RevelarCupom", { store: p.store }, true],
-    generate_lead: () => ["Subscribe", {}],
-  };
-  const toMeta = (name, params) => {
-    const m = META_EVENTS[name];
-    if (!m) return;
-    const [ev, data, custom] = m(params || {});
-    Object.keys(data).forEach((k) => data[k] === undefined && delete data[k]);
-    fbq(custom ? "trackCustom" : "track", ev, data);
+  // eventos para as tags do GTM (Meta Pixel): "lo_{nome}" com variáveis planas; todas as chaves
+  // vão em todo push (null quando não se aplica) para não herdar valor do evento anterior
+  const toGtm = (name, p) => {
+    p = p || {};
+    const items = (p.items || []).filter((i) => i && i.item_id);
+    const ids = items.map((i) => String(i.item_id));
+    if (p.item_id && !ids.length) ids.push(String(p.item_id));
+    dataLayer.push({
+      event: "lo_" + name,
+      lo_value: typeof p.value === "number" ? p.value : null,
+      lo_currency: "BRL",
+      lo_content_ids: ids.length ? ids : null,
+      lo_content_name: p.item_name || (items[0] && items[0].item_name) || null,
+      lo_content_category: (items[0] && items[0].item_category) || null,
+      lo_store: p.store || null,
+      lo_search_term: p.search_term || null,
+      lo_link_type: p.link_type || null,
+      lo_page_type: pageType,
+    });
   };
   window.loTrack = (name, params) => {
     gtag("event", name, Object.assign({ page_type: pageType }, params || {}));
-    toMeta(name, params);
+    toGtm(name, params);
   };
 
   const item = (el) => {
