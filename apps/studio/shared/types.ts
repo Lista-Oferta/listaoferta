@@ -68,6 +68,8 @@ export interface PostExtra {
   coupons?: PostCoupon[];
   /** Reels + Story: o mesmo vídeo sai também como Story (Instagram e Página) */
   alsoStory?: boolean;
+  /** quando foi preparado no canal do WhatsApp (extensão do Chrome) */
+  whatsappAt?: string;
 }
 
 export type Format = "feed" | "story" | "carrossel" | "reels";

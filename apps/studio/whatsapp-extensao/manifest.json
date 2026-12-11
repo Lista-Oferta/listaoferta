@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "ListaOferta → Canal do WhatsApp",
+  "description": "Prepara a arte e o texto dos posts do Studio no canal do WhatsApp Web. Quem publica é você: confira e dê Enter.",
+  "version": "1.0.0",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://listaoferta-studio.listaoferta-web.workers.dev/*",
+    "https://bcavddmyxkodslzhlnzl.supabase.co/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://web.whatsapp.com/*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "options_page": "options.html",
+  "action": { "default_title": "ListaOferta → WhatsApp (configurar)", "default_popup": "options.html" }
+}
