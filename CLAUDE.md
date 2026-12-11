@@ -70,7 +70,7 @@ Toda divulgação de preço (De/Por, desconto) leva "Oferta válida enquanto dur
 - **Faixas de lojas/marcas só com lojas que têm produtos** (`stores.has_products`, atualizado em `refresh_home_curation`). Ex.: China in Box (só cupom) não aparece.
 
 ## LGPD
-Política em `/privacidade` (manter alinhada ao que o código coleta). Barra de cookies em `CookieConsent.astro`: scripts de estatística/marketing só carregam se `window.loConsent` permitir (evento `lo:consent`). Google Tag Manager (GA4 dentro dele) em `Analytics.astro`: Modo de Consentimento v2, tudo negado por padrão, GTM só carrega após aceitar Estatística/Marketing. Retenção: cron `lgpd_cleanup`.
+Política em `/privacidade` (manter alinhada ao que o código coleta). Barra de cookies em `CookieConsent.astro`: scripts de estatística/marketing só carregam se `window.loConsent` permitir (evento `lo:consent`). Google Tag Manager (GA4 dentro dele) em `Analytics.astro`: Modo de Consentimento v2, tudo negado por padrão, GTM só carrega após aceitar Estatística/Marketing. **Meta Pixel** (`META_PIXEL_ID` no mesmo `Analytics.astro`): `fbq` é só fila até aceitar **Marketing** (aí baixa o fbevents.js; retirar = `fbq("consent","revoke")`); os eventos do GA4 viram eventos do Meta em `META_EVENTS` (view_item → ViewContent, search → Search, ir_para_loja → Lead, revelar_cupom → RevelarCupom, generate_lead → Subscribe), sem correspondência avançada (nenhum dado pessoal); sem `<noscript>` (não dá para pedir consentimento). CSP em `middleware.ts` libera connect.facebook.net/www.facebook.com. Retenção: cron `lgpd_cleanup`.
 
 ## GA4 (eventos)
 Script central em `components/Analytics.astro` (via `gtag`, Tag do Google no GTM). Marque no HTML, não escreva código por página:
