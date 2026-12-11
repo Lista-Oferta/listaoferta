@@ -2,14 +2,14 @@
   "exportFormatVersion": 2,
   "exportTime": "2026-12-11 22:00:00",
   "containerVersion": {
-    "path": "accounts/0/containers/0/versions/0",
-    "accountId": "0",
-    "containerId": "0",
+    "path": "accounts/6409511623/containers/289732258/versions/0",
+    "accountId": "6409511623",
+    "containerId": "289732258",
     "containerVersionId": "0",
     "container": {
-      "path": "accounts/0/containers/0",
-      "accountId": "0",
-      "containerId": "0",
+      "path": "accounts/6409511623/containers/289732258",
+      "accountId": "6409511623",
+      "containerId": "289732258",
       "name": "ListaOferta",
       "publicId": "GTM-5XHSZGPJ",
       "usageContext": [
@@ -20,8 +20,8 @@
     },
     "tag": [
       {
-        "accountId": "0",
-        "containerId": "0",
+        "accountId": "6409511623",
+        "containerId": "289732258",
         "tagId": "108",
         "name": "Meta Pixel - Base (PageView)",
         "type": "html",
@@ -55,11 +55,12 @@
         },
         "monitoringMetadata": {
           "type": "MAP"
-        }
+        },
+        "path": "accounts/6409511623/containers/289732258/workspaces/4/tags/108"
       },
       {
-        "accountId": "0",
-        "containerId": "0",
+        "accountId": "6409511623",
+        "containerId": "289732258",
         "tagId": "110",
         "name": "Meta Pixel - ViewContent",
         "type": "html",
@@ -93,11 +94,12 @@
         },
         "monitoringMetadata": {
           "type": "MAP"
-        }
+        },
+        "path": "accounts/6409511623/containers/289732258/workspaces/4/tags/110"
       },
       {
-        "accountId": "0",
-        "containerId": "0",
+        "accountId": "6409511623",
+        "containerId": "289732258",
         "tagId": "112",
         "name": "Meta Pixel - Search",
         "type": "html",
@@ -131,11 +133,12 @@
         },
         "monitoringMetadata": {
           "type": "MAP"
-        }
+        },
+        "path": "accounts/6409511623/containers/289732258/workspaces/4/tags/112"
       },
       {
-        "accountId": "0",
-        "containerId": "0",
+        "accountId": "6409511623",
+        "containerId": "289732258",
         "tagId": "114",
         "name": "Meta Pixel - Lead",
         "type": "html",
@@ -169,11 +172,12 @@
         },
         "monitoringMetadata": {
           "type": "MAP"
-        }
+        },
+        "path": "accounts/6409511623/containers/289732258/workspaces/4/tags/114"
       },
       {
-        "accountId": "0",
-        "containerId": "0",
+        "accountId": "6409511623",
+        "containerId": "289732258",
         "tagId": "116",
         "name": "Meta Pixel - RevelarCupom",
         "type": "html",
@@ -207,11 +211,12 @@
         },
         "monitoringMetadata": {
           "type": "MAP"
-        }
+        },
+        "path": "accounts/6409511623/containers/289732258/workspaces/4/tags/116"
       },
       {
-        "accountId": "0",
-        "containerId": "0",
+        "accountId": "6409511623",
+        "containerId": "289732258",
         "tagId": "118",
         "name": "Meta Pixel - Subscribe",
         "type": "html",
@@ -245,13 +250,14 @@
         },
         "monitoringMetadata": {
           "type": "MAP"
-        }
+        },
+        "path": "accounts/6409511623/containers/289732258/workspaces/4/tags/118"
       }
     ],
     "trigger": [
       {
-        "accountId": "0",
-        "containerId": "0",
+        "accountId": "6409511623",
+        "containerId": "289732258",
         "triggerId": "109",
         "name": "Evento - lo_view_item",
         "type": "CUSTOM_EVENT",
@@ -271,11 +277,12 @@
               }
             ]
           }
-        ]
+        ],
+        "path": "accounts/6409511623/containers/289732258/workspaces/4/triggers/109"
       },
       {
-        "accountId": "0",
-        "containerId": "0",
+        "accountId": "6409511623",
+        "containerId": "289732258",
         "triggerId": "111",
         "name": "Evento - lo_search",
         "type": "CUSTOM_EVENT",
@@ -295,11 +302,12 @@
               }
             ]
           }
-        ]
+        ],
+        "path": "accounts/6409511623/containers/289732258/workspaces/4/triggers/111"
       },
       {
-        "accountId": "0",
-        "containerId": "0",
+        "accountId": "6409511623",
+        "containerId": "289732258",
         "triggerId": "113",
         "name": "Evento - lo_ir_para_loja",
         "type": "CUSTOM_EVENT",
@@ -319,11 +327,12 @@
               }
             ]
           }
-        ]
+        ],
+        "path": "accounts/6409511623/containers/289732258/workspaces/4/triggers/113"
       },
       {
-        "accountId": "0",
-        "containerId": "0",
+        "accountId": "6409511623",
+        "containerId": "289732258",
         "triggerId": "115",
         "name": "Evento - lo_revelar_cupom",
         "type": "CUSTOM_EVENT",
@@ -343,11 +352,12 @@
               }
             ]
           }
-        ]
+        ],
+        "path": "accounts/6409511623/containers/289732258/workspaces/4/triggers/115"
       },
       {
-        "accountId": "0",
-        "containerId": "0",
+        "accountId": "6409511623",
+        "containerId": "289732258",
         "triggerId": "117",
         "name": "Evento - lo_generate_lead",
         "type": "CUSTOM_EVENT",
@@ -367,13 +377,14 @@
               }
             ]
           }
-        ]
+        ],
+        "path": "accounts/6409511623/containers/289732258/workspaces/4/triggers/117"
       }
     ],
     "variable": [
       {
-        "accountId": "0",
-        "containerId": "0",
+        "accountId": "6409511623",
+        "containerId": "289732258",
         "variableId": "100",
         "name": "DLV - lo_value",
         "type": "v",
@@ -393,11 +404,12 @@
             "key": "name",
             "value": "lo_value"
           }
-        ]
+        ],
+        "path": "accounts/6409511623/containers/289732258/workspaces/4/variables/100"
       },
       {
-        "accountId": "0",
-        "containerId": "0",
+        "accountId": "6409511623",
+        "containerId": "289732258",
         "variableId": "101",
         "name": "DLV - lo_content_ids",
         "type": "v",
@@ -417,11 +429,12 @@
             "key": "name",
             "value": "lo_content_ids"
           }
-        ]
+        ],
+        "path": "accounts/6409511623/containers/289732258/workspaces/4/variables/101"
       },
       {
-        "accountId": "0",
-        "containerId": "0",
+        "accountId": "6409511623",
+        "containerId": "289732258",
         "variableId": "102",
         "name": "DLV - lo_content_name",
         "type": "v",
@@ -441,11 +454,12 @@
             "key": "name",
             "value": "lo_content_name"
           }
-        ]
+        ],
+        "path": "accounts/6409511623/containers/289732258/workspaces/4/variables/102"
       },
       {
-        "accountId": "0",
-        "containerId": "0",
+        "accountId": "6409511623",
+        "containerId": "289732258",
         "variableId": "103",
         "name": "DLV - lo_content_category",
         "type": "v",
@@ -465,11 +479,12 @@
             "key": "name",
             "value": "lo_content_category"
           }
-        ]
+        ],
+        "path": "accounts/6409511623/containers/289732258/workspaces/4/variables/103"
       },
       {
-        "accountId": "0",
-        "containerId": "0",
+        "accountId": "6409511623",
+        "containerId": "289732258",
         "variableId": "104",
         "name": "DLV - lo_store",
         "type": "v",
@@ -489,11 +504,12 @@
             "key": "name",
             "value": "lo_store"
           }
-        ]
+        ],
+        "path": "accounts/6409511623/containers/289732258/workspaces/4/variables/104"
       },
       {
-        "accountId": "0",
-        "containerId": "0",
+        "accountId": "6409511623",
+        "containerId": "289732258",
         "variableId": "105",
         "name": "DLV - lo_search_term",
         "type": "v",
@@ -513,11 +529,12 @@
             "key": "name",
             "value": "lo_search_term"
           }
-        ]
+        ],
+        "path": "accounts/6409511623/containers/289732258/workspaces/4/variables/105"
       },
       {
-        "accountId": "0",
-        "containerId": "0",
+        "accountId": "6409511623",
+        "containerId": "289732258",
         "variableId": "106",
         "name": "DLV - lo_link_type",
         "type": "v",
@@ -537,11 +554,12 @@
             "key": "name",
             "value": "lo_link_type"
           }
-        ]
+        ],
+        "path": "accounts/6409511623/containers/289732258/workspaces/4/variables/106"
       },
       {
-        "accountId": "0",
-        "containerId": "0",
+        "accountId": "6409511623",
+        "containerId": "289732258",
         "variableId": "107",
         "name": "Meta Pixel ID",
         "type": "c",
@@ -551,7 +569,8 @@
             "key": "value",
             "value": "1029221526892309"
           }
-        ]
+        ],
+        "path": "accounts/6409511623/containers/289732258/workspaces/4/variables/107"
       }
     ],
     "fingerprint": "0"
