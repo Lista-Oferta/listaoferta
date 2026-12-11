@@ -38,7 +38,7 @@
           }
         ],
         "firingTriggerId": [
-          "2147479553"
+          "90"
         ],
         "tagFiringOption": "ONCE_PER_EVENT",
         "consentSettings": {
@@ -255,6 +255,31 @@
       }
     ],
     "trigger": [
+      {
+        "accountId": "6409511623",
+        "containerId": "289732258",
+        "triggerId": "90",
+        "name": "Evento - lo_page_view",
+        "type": "CUSTOM_EVENT",
+        "customEventFilter": [
+          {
+            "type": "EQUALS",
+            "parameter": [
+              {
+                "type": "TEMPLATE",
+                "key": "arg0",
+                "value": "{{_event}}"
+              },
+              {
+                "type": "TEMPLATE",
+                "key": "arg1",
+                "value": "lo_page_view"
+              }
+            ]
+          }
+        ],
+        "path": "accounts/6409511623/containers/289732258/workspaces/4/triggers/90"
+      },
       {
         "accountId": "6409511623",
         "containerId": "289732258",
