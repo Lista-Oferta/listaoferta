@@ -17,10 +17,12 @@ export interface FeaturedBrand {
 }
 
 export const FEATURED_BRANDS: FeaturedBrand[] = [
-  // marcas foco (packages/db/taxonomy/lojas-foco.json), LEGO em 3º (pedido do dono)
+  // marcas foco (packages/db/taxonomy/lojas-foco.json): Samsung em 1º (prioridade total, 11/12/2026), OPPO logo depois da LEGO
+  { slug: "samsung", name: "Samsung", tagline: "Galaxy, TVs e eletro", color: "#1428a0", about: "Loja oficial Samsung: celulares Galaxy S, Z Flip, Z Fold e A, tablets Galaxy Tab, relógios Galaxy Watch, fones Galaxy Buds, Smart TVs Neo QLED e OLED, monitores e eletrodomésticos Bespoke, direto da fabricante e com garantia oficial." },
   { slug: "kabum", name: "KaBuM!", tagline: "Gamer e tecnologia", color: "#0b4ea2", about: "A KaBuM! é uma das maiores lojas de tecnologia e games do Brasil: notebooks, PCs gamer, periféricos, consoles, celulares e eletrônicos de marcas como Logitech, Redragon, HyperX, Samsung e Lenovo." },
   { slug: "adidas", name: "adidas", tagline: "Tênis, chuteiras e roupas", color: "#000000", about: "Loja oficial adidas: tênis icônicos como Samba, Gazelle, Campus e Superstar, tênis de corrida Ultraboost e Adizero, chuteiras, camisas de time e roupas esportivas." },
   { slug: "lego", name: "LEGO", tagline: "Brinquedos e presentes", color: "#d01012", about: "Loja oficial LEGO: sets de Star Wars, Harry Potter, Technic, City, Icons, Friends e Botanicals para crianças e adultos, ótimos para presentear." },
+  { slug: "oppo", name: "OPPO", tagline: "Celulares", color: "#046a38", about: "Loja oficial OPPO no Brasil: smartphones das linhas Reno e A, fones sem fio Enco e acessórios, com garantia oficial." },
   { slug: "centauro", name: "Centauro", tagline: "Esporte e tênis de marca", color: "#d71920", about: "A Centauro é a maior rede de artigos esportivos do Brasil: tênis de corrida e casual de Nike, adidas, Mizuno, Asics e Olympikus, roupas de treino, chuteiras e equipamentos." },
   { slug: "fastshop", name: "Fast Shop", tagline: "Eletro, TVs e smartphones", color: "#e30613", about: "A Fast Shop vende eletrodomésticos, eletroportáteis, TVs, smartphones e notebooks de marcas premium como Apple, Samsung, LG, Brastemp e Electrolux." },
   { slug: "motorola", name: "Motorola", tagline: "Celulares direto da marca", color: "#0c0c0c", about: "Loja oficial Motorola: smartphones Moto G, Edge e Razr, fones e acessórios, direto da fabricante e com garantia oficial." },
@@ -36,7 +38,9 @@ export const FEATURED_BRANDS: FeaturedBrand[] = [
   { slug: "funko", name: "Funko", tagline: "Colecionáveis", color: "#0a67e8", about: "Loja oficial Funko: bonecos Funko Pop! de filmes, séries, games e animes, colecionáveis e edições especiais." },
   { slug: "giuliana-flores", name: "Giuliana Flores", tagline: "Flores, cestas e presentes", color: "#2e7d32", about: "A Giuliana Flores entrega flores, buquês, orquídeas, cestas de café da manhã, chocolates, vinhos e presentes para datas especiais em todo o Brasil." },
   { slug: "olympikus", name: "Olympikus", tagline: "Tênis de corrida", color: "#f05a22", about: "Loja oficial Olympikus: tênis de corrida e treino como Corre, Ultraleve e Proof, roupas esportivas e acessórios da maior marca esportiva brasileira." },
-  { slug: "oppo", name: "OPPO", tagline: "Celulares", color: "#046a38", about: "Loja oficial OPPO no Brasil: smartphones das linhas Reno e A, fones sem fio Enco e acessórios, com garantia oficial." },
+  { slug: "jbl", name: "JBL", tagline: "Fones e caixas de som", color: "#ff3300", about: "Loja oficial JBL: caixas de som Bluetooth Flip, Charge, Go e Boombox, PartyBox, fones sem fio Tune, Live e Tour, soundbars e headsets gamer Quantum, com garantia oficial." },
+  { slug: "asics", name: "ASICS", tagline: "Tênis de corrida", color: "#001e62", about: "Loja oficial ASICS: tênis de corrida Gel-Nimbus, Gel-Kayano, Novablast, Gel-Cumulus e Superblast, tênis casuais, roupas e acessórios esportivos." },
+  { slug: "beleza-na-web", name: "Beleza na Web", tagline: "Cabelo, perfumes e make", color: "#000000", about: "A Beleza na Web é uma das maiores lojas de beleza do Brasil: perfumes importados, tratamentos para cabelo de Kérastase, Wella e L’Oréal Professionnel, maquiagem, dermocosméticos e secadores e chapinhas." },
   { slug: "cobasi", name: "Cobasi", tagline: "Pet shop", color: "#0059a8", about: "A Cobasi é uma das maiores redes de pet shop do Brasil: ração, petiscos, brinquedos, camas, coleiras e farmácia veterinária para cães, gatos, aves e peixes." },
   { slug: "mobly-awin", name: "Mobly", tagline: "Móveis e decoração", color: "#f26522", about: "A Mobly vende móveis, sofás, mesas, cadeiras, colchões e decoração online, com entrega para todo o Brasil." },
 ];
@@ -85,7 +89,7 @@ export function curateMenu(tree: CategoryNode[]): MenuNode[] {
 
 /** Lojas que são a própria marca (selo "Loja oficial" no card): nomes como em products.store_names. */
 export const OFFICIAL_STORES = new Set([
-  "adidas", "Motorola", "Natura", "oBoticario", "Eudora", "FUNKO", "Consul", "LEGO", "Lego", "Lenovo", "OPPO", "Panasonic",
+  "Samsung", "adidas", "Motorola", "Natura", "oBoticario", "Eudora", "FUNKO", "Consul", "LEGO", "Lego", "Lenovo", "OPPO", "JBL", "ASICS", "Panasonic",
   "Olympikus", "Malwee", "Brinox", "NutriBullet", "Itatiaia", "Hunter Fan", "PCYES",
 ]);
 

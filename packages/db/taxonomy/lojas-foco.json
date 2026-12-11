@@ -1,6 +1,20 @@
 {
-  "_sobre": "Lojas foco (grandes lojas/marcas) do ListaOferta. Base para blog, vitrines, posts do Studio e destaques. status: produtos = já tem ofertas no site; cupons = só cupons por enquanto; aguardando = cadastrada, feed de produtos ainda não chegou. Atualizado em 10/12/2026. Lenovo só com cupons e fora do menu de marcas: só entra com produto da própria loja (a Rakuten não tem feed da Lenovo). eÓtica saiu em 10/12/2026: as fotos do feed não carregam (noimage da Awin); fica só com cupons.",
+  "_sobre": "Lojas foco (grandes lojas/marcas) do ListaOferta. Base para blog, vitrines, posts do Studio e destaques. status: produtos = já tem ofertas no site; cupons = só cupons por enquanto; aguardando = cadastrada, feed de produtos ainda não chegou. Atualizado em 11/12/2026. Samsung tem prioridade total (1ª em tudo: menu, faixa de marcas, destaques; pelo menos 1 produto Samsung nos Destaques do dia). Destaques do dia e topo só com produtos destas lojas. Lenovo só com cupons e fora do menu de marcas: só entra com produto da própria loja (a Rakuten não tem feed da Lenovo). eÓtica saiu em 10/12/2026: as fotos do feed não carregam (noimage da Awin); fica só com cupons.",
   "lojas": [
+    {
+      "slug": "samsung",
+      "nome": "Samsung",
+      "rede": "awin",
+      "segmento": "Celulares, TVs e eletro",
+      "status": "produtos"
+    },
+    {
+      "slug": "oppo",
+      "nome": "OPPO",
+      "rede": "awin",
+      "segmento": "Celulares",
+      "status": "produtos"
+    },
     {
       "slug": "kabum",
       "nome": "KaBuM!",
@@ -128,6 +142,27 @@
       "status": "produtos"
     },
     {
+      "slug": "jbl",
+      "nome": "JBL",
+      "rede": "awin",
+      "segmento": "Fones e caixas de som",
+      "status": "produtos"
+    },
+    {
+      "slug": "asics",
+      "nome": "ASICS",
+      "rede": "awin",
+      "segmento": "Tênis de corrida e esporte",
+      "status": "produtos"
+    },
+    {
+      "slug": "beleza-na-web",
+      "nome": "Beleza na Web",
+      "rede": "awin",
+      "segmento": "Beleza, cabelo e perfumes",
+      "status": "produtos"
+    },
+    {
       "slug": "cobasi",
       "nome": "Cobasi",
       "rede": "awin",
@@ -146,13 +181,6 @@
       "nome": "Mobly",
       "rede": "awin",
       "segmento": "Casa e decoração",
-      "status": "aguardando"
-    },
-    {
-      "slug": "oppo",
-      "nome": "OPPO",
-      "rede": "awin",
-      "segmento": "Celulares",
       "status": "aguardando"
     }
   ]

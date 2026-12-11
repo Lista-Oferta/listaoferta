@@ -209,7 +209,9 @@ export interface AutoSlot {
 }
 /** Lojas que dá para fixar num horário do automático (slug no site → nome). */
 export const STORE_CHOICES: { slug: string; name: string }[] = [
+  { slug: "samsung", name: "Samsung" },
   { slug: "kabum", name: "KaBuM!" },
+  { slug: "oppo", name: "OPPO" },
   { slug: "adidas", name: "adidas" },
   { slug: "centauro", name: "Centauro" },
   { slug: "fastshop", name: "Fast Shop" },

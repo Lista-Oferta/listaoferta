@@ -18,6 +18,57 @@ export function ownBrand(brand: string | null | undefined, storeName: string, ex
   });
 }
 
+const COLOR_WORDS =
+  "preto|preta|branco|branca|azul|marinho|vermelho|vermelha|verde|amarelo|amarela|rosa|roxo|roxa|cinza|laranja|bege|marrom|dourado|dourada|prata|grafite|lilas|lilás|vinho|nude|off white|creme|caqui|coral|turquesa|chumbo|mostarda|petroleo|petróleo|jeans|multicolor|colorido|colorida|claro|clara|escuro|escura|mescla";
+/** "Bermuda X - Preto - tam: G": tamanho no fim do título (feeds como o da ASICS mandam 1 linha por tamanho). */
+const SIZE_SUFFIX = /\s*[-–|]\s*tam(?:anho)?\.?\s*:?\s*([a-z0-9,./]{1,6})\s*$/i;
+/** "... - Preto" / "... - Azul/Branco": cor no fim do título (1 página por cor). */
+const COLOR_SUFFIX = new RegExp(`\\s*[-–]\\s*((?:${COLOR_WORDS})(?:\\s*[/ e]+\\s*(?:${COLOR_WORDS}))*)\\s*$`, "i");
+/** Sem traço: "Banqueta Charles Eames Azul" (Mobly), "Tênis Olympikus Nuvem 34 Azul" (Olympikus: numeração + cor). */
+const COLOR_END = new RegExp(`\\s((?:${COLOR_WORDS})(?:\\s*/\\s*(?:${COLOR_WORDS}))*)\\s*$`, "i");
+/** Numeração no fim só em calçado (em TV, "50" é o tamanho da tela e é outro modelo). */
+const SHOE = /^(tenis|sapatenis|sapato|sandalia|chinelo|bota|chuteira|sapatilha|mocassim|scarpin|tamanco|papete|rasteira|slide)\b/;
+const SHOE_SIZE_END = /\s(1[5-9]|[2-4]\d)(?:[.,]5)?\s*$/;
+const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const words = (s: string) => s.trim().split(/\s+/).length;
+const niceColor = (c: string) => c.toLowerCase().replace(/(^|[\s/])(?!e\s)([a-zà-ú])/g, (_, sep: string, ch: string) => sep + ch.toUpperCase());
+
+/** Separa o modelo do tamanho e da cor que vêm no fim do título. */
+export function splitVariantTitle(title: string): { base: string; size?: string; color?: string } {
+  let base = title;
+  let size: string | undefined;
+  let color: string | undefined;
+  const sm = base.match(SIZE_SUFFIX);
+  if (sm && sm.index! > 3) {
+    size = sm[1]!.toUpperCase();
+    base = base.slice(0, sm.index).replace(/\s*[-–,]\s*$/, "");
+  }
+  // numeração de calçado no fim ("Tênis X 34 Azul", "Chuteira X - Azul - 32"): tira antes ou depois da cor
+  const shoeSize = () => {
+    if (size || !SHOE.test(plain(base))) return;
+    const ss = base.match(SHOE_SIZE_END);
+    if (ss && words(base.slice(0, ss.index)) >= 3) {
+      size = ss[0].trim().replace(",", ".");
+      base = base.slice(0, ss.index).replace(/\s*[-–,]\s*$/, "");
+    }
+  };
+  shoeSize();
+  const cm = base.match(COLOR_SUFFIX);
+  if (cm && cm.index! > 3) {
+    color = niceColor(cm[1]!);
+    base = base.slice(0, cm.index);
+  } else {
+    // sem traço: só com nome de modelo de 3+ palavras antes da cor (evita juntar coisas diferentes)
+    const ce = base.match(COLOR_END);
+    if (ce && words(base.slice(0, ce.index)) >= 3) {
+      color = niceColor(ce[1]!);
+      base = base.slice(0, ce.index);
+    }
+  }
+  shoeSize();
+  return { base: base.trim(), size, color };
+}
+
 /** Página do produto sem parâmetros de variação (?cor=, ?sku=, #...). */
 const pageOf = (url: string) => (url.split(/[?#]/)[0] ?? url).toLowerCase();
 
@@ -40,7 +91,16 @@ export class VariantCollector {
   add(o: NormalizedOffer) {
     // groupKey de verdade: feeds como o da Giuliana Flores mandam "N"/"Y" nessa coluna (viraria 1 produto só)
     const gk = o.groupKey && o.groupKey.length >= 3 && !/^(yes|no|true|false|null|none)$/i.test(o.groupKey) ? o.groupKey : null;
-    const key = `${o.networkStoreId}|${gk ? `g:${gk}` : `${pageOf(o.url)}|${norm(o.title)}`}`;
+    // tamanho/cor no fim do título: o modelo é o título sem eles (cada cor tem página própria, então não usa a página)
+    const split = gk ? null : splitVariantTitle(o.title);
+    const byTitle = !!split && !!(split.size || split.color);
+    if (byTitle) {
+      const v: Record<string, string[]> = { ...(o.variants ?? {}) };
+      if (split!.size) v.tamanho = [...(v.tamanho ?? []), split!.size];
+      if (split!.color) v.cor = [...(v.cor ?? []), split!.color];
+      o = { ...o, title: split!.base, variants: v };
+    }
+    const key = `${o.networkStoreId}|${gk ? `g:${gk}` : byTitle ? `t:${norm(o.title)}` : `${pageOf(o.url)}|${norm(o.title)}`}`;
     let g = this.groups.get(key);
     if (!g) {
       g = { minId: "", anyId: o.externalId, store: o.networkStoreId, values: new Map() };

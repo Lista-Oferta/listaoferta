@@ -90,12 +90,14 @@ async function verifyAtStore(p: SourceProduct): Promise<{ ok: true; product: Sou
 }
 
 /** Lojas parceiras/grandes marcas que revezam nos posts automáticos depois do da KaBuM (a ordem gira a cada dia). */
-const AUTO_STORES = ["adidas", "friopecas", "centauro", "fastshop"];
+const AUTO_STORES = ["adidas", "oppo", "friopecas", "centauro", "fastshop"];
+/** Lojas com 1 post garantido por dia, nesta ordem (os primeiros posts do dia). */
+const PRIORITY_STORES = ["samsung", "kabum"];
 
 /**
  * Ordem de busca do automático, para variar as lojas:
- *  - o 1º post do dia é da KaBuM (garante 1 por dia);
- *  - os seguintes: nunca KaBuM de novo nem loja já usada hoje; primeiro as grandes marcas (AUTO_STORES, nos destaques
+ *  - o 1º post do dia é da Samsung e o 2º da KaBuM (garante 1 de cada por dia);
+ *  - os seguintes: nunca Samsung/KaBuM de novo nem loja já usada hoje; primeiro as grandes marcas (AUTO_STORES, nos destaques
  *    e nos maiores descontos da loja), depois qualquer outra loja; por último, qualquer produto (para não ficar sem post).
  */
 async function autoStorePlan(env: Env, brandId: string): Promise<Partial<SuggestOpts>[]> {
@@ -104,10 +106,12 @@ async function autoStorePlan(env: Env, brandId: string): Promise<Partial<Suggest
     .select<{ store: string | null }>("studio_posts", `select=store:product->store->>slug&brand_id=eq.${brandId}&origin=eq.auto&status=neq.descartado&created_at=gte.${today}T03:00:00Z&limit=20`)
     .catch(() => []);
   const used = [...new Set(rows.map((r) => r.store).filter((s): s is string => !!s))];
-  if (!used.includes("kabum")) return [{ source: "destaques", stores: ["kabum"] }, { source: "loja", stores: ["kabum"] }, { source: "destaques" }, {}];
+  // prioridade do dia: Samsung (prioridade total, 11/12/2026) e depois KaBuM; sem oferta boa de uma, tenta a outra
+  const first = PRIORITY_STORES.filter((s) => !used.includes(s));
+  if (first.length) return [...first.flatMap((s) => [{ source: "destaques" as const, stores: [s] }, { source: "loja" as const, stores: [s] }]), { source: "destaques" }, {}];
   const day = Math.floor((Date.now() - 3 * 3600_000) / 86400_000);
   const order = AUTO_STORES.map((_, i) => AUTO_STORES[(i + day) % AUTO_STORES.length]!).filter((s) => !used.includes(s));
-  const skip = [...new Set(["kabum", ...used])];
+  const skip = [...new Set([...PRIORITY_STORES, ...used])];
   return [
     ...order.flatMap((s) => [{ source: "destaques" as const, stores: [s] }, { source: "loja" as const, stores: [s] }]),
     { source: "destaques", skipStores: skip },

@@ -4,14 +4,19 @@
  * 1. A IA lista o que está em alta no Brasil agora (lançamentos de séries, filmes, games e livros, datas como o Natal).
  * 2. Buscamos produtos REAIS do site (search_products) nesses temas e nas categorias "desejo": perfumes, notebooks,
  *    gamer, tênis, celulares, fones sem fio, air fryer, vestidos e casacos, TVs, secadores e pequenos eletros, livros.
+ *    SÓ das lojas foco (packages/db/taxonomy/lojas-foco.json), com buscas próprias da Samsung (prioridade total).
  * 3. A IA escolhe os mais interessantes ("dá vontade de comprar"), com marcas boas (Lenovo, Samsung, adidas...),
  *    3 por persona para os "Destaques do dia" e uma lista por vaga do topo (1: achado até R$ 400, 2: caro, 3: médio);
  *    o topo sorteia entre os 3 primeiros de cada lista a cada atualização (refresh_home_hero, 2 h).
+ *    Também ordena os melhores Samsung (kind "samsung"): refresh_home_ai garante 1 Samsung nos "Destaques do dia".
+ * 3b. Uma segunda chamada à IA valida cada escolhido: é produto de grande desejo E bastante vendido no Brasil?
+ *    O reprovado sai e entra o próximo da lista (reserva).
  * 4. Grava só os ids em public.home_ai_picks e atualiza o cache (refresh_home_ai / refresh_home_hero).
  *
  * Uso: pnpm exec tsx scripts/home-curate.ts [--dry-run]
  */
 import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { textModels, type ModelChoice } from "../worker/ai/providers";
@@ -66,6 +71,13 @@ async function ai<T>(schema: z.ZodType<T>, system: string, prompt: string, tempe
 }
 
 // ---------- regras
+/** Lojas foco (lista única do projeto) → nomes como em products.store_names. Destaques e topo só com elas. */
+const FOCUS_FILE = fileURLToPath(new URL("../../../packages/db/taxonomy/lojas-foco.json", import.meta.url));
+const focusSlugs = (JSON.parse(readFileSync(FOCUS_FILE, "utf8")) as { lojas: { slug: string }[] }).lojas.map((l) => l.slug);
+const focusStores = (await rest<{ name: string }[]>(`stores?select=name&slug=in.(${focusSlugs.join(",")})`)).map((r) => r.name);
+const samsungStores = (await rest<{ name: string }[]>("stores?select=name&slug=eq.samsung")).map((r) => r.name);
+if (!focusStores.length) throw new Error("nenhuma loja foco encontrada no banco");
+log(`lojas foco: ${focusStores.join(", ")}`);
 /** Categorias "desejo" (pedido do dono do site) → busca no catálogo. */
 const GROUPS: { name: string; q: string; min?: number; max?: number }[] = [
   { name: "perfume", q: "perfume", min: 60 },
@@ -85,6 +97,17 @@ const GROUPS: { name: string; q: string; min?: number; max?: number }[] = [
   { name: "eletroportátil", q: "cafeteira", min: 200 },
   { name: "livros", q: "livro", min: 30 },
 ];
+/** Samsung tem prioridade total: buscas próprias (loja Samsung ou marca Samsung nas outras lojas foco). */
+const SAMSUNG_GROUPS: { q: string; min: number }[] = [
+  { q: "galaxy s", min: 1500 },
+  { q: "galaxy z", min: 2500 },
+  { q: "galaxy a", min: 700 },
+  { q: "smart tv samsung", min: 1500 },
+  { q: "galaxy buds", min: 200 },
+  { q: "galaxy watch", min: 500 },
+  { q: "galaxy tab", min: 800 },
+  { q: "samsung", min: 300 },
+];
 /** Marcas boas (bônus na pré-seleção e citadas para a IA). */
 const GOOD_BRANDS = ["lenovo", "samsung", "apple", "motorola", "xiaomi", "dell", "acer", "asus", "lg", "sony", "jbl", "philips", "walita", "electrolux", "mondial", "britania", "oster", "arno", "taiff", "nespresso", "dyson", "adidas", "nike", "puma", "new balance", "olympikus", "mizuno", "natura", "o boticario", "eudora", "jequiti", "carolina herrera", "paco rabanne", "dior", "lancome", "azzaro", "playstation", "xbox", "nintendo", "logitech", "hyperx", "redragon", "razer", "funko", "lego", "intrinseca", "rocco", "companhia das letras"];
 /** Fora da home: comida, remédio, acessórios e peças. */
@@ -99,8 +122,12 @@ const PERSONAS = [
 
 interface Hit { id: string; slug: string; title: string; brand?: string | null; stores: string[]; category?: string; imageUrl?: string; minPrice: number; discountPct?: number | null; offerCount?: number }
 
-async function search(q: string, sort: "desconto" | "relevancia", min?: number, max?: number, size = 14): Promise<Hit[]> {
-  const r = await rest<{ hits: Hit[] }>("rpc/search_products", { method: "POST", body: JSON.stringify({ p_q: q, p_sort: sort, p_page: 1, p_page_size: size, p_min_price: min ?? null, p_max_price: max ?? null }) }).catch((e) => (log("busca falhou", q, (e as Error).message), { hits: [] }));
+// "galaxy" sozinho pegaria "Guardiões da Galáxia": só as linhas da Samsung
+const isSamsung = (h: Hit) => /\bsamsung\b|\bgalaxy (s|z|a|m|tab|watch|buds|book|fit)/.test(norm(`${h.brand ?? ""} ${h.title}`)) || h.stores.some((s) => samsungStores.includes(s));
+
+/** Busca só nas lojas foco (ou nas lojas pedidas). */
+async function search(q: string, sort: "desconto" | "relevancia", min?: number, max?: number, size = 14, stores = focusStores): Promise<Hit[]> {
+  const r = await rest<{ hits: Hit[] }>("rpc/search_products", { method: "POST", body: JSON.stringify({ p_q: q, p_stores: stores, p_sort: sort, p_page: 1, p_page_size: size, p_min_price: min ?? null, p_max_price: max ?? null }) }).catch((e) => (log("busca falhou", q, (e as Error).message), { hits: [] }));
   return (r.hits ?? []).filter((h) => h.imageUrl && !/noimage/i.test(h.imageUrl) && h.minPrice > 0 && !BLOCK.test(norm(h.title)));
 }
 
@@ -134,6 +161,11 @@ const add = (hs: Hit[], group: string, max: number) => {
   }
 };
 for (const g of GROUPS) add(await search(g.q, "desconto", g.min, g.max), g.name, 5);
+for (const g of SAMSUNG_GROUPS) {
+  // primeiro a loja oficial Samsung; sem ela (ou sem resultado), a marca Samsung nas outras lojas foco
+  const own = samsungStores.length ? await search(g.q, "relevancia", g.min, undefined, 10, samsungStores) : [];
+  add((own.length ? own : await search(g.q, "relevancia", g.min, undefined, 10)).filter(isSamsung), "samsung", 3);
+}
 for (const t of trends.trends) add(await search(t.termo, "relevancia", 40, undefined, 10), `em alta: ${t.termo}`, 4);
 log(`${cands.length} candidatos`);
 if (cands.length < 20) throw new Error("poucos candidatos; mantendo a curadoria anterior");
@@ -146,6 +178,7 @@ const pick = await ai(
     hero_barato: z.array(z.number().int()).max(6),
     hero_caro: z.array(z.number().int()).max(6),
     hero_medio: z.array(z.number().int()).max(6),
+    samsung: z.array(z.number().int()).max(6),
   }),
   `Você é o curador da página inicial do ListaOferta, comparador de preços do Brasil. Escolha produtos "sexy": desejados, bonitos na foto, de marca boa (${GOOD_BRANDS.slice(0, 20).join(", ")}...), atuais (lançamentos e temas em alta) e com bom preço. Evite itens sem graça, genéricos, acessórios, peças, infantis e repetidos (o mesmo modelo em cores diferentes).`,
   `Produtos disponíveis (use só os números desta lista):
@@ -158,9 +191,32 @@ Devolva:
 ${PERSONAS.map((p) => `  slot ${p.slot} = ${p.name}: ${p.likes}`).join("\n")}
 - hero_barato: até 6 números de "achados" de R$ 60 a R$ 400 que dão vontade de comprar na hora (perfume, fone, Funko, livro lançamento, smartwatch...), em ordem de preferência.
 - hero_caro: até 6 números de produtos "sonho" de R$ 1.500 ou mais (notebook, TV, celular, console...), em ordem de preferência.
-- hero_medio: até 6 números de produtos de R$ 250 a R$ 1.500 que chamam atenção (tênis de marca, fone, air fryer, perfume importado, jogo lançamento...).`,
+- hero_medio: até 6 números de produtos de R$ 250 a R$ 1.500 que chamam atenção (tênis de marca, fone, air fryer, perfume importado, jogo lançamento...).
+- samsung: até 6 números de produtos Samsung (Galaxy, TV, Buds, Watch, Tab...) em ordem de preferência: os mais desejados e vendidos. A Samsung tem prioridade: pode usar o mesmo produto também numa persona.`,
   0.4,
 );
+
+// ---------- 3b. validação com IA: grande desejo E bastante vendido (reprovado sai, entra a reserva)
+const chosen = [...new Set([...pick.personas.flatMap((p) => p.ids), ...pick.hero_barato, ...pick.hero_caro, ...pick.hero_medio, ...pick.samsung])].filter((i) => cands[i]);
+const check = await ai(
+  z.object({ items: z.array(z.object({ id: z.number().int(), desejo: z.boolean(), vendido: z.boolean(), motivo: z.string() })) }),
+  "Você é especialista em varejo e e-commerce do Brasil. Seja exigente e responda em português do Brasil.",
+  `Estes produtos vão para a vitrine principal de um comparador de preços. Para CADA número, responda:
+- desejo: é um produto de grande desejo (o consumidor brasileiro sonha em ter, marca forte, modelo conhecido ou lançamento)? Genérico, acessório, peça, item sem graça ou de marca desconhecida = false.
+- vendido: é um produto bastante vendido no Brasil (campeão de vendas, modelo popular ou linha muito procurada)? Modelo de nicho, antigo/encalhado ou raro = false.
+- motivo: até 10 palavras.
+
+${chosen.map((i) => `${i}. ${cands[i]!.title} | marca: ${cands[i]!.brand ?? "-"} | R$ ${cands[i]!.minPrice.toFixed(2)} | ${cands[i]!.stores.length} loja(s)`).join("\n")}`,
+  0.2,
+).catch((e) => (log("validação da IA falhou, seguindo sem ela:", (e as Error).message), null));
+const rejected = new Set<number>();
+for (const it of check?.items ?? []) {
+  if (cands[it.id] && (!it.desejo || !it.vendido)) {
+    rejected.add(it.id);
+    log(`reprovado pela IA: ${cands[it.id]!.title.slice(0, 60)} (${it.motivo})`);
+  }
+}
+const approved = (ids: number[]) => ids.filter((i) => !rejected.has(i));
 
 // ---------- validação (números da lista, faixas de preço, sem repetir)
 const used = new Set<number>();
@@ -169,10 +225,19 @@ const valid = (ids: number[], ok: (c: Cand) => boolean, max: number) => {
   for (const i of ids) if (cands[i] && !used.has(i) && ok(cands[i]!) && out.length < max) (out.push(i), used.add(i));
   return out;
 };
-const heroBarato = valid(pick.hero_barato, (c) => c.minPrice >= 60 && c.minPrice <= 400 && !/cebolinha/.test(norm(c.title)), 6);
-const heroCaro = valid(pick.hero_caro, (c) => c.minPrice >= 1500, 6);
-const heroMedio = valid(pick.hero_medio, (c) => c.minPrice >= 250 && c.minPrice < 1500, 6);
-const personas = PERSONAS.map((p) => ({ slot: p.slot, ids: valid(pick.personas.find((x) => x.slot === p.slot)?.ids ?? [], () => true, 6) }));
+// validação de desejo/vendas: só tira o reprovado se sobrar o bastante para a vitrine (senão vale a escolha original)
+const personaIds = (slot: number) => pick.personas.find((x) => x.slot === slot)?.ids ?? [];
+const enough = PERSONAS.reduce((n, p) => n + Math.min(3, approved(personaIds(p.slot)).length), 0) >= 8;
+if (!enough && rejected.size) log("validação reprovou demais: os Destaques do dia ficam com a escolha original");
+const ok = (ids: number[]) => (enough ? approved(ids) : ids);
+const heroBarato = valid(ok(pick.hero_barato), (c) => c.minPrice >= 60 && c.minPrice <= 400 && !/cebolinha/.test(norm(c.title)), 6);
+const heroCaro = valid(ok(pick.hero_caro), (c) => c.minPrice >= 1500, 6);
+const heroMedio = valid(ok(pick.hero_medio), (c) => c.minPrice >= 250 && c.minPrice < 1500, 6);
+const personas = PERSONAS.map((p) => ({ slot: p.slot, ids: valid(ok(personaIds(p.slot)), () => true, 6) }));
+// Samsung (prioridade total): lista da IA (pode repetir produto das personas), completada com os candidatos Samsung;
+// refresh_home_ai põe o 1º ativo nos Destaques do dia quando nenhum Samsung estiver lá
+const samsungAll = [...new Set([...pick.samsung, ...cands.map((c, i) => (isSamsung(c) ? i : -1))])].filter((i) => cands[i] && isSamsung(cands[i]!));
+const samsung = [...samsungAll.filter((i) => !rejected.has(i)), ...samsungAll.filter((i) => rejected.has(i))].slice(0, 6);
 
 const day = today.toISOString().slice(0, 10);
 const rows = [
@@ -180,17 +245,19 @@ const rows = [
   ...heroCaro.map((i, r) => ({ kind: "hero", slot: 2, rank: r, product_id: cands[i]!.id, reason: cands[i]!.group, day })),
   ...heroMedio.map((i, r) => ({ kind: "hero", slot: 3, rank: r, product_id: cands[i]!.id, reason: cands[i]!.group, day })),
   ...personas.flatMap((p) => p.ids.map((i, r) => ({ kind: "destaques", slot: p.slot, rank: r, product_id: cands[i]!.id, reason: cands[i]!.group, day }))),
+  ...samsung.map((i, r) => ({ kind: "samsung", slot: 1, rank: r, product_id: cands[i]!.id, reason: cands[i]!.group, day })),
 ];
 log("topo barato:", heroBarato.map((i) => cands[i]!.title.slice(0, 50)).join(" | "));
 log("topo caro:", heroCaro.map((i) => cands[i]!.title.slice(0, 50)).join(" | "));
 log("topo médio:", heroMedio.map((i) => cands[i]!.title.slice(0, 50)).join(" | "));
+log("samsung:", samsung.map((i) => cands[i]!.title.slice(0, 50)).join(" | ") || "(nenhum produto Samsung nas lojas foco)");
 for (const p of personas) log(`persona ${p.slot}:`, p.ids.slice(0, 3).map((i) => cands[i]!.title.slice(0, 45)).join(" | "));
 if (personas.reduce((s, p) => s + Math.min(3, p.ids.length), 0) < 8) throw new Error("a IA escolheu poucos produtos válidos; mantendo a curadoria anterior");
 
 if (DRY) {
   log("--dry-run: nada gravado");
 } else {
-  await rest("home_ai_picks?kind=in.(hero,destaques)", { method: "DELETE" });
+  await rest("home_ai_picks?kind=in.(hero,destaques,samsung)", { method: "DELETE" });
   await rest("home_ai_picks", { method: "POST", body: JSON.stringify(rows), headers: { Prefer: "return=minimal" } });
   await rest("rpc/refresh_home_ai", { method: "POST", body: "{}" });
   await rest("rpc/refresh_home_hero", { method: "POST", body: "{}" });
