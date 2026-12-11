@@ -140,11 +140,18 @@ async function main() {
     }
   };
 
+  // Lojas com vários feeds (ASICS, Mobly, Dafiti, Samsung...): todos num agrupador só, senão o mesmo produto
+  // vira uma oferta por feed e o limite da loja vale por feed
+  const byStore = new Map<string, typeof todo>();
+  for (const t of todo) byStore.set(t.feed.advertiserId, [...(byStore.get(t.feed.advertiserId) ?? []), t]);
+
   let total = 0;
-  for (const { feed, account } of todo) {
+  for (const group of byStore.values()) {
+    const { feed, account } = group[0]!;
+    const feedIds = group.map((g) => g.feed.feedId).join("+");
     const info = await importInfo(db, feed.advertiserId).catch(() => null);
     if (info?.cap === 0) {
-      console.log(`[awin] ${feed.advertiserName} (feed ${feed.feedId}): loja só com cupons (max_products = 0), pulando`);
+      console.log(`[awin] ${feed.advertiserName} (feed ${feedIds}): loja só com cupons (max_products = 0), pulando`);
       continue;
     }
     for (let attempt = 1; attempt <= 2; attempt++) {
@@ -154,9 +161,11 @@ async function main() {
         // 1 oferta por modelo (cores/tamanhos viram listas) e só o que está em estoque
         const collector = new VariantCollector();
         let read = 0;
-        for await (const o of streamAwinFeed(feed, { gunzip })) {
-          collector.add(o);
-          read++;
+        for (const g of group) {
+          for await (const o of streamAwinFeed(g.feed, { gunzip })) {
+            collector.add(o);
+            read++;
+          }
         }
         const keep = onlyFilter(info);
         const all = collector.offers().filter(keep);
@@ -166,14 +175,14 @@ async function main() {
         for (let i = 0; i < gone.length; i += BATCH) await save(gone.slice(i, i + BATCH));
         total += count;
         console.log(
-          `[awin] ${feed.advertiserName} (feed ${feed.feedId}, conta ${account}): ${read} linhas, ${all.length} modelos, ` +
+          `[awin] ${feed.advertiserName} (feed ${feedIds}, conta ${account}): ${read} linhas, ${all.length} modelos, ` +
             `${count} ofertas gravadas em ${Math.round((Date.now() - started) / 1000)}s`,
         );
         break;
       } catch (e) {
         // queda de conexão ou banco lento: tenta mais uma vez; depois segue para o próximo feed
         const net = /terminated|ECONNRESET|socket|fetch failed|HTTP 5|statement timeout/i.test(String(e) + String((e as { cause?: unknown })?.cause ?? ""));
-        console.error(`[awin] feed ${feed.feedId} (${feed.advertiserName}) falhou (tentativa ${attempt}):`, e);
+        console.error(`[awin] feed ${feedIds} (${feed.advertiserName}) falhou (tentativa ${attempt}):`, e);
         if (net && attempt < 2) continue;
         process.exitCode = 1;
         break;

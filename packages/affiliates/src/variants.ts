@@ -28,7 +28,10 @@ const COLOR_SUFFIX = new RegExp(`\\s*[-–]\\s*((?:${COLOR_WORDS})(?:\\s*[/ e]+\
 const COLOR_END = new RegExp(`\\s((?:${COLOR_WORDS})(?:\\s*/\\s*(?:${COLOR_WORDS}))*)\\s*$`, "i");
 /** Numeração no fim só em calçado (em TV, "50" é o tamanho da tela e é outro modelo). */
 const SHOE = /^(tenis|sapatenis|sapato|sandalia|chinelo|bota|chuteira|sapatilha|mocassim|scarpin|tamanco|papete|rasteira|slide)\b/;
-const SHOE_SIZE_END = /\s(1[5-9]|[2-4]\d)(?:[.,]5)?\s*$/;
+const SHOE_SIZE_END = /\s(?:(1[5-9]|[2-4]\d)(?:[.,]5)?|(1[5-9]|[2-4]\d)\s?[-/]\s?(1[5-9]|[2-4]\d))\s*$/;
+/** Tamanho em letra no fim só em roupa ("Legging X Feminina G"; em "Moto G" o G é o nome). */
+const APPAREL = /^(legging|calca|bermuda|short|shorts|saia|vestido|blusa|blusao|camiseta|camisa|regata|top|cropped|jaqueta|casaco|corta vento|moletom|agasalho|colete|macacao|body|sutia|cueca|calcinha|meia|meias|pijama|conjunto|polo|bata|kimono|jardineira|maio|biquini|sunga|bone)\b/;
+const LETTER_SIZE_END = /\s(PP|P|M|G|GG|XG|XGG|EG|EGG|EXG|[1-5]G|XS|S|L|XL|XXL)\s*$/;
 const plain = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const words = (s: string) => s.trim().split(/\s+/).length;
 const niceColor = (c: string) => c.toLowerCase().replace(/(^|[\s/])(?!e\s)([a-zà-ú])/g, (_, sep: string, ch: string) => sep + ch.toUpperCase());
@@ -45,8 +48,9 @@ export function splitVariantTitle(title: string): { base: string; size?: string;
   }
   // numeração de calçado no fim ("Tênis X 34 Azul", "Chuteira X - Azul - 32"): tira antes ou depois da cor
   const shoeSize = () => {
-    if (size || !SHOE.test(plain(base))) return;
-    const ss = base.match(SHOE_SIZE_END);
+    if (size) return;
+    const p = plain(base);
+    const ss = SHOE.test(p) ? base.match(SHOE_SIZE_END) : APPAREL.test(p) ? base.match(LETTER_SIZE_END) : null;
     if (ss && words(base.slice(0, ss.index)) >= 3) {
       size = ss[0].trim().replace(",", ".");
       base = base.slice(0, ss.index).replace(/\s*[-–,]\s*$/, "");
