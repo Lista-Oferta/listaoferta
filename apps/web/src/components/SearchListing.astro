@@ -325,14 +325,14 @@ const SHOW = 8;
           </ul>
         )}
         <div class="mb-4 flex items-center justify-between gap-2 text-sm">
-          <span class="text-muted">{fmtN(result.totalHits)} produtos</span>
-          <button type="button" data-open-dialog="filters-drawer" class="ml-auto inline-flex items-center gap-1.5 rounded-full border border-brand-900 px-3 py-1.5 font-semibold text-brand-900 md:hidden">
+          <span class="whitespace-nowrap text-xs text-muted sm:text-sm">{fmtN(result.totalHits)} <span class="max-[359px]:hidden">produtos</span></span>
+          <button type="button" data-open-dialog="filters-drawer" class="ml-auto inline-flex min-h-10 items-center gap-1.5 rounded-full border border-brand-900 px-3 py-1.5 font-semibold text-brand-900 md:hidden">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 6h18M7 12h10M10 18h4" /></svg>
             Filtrar{activeChips.length > 0 && <span class="rounded-full bg-accent-500 px-1.5 text-[11px] text-brand-900">{activeChips.length}</span>}
           </button>
           <span class="flex items-center gap-2">
             <label for="ordem" class="hidden text-muted sm:inline">Ordenar por</label>
-            <select id="ordem" name="ordem" data-autosubmit class="rounded border border-brand-100 bg-white px-2 py-1">
+            <select id="ordem" name="ordem" data-autosubmit aria-label="Ordenar por" class="min-h-10 max-w-[9.5rem] rounded-lg border border-brand-100 bg-white px-2 py-1 sm:max-w-none">
               {Object.entries(SORTS).map(([k, s]) => (
                 <option value={k} selected={k === params.sort}>{s.label}</option>
               ))}
