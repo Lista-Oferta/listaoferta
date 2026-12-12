@@ -18,7 +18,7 @@ import BrandStrip from "../components/BrandStrip.astro";
 import CategoryStrip from "../components/CategoryStrip.astro";
 import ChristmasStrip from "../components/ChristmasStrip.astro";
 import ChristmasTree from "../components/ChristmasTree.astro";
-import { isChristmasSeason } from "../lib/seasonal";
+import { XMAS_TABS, isChristmasSeason } from "../lib/seasonal";
 import { COUPON_NOTICE, STOCK_NOTICE } from "../lib/disclaimers";
 import { FEATURED_BRANDS, curateMenu } from "../lib/menu";
 
@@ -29,14 +29,13 @@ const [rawCategories, curation, stats, stores, extras] = await Promise.all([
   getHomeCuration(),
   getStats(),
   getFeaturedStores(40),
-  getHomeExtras(FEATURED_BRANDS.map((b) => b.slug), xmas ? ["natal"] : []).catch(() => ({ brands: new Map(), withCoupon: [], couponStores: [] as string[], seasonal: new Map() })),
+  getHomeExtras(FEATURED_BRANDS.map((b) => b.slug), xmas ? XMAS_TABS.map((t) => t.key) : []).catch(() => ({ brands: new Map(), withCoupon: [], couponStores: [] as string[], seasonal: new Map() })),
 ]);
 // categorias na ordem dos mais desejados (lib/menu.ts)
 const categories = curateMenu(rawCategories);
 const withProducts = categories;
 const couponStores = extras.couponStores;
 const withCoupon = extras.withCoupon.slice(0, 10);
-const xmasProducts = xmas ? (extras.seasonal.get("natal") ?? []) : [];
 // Vitrines curadas (public.home_sections): a escolhida pela URL ou a primeira
 const sections = curation.sections;
 const selected = Astro.url.searchParams.get("secao");
@@ -161,7 +160,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
   </section>
 
   <!-- Natal: presentes das lojas foco (vitrine oculta natal), até 25/12 -->
-  {xmas && <ChristmasStrip products={xmasProducts} couponStores={couponStores} />}
+  {xmas && <ChristmasStrip sections={extras.seasonal} couponStores={couponStores} />}
 
   <!-- Categorias: faixa compacta com ícones, logo abaixo do topo -->
   <CategoryStrip categories={withProducts} />

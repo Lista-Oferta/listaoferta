@@ -1,46 +1,78 @@
 ---
-/** Faixa "Presentes de Natal" (vitrine oculta `natal`), logo abaixo do topo da home, até 25/12 (lib/seasonal.ts). */
+/**
+ * Faixa "Presentes de Natal {ano}" logo abaixo do topo da home, até 25/12 (lib/seasonal.ts).
+ * Botões de filtro rápido trocam a lista no navegador (sem consulta ao banco): vitrines ocultas
+ * natal (todos), natal-criancas, natal-eles, natal-elas, natal-casa — todas vindas em getHomeExtras.
+ */
 import type { ProductDoc } from "@listaoferta/search";
 import ProductCard from "./ProductCard.astro";
 import { STOCK_NOTICE } from "../lib/disclaimers";
 import { diversifyStores } from "../lib/home";
+import { XMAS_TABS, seasonYear } from "../lib/seasonal";
 
 interface Props {
-  products: ProductDoc[];
+  sections: Map<string, ProductDoc[]>;
   couponStores?: string[];
 }
-const { products, couponStores } = Astro.props;
-const list = diversifyStores(products).slice(0, 10);
+const { sections, couponStores } = Astro.props;
+const tabs = XMAS_TABS.map((t) => ({ ...t, products: diversifyStores(sections.get(t.key) ?? []).slice(0, 10) })).filter((t) => t.products.length >= 5);
+const year = seasonYear();
 ---
 
-{list.length >= 5 && (
-  <section class="xmas-strip relative overflow-hidden py-8 md:py-10" aria-labelledby="h-xmas">
+{tabs.length > 0 && (
+  <section class="xmas-strip relative overflow-hidden py-8 text-white md:py-10" aria-labelledby="h-xmas" data-xmas>
     <div class="relative mx-auto max-w-7xl px-4">
       <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 id="h-xmas" class="flex items-center gap-2 text-xl font-extrabold text-brand-900 md:text-2xl">
-            <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 7 9h3l-4 6h4l-5 6h14l-5-6h4l-4-6h3z" fill="#1f8a4c" /><rect x="11" y="20" width="2" height="3" fill="#7a4a1d" /><circle cx="12" cy="2.5" r="1.6" fill="#f7a401" /></svg>
-            Presentes de Natal
+          <h2 id="h-xmas" class="flex items-center gap-2 text-xl font-extrabold md:text-2xl">
+            <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 7 9h3l-4 6h4l-5 6h14l-5-6h4l-4-6h3z" fill="#3fc77f" /><rect x="11" y="20" width="2" height="3" fill="#c98b4a" /><circle cx="12" cy="2.5" r="1.6" fill="#f7a401" /></svg>
+            Presentes de Natal {year}
           </h2>
-          <p class="text-sm text-muted">Ideias de presente das grandes marcas, com o menor preço comparado entre as lojas.</p>
+          <p class="text-sm text-white/80">Ideias de presente das grandes marcas, com o menor preço comparado entre as lojas.</p>
         </div>
-        <a href="/blog/natal" class="text-sm font-semibold text-[#b3261e] hover:underline">Dicas para comprar mais barato ›</a>
+        <a href="/blog/natal" class="text-sm font-semibold text-white underline-offset-2 hover:underline">Dicas para comprar mais barato ›</a>
       </div>
-      <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-5 max-md:[&>*:nth-child(n+7)]:hidden" data-ga-list="Presentes de Natal">
-        {list.map((p) => <ProductCard product={p} couponStores={couponStores} compact />)}
+
+      <div class="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0" role="group" aria-label="Filtrar presentes">
+        {tabs.map((t, i) => (
+          <button type="button" data-xmas-tab={t.key} aria-pressed={String(i === 0)}
+            class="press shrink-0 whitespace-nowrap rounded-full border-2 border-white/60 px-4 py-1.5 text-sm font-bold text-white transition hover:border-white aria-pressed:border-white aria-pressed:bg-white aria-pressed:text-[#8f1d22]">
+            {t.emoji} {t.label}
+          </button>
+        ))}
       </div>
-      <p class="mt-3 text-center text-[11px] text-muted">{STOCK_NOTICE}</p>
+
+      {tabs.map((t, i) => (
+        <div data-xmas-panel={t.key} hidden={i !== 0}
+          class="grid grid-cols-2 gap-2.5 text-brand-900 sm:grid-cols-3 md:grid-cols-5 max-md:[&>*:nth-child(n+7)]:hidden"
+          data-ga-list={`Presentes de Natal: ${t.label}`}>
+          {t.products.map((p) => <ProductCard product={p} couponStores={couponStores} compact />)}
+        </div>
+      ))}
+      <p class="mt-3 text-center text-[11px] text-white/75">{STOCK_NOTICE}</p>
     </div>
   </section>
 )}
 
+<script>
+  for (const root of document.querySelectorAll<HTMLElement>("[data-xmas]")) {
+    const tabs = root.querySelectorAll<HTMLButtonElement>("[data-xmas-tab]");
+    tabs.forEach((b) => b.addEventListener("click", () => {
+      const key = b.dataset.xmasTab;
+      tabs.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      root.querySelectorAll<HTMLElement>("[data-xmas-panel]").forEach((p) => { p.hidden = p.dataset.xmasPanel !== key; });
+      (window as any).loTrack?.("filtrar", { filtro: "natal", valor: key });
+    }));
+  }
+</script>
+
 <style>
   .xmas-strip {
     background:
-      radial-gradient(circle at 8% 0%, rgb(179 38 30 / .10), transparent 40%),
-      radial-gradient(circle at 92% 100%, rgb(31 138 76 / .12), transparent 45%),
-      #fffaf3;
+      radial-gradient(circle at 10% 0%, rgb(255 255 255 / .10), transparent 35%),
+      radial-gradient(circle at 90% 100%, rgb(31 138 76 / .35), transparent 45%),
+      linear-gradient(160deg, #a3242a, #7a161c);
     border-top: 4px solid transparent;
-    border-image: repeating-linear-gradient(90deg, #b3261e 0 18px, #fff 18px 26px, #1f8a4c 26px 44px, #fff 44px 52px) 4;
+    border-image: repeating-linear-gradient(90deg, #f7a401 0 18px, #fff 18px 26px, #1f8a4c 26px 44px, #fff 44px 52px) 4;
   }
 </style>
