@@ -33,7 +33,7 @@ import { fullCaption } from "../shared/caption";
 import { linkCheck } from "../shared/link-check";
 import { livePrice } from "../shared/live-price";
 import { clampCopy, ruleCopy } from "../shared/copy-rules";
-import { finalizeCopy } from "../shared/disclaimers";
+import { finalizeCopy, legalLines } from "../shared/disclaimers";
 import { autoSlots, FORMATS, KINDS, MAX_AUTO_SLOTS, STYLES, TARGETS, type AutoSlot, type WeekCell, type Brand, type Format, type Post, type PostCopy, type PostExtra, type PostKind, type PublishResult, type SourceProduct, type StyleKey, type Target, STORE_CHOICES } from "../shared/types";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -300,11 +300,37 @@ function linkText(post: Post, brand: Brand, source: "facebook" | "whatsapp") {
   return `\n\n👉 ${post.kind === "cupons" ? "Ver os cupons" : "Ver a oferta"}: ${main}${models}`;
 }
 
-/** Texto do canal do WhatsApp: legenda (com os textos de defesa), sem hashtags (não funcionam lá), e o link. */
+/**
+ * Texto do canal do WhatsApp, enxuto (a legenda do Instagram é longa demais e passa do limite de 1.024 caracteres
+ * da legenda de imagem): chamada, produto(s) com preço e loja, 1 link por produto, textos de defesa e o link
+ * para todas as promoções (/bio). Sem hashtags. O código do cupom nunca entra (só no site).
+ */
 function whatsappText(post: Post, brand: Brand) {
-  // "link na bio" é do Instagram: no WhatsApp o link vai no próprio texto
-  const caption = post.copy.caption.replace(/[ \t]*\(?(confira |acesse |clique no |veja o )?link na bio\)?[.!]*[ \t]*(📲|👆|🔗)?/gi, " ").replace(/[ \t]{2,}/g, " ").replace(/ +\n/g, "\n").trim();
-  return `${caption}${linkText(post, brand, "whatsapp")}`;
+  const base = (brand.source?.baseUrl ?? "https://www.listaoferta.com.br").replace(/\/$/, "");
+  const utm = "utm_source=whatsapp&utm_medium=post";
+  const withUtm = (u: string) => `${u}${u.includes("?") ? "&" : "?"}${utm}`;
+  const brl = (n: number) => `R$ ${n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const c = post.copy;
+  const p = post.product;
+  const lines: string[] = [`*${(c.headline || p.title).trim()}*`];
+
+  if (post.kind === "comparar-modelos" && (post.extra?.models?.length ?? 0) > 1) {
+    for (const m of post.extra!.models!) lines.push("", `• ${m.name}: *${brl(m.price)}* na ${m.store}`, `  ${withUtm(`${base}/produto/${m.slug}`)}`);
+  } else if (post.kind === "cupons") {
+    for (const k of (post.extra?.coupons ?? []).slice(0, 5)) lines.push(`• ${k.store.name}: ${k.discount && !k.title.includes(k.discount) ? `${k.discount} · ` : ""}${k.title}`.slice(0, 110));
+    lines.push("", `👉 Ver os cupons: ${withUtm(`${p.url}${p.url.includes("?") ? "&" : "?"}post=${post.id}`)}`);
+  } else {
+    lines.push(p.title.length > 90 ? `${p.title.slice(0, 88).trimEnd()}…` : p.title);
+    if (post.kind === "comparar-lojas" && (p.offers?.length ?? 0) > 1) {
+      lines.push("", ...p.offers!.slice(0, 4).map((o, i) => `${i === 0 ? "✅" : "•"} ${o.store.name}: ${i === 0 ? `*${brl(o.price)}*` : brl(o.price)}`));
+    } else {
+      const old = c.oldPrice ? `De ~${c.oldPrice}~ por ` : "";
+      lines.push("", `💰 ${old}*${c.price || brl(p.price)}*${c.storeLine ? ` ${c.storeLine}` : ` na ${p.store.name}`}`);
+    }
+    lines.push("", `👉 Ver a oferta: ${withUtm(p.url)}`);
+  }
+  lines.push("", ...legalLines(c), "", `🛍️ Todas as promoções: ${base}/bio?${utm}`);
+  return lines.join("\n");
 }
 
 async function api(req: Request, env: Env, url: URL): Promise<Response> {
