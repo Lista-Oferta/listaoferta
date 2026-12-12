@@ -108,6 +108,18 @@ h1, h2, h3, .font-display {
 [data-enter] > *:nth-child(5) { animation-delay: .32s; }
 
 /* Hero tech: grade + brilho que segue o ponteiro (--mx/--my definidos por script) */
+/* Natal: fio de luzinhas no alto do topo da home (até 25/12, lib/seasonal.ts) */
+.xmas-lights {
+  background:
+    radial-gradient(circle at 12px 9px, #ff5a5a 0 3.5px, transparent 4.5px) 0 0 / 72px 16px,
+    radial-gradient(circle at 36px 11px, #f7a401 0 3.5px, transparent 4.5px) 0 0 / 72px 16px,
+    radial-gradient(circle at 60px 9px, #7fd1ff 0 3.5px, transparent 4.5px) 0 0 / 72px 16px,
+    radial-gradient(ellipse 40px 8px at 36px 0, transparent 7px, rgb(255 255 255 / .25) 7.5px 8.5px, transparent 9px) 0 0 / 72px 16px;
+  animation: xmas-twinkle 2.2s ease-in-out infinite;
+}
+@keyframes xmas-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .6; } }
+@media (prefers-reduced-motion: reduce) { .xmas-lights { animation: none; } }
+
 .hero-grid {
   background-color: var(--color-brand-900);
   background-image:
