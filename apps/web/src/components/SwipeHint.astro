@@ -13,6 +13,20 @@
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const seen = new WeakSet<HTMLElement>();
 
+  // cor de fundo real atrás da lista (sobe até achar uma não transparente)
+  const bgOf = (el: HTMLElement) => {
+    for (let n: HTMLElement | null = el; n; n = n.parentElement) {
+      const c = getComputedStyle(n).backgroundColor;
+      const m = c.match(/[\d.]+/g);
+      if (m && (m.length < 4 || Number(m[3]) > 0.5)) return `rgb(${m[0]} ${m[1]} ${m[2]})`;
+    }
+    return "rgb(255 255 255)";
+  };
+  const lum = (c: string) => {
+    const [r, g, b] = (c.match(/[\d.]+/g) ?? ["255", "255", "255"]).map(Number);
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  };
+
   const edges = (el: HTMLElement) => {
     const max = el.scrollWidth - el.clientWidth;
     el.classList.toggle("sx-start", el.scrollLeft > 4);
@@ -24,7 +38,7 @@
       if (!e.isIntersecting) continue;
       const el = e.target as HTMLElement;
       peek.unobserve(el);
-      if (reduce || el.scrollLeft > 4) continue;
+      if (reduce || el.scrollLeft > 4 || el.dataset.sxTouched) continue;
       setTimeout(() => {
         if (el.dataset.sxTouched) return;
         el.style.scrollSnapType = "none";
@@ -55,19 +69,24 @@
       host.appendChild(badge);
       badge.style.top = `${el.offsetTop + el.offsetHeight * 0.35}px`;
     }
-    // Setas (‹ ›) na borda: mostram que dá para ir para o lado e andam ~80% da largura a cada toque
+    // Setas (‹ ›): faixa na borda com esmaecido na cor do fundo (não cobre texto com "bolha"), seta pequena,
+    // some no começo/fim da lista; tocar anda ~80% da largura.
     const host = el.parentElement;
     const arrows: HTMLButtonElement[] = [];
-    if (host && el.offsetHeight >= 32) {
+    if (host && el.offsetHeight >= 28) {
       if (getComputedStyle(host).position === "static") host.style.position = "relative";
+      const bg = bgOf(el);
+      const dark = lum(bg) < 0.45;
       const small = el.offsetHeight < 70;
+      el.classList.add("sx-has-btn");
       for (const dir of [-1, 1] as const) {
         const b = document.createElement("button");
         b.type = "button";
-        b.className = `sx-btn ${dir < 0 ? "sx-prev" : "sx-next"}${small ? " sx-sm" : ""}`;
+        b.className = `sx-btn ${dir < 0 ? "sx-prev" : "sx-next"}${small ? " sx-sm" : ""}${dark ? " sx-dark" : ""}`;
+        b.style.setProperty("--sx-bg", bg);
         b.setAttribute("aria-label", dir < 0 ? "Ver anteriores" : "Ver mais");
         b.tabIndex = -1;
-        b.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="${dir < 0 ? "m15 18-6-6 6-6" : "m9 18 6-6-6-6"}"/></svg>`;
+        b.innerHTML = `<span class="sx-dot"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="${dir < 0 ? "m15 18-6-6 6-6" : "m9 18 6-6-6-6"}"/></svg></span>`;
         b.addEventListener("click", (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
@@ -80,11 +99,33 @@
       }
     }
     const place = () => {
-      const top = el.offsetTop + el.offsetHeight / 2;
-      for (const b of arrows) b.style.top = `${top}px`;
-      arrows[0]?.classList.toggle("sx-off", el.scrollLeft <= 4);
-      arrows[1]?.classList.toggle("sx-off", el.scrollLeft >= el.scrollWidth - el.clientWidth - 4);
+      if (!arrows.length || !host) return;
+      const right = host.clientWidth - (el.offsetLeft + el.offsetWidth);
+      // altura só da faixa dos itens (a lista pode ter folga embaixo/em cima que invade a seção vizinha)
+      const box = el.getBoundingClientRect();
+      let t = Infinity, bt = -Infinity;
+      for (const c of Array.from(el.children).slice(0, 6)) {
+        const r = c.getBoundingClientRect();
+        if (r.height) { t = Math.min(t, r.top); bt = Math.max(bt, r.bottom); }
+      }
+      if (!isFinite(t)) { t = box.top; bt = box.bottom; }
+      t = Math.max(t - 2, box.top); bt = Math.min(bt + 2, box.bottom);
+      for (const b of arrows) {
+        b.style.top = `${el.offsetTop + (t - box.top)}px`;
+        b.style.height = `${bt - t}px`;
+      }
+      arrows[0].style.left = `${Math.max(0, el.offsetLeft)}px`;
+      arrows[1].style.right = `${Math.max(0, right)}px`;
+      arrows[0].classList.toggle("sx-off", el.scrollLeft <= 4);
+      arrows[1].classList.toggle("sx-off", el.scrollLeft >= el.scrollWidth - el.clientWidth - 4);
     };
+    // item atual (subcategoria/aba ativa) no meio da lista, longe das setas
+    const cur = el.querySelector<HTMLElement>('[aria-current="page"], [aria-current="true"], [aria-selected="true"]');
+    if (cur) {
+      const r = cur.getBoundingClientRect(), box = el.getBoundingClientRect();
+      const delta = r.left - box.left - (box.width - r.width) / 2;
+      if (Math.abs(delta) > 8) { el.scrollLeft += delta; el.dataset.sxTouched = "1"; }
+    }
     place();
     addEventListener("resize", place, { passive: true });
     const touched = () => {
