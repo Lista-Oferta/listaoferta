@@ -34,7 +34,7 @@ if (db) {
 const isCoupons = (slug: string) => /^cupons-\d{4}-\d{2}-\d{2}$/.test(slug);
 const postHref = (p: { id: string; slug: string }, utm: string) => (isCoupons(p.slug) ? `/cupons?post=${p.id}&${utm}` : `/produto/${p.slug}?${utm}`);
 const utm = "utm_source=instagram&utm_medium=bio";
-const group = SOCIAL.find((s) => s.key === "facebook-group");
+const whatsapp = SOCIAL.find((s) => s.key === "whatsapp");
 const when = (d: string) => {
   const days = Math.floor((Date.now() - Date.parse(d)) / 86_400_000);
   return days <= 0 ? "hoje" : days === 1 ? "ontem" : `há ${days} dias`;
@@ -58,7 +58,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=300, s
         <a href={`/?${utm}`} class="press rounded-full bg-accent-500 px-4 py-2 font-bold text-brand-900">Ofertas do dia</a>
         <a href={`/cupons?${utm}`} class="press rounded-full border border-white/25 px-4 py-2 font-semibold">Cupons</a>
         <a href={`/?secao=tecnologia&${utm}#destaques`} class="press rounded-full border-2 border-[#c44400] bg-[#c44400] px-4 py-2 font-semibold">Ofertas KaBuM!</a>
-        {group && <a href={group.url} target="_blank" rel="noopener" class="press rounded-full border border-white/25 px-4 py-2 font-semibold">Grupo no Facebook</a>}
+        {whatsapp && <a href={whatsapp.url} target="_blank" rel="noopener" class="press rounded-full border border-white/25 px-4 py-2 font-semibold">Canal no WhatsApp</a>}
       </nav>
     </div>
   </section>
