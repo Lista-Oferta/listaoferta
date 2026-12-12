@@ -1,0 +1,82 @@
+---
+/**
+ * Dica de "arraste para o lado" no celular, para qualquer lista com rolagem horizontal (overflow-x auto/scroll):
+ * esmaecido na borda que ainda tem conteúdo (classe .swipe-x + .sx-start/.sx-end), uma "espiadinha" (anda e volta)
+ * na 1ª vez que aparece e um selo "Arraste" nas fileiras de cards (listas com scroll-snap). Some depois que a pessoa rola.
+ * Só em telas < 768 px; respeita "reduzir movimento". Incluído uma vez em Base.astro.
+ */
+---
+
+<script>
+  const mq = matchMedia("(max-width: 767px)");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const seen = new WeakSet<HTMLElement>();
+
+  const edges = (el: HTMLElement) => {
+    const max = el.scrollWidth - el.clientWidth;
+    el.classList.toggle("sx-start", el.scrollLeft > 4);
+    el.classList.toggle("sx-end", el.scrollLeft < max - 4);
+  };
+
+  const peek = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      const el = e.target as HTMLElement;
+      peek.unobserve(el);
+      if (reduce || el.scrollLeft > 4) continue;
+      setTimeout(() => {
+        if (el.dataset.sxTouched) return;
+        el.style.scrollSnapType = "none";
+        el.scrollTo({ left: 56, behavior: "smooth" });
+        setTimeout(() => {
+          el.scrollTo({ left: 0, behavior: "smooth" });
+          setTimeout(() => { el.style.scrollSnapType = ""; }, 450);
+        }, 650);
+      }, 350);
+    }
+  }, { threshold: 0.6 });
+
+  const setup = (el: HTMLElement) => {
+    if (seen.has(el)) return;
+    if (el.scrollWidth - el.clientWidth < 24 || el.clientWidth < 120) return;
+    seen.add(el);
+    el.classList.add("swipe-x");
+    edges(el);
+    const cards = getComputedStyle(el).scrollSnapType.startsWith("x") && el.children.length > 2 && el.offsetHeight >= 90 && !el.closest("header");
+    let badge: HTMLElement | null = null;
+    if (cards && el.parentElement) {
+      badge = document.createElement("span");
+      badge.className = "sx-badge";
+      badge.setAttribute("aria-hidden", "true");
+      badge.innerHTML = 'Arraste <span class="sx-arrow">→</span>';
+      const host = el.parentElement;
+      if (getComputedStyle(host).position === "static") host.style.position = "relative";
+      host.appendChild(badge);
+      badge.style.top = `${el.offsetTop + el.offsetHeight * 0.35}px`;
+    }
+    const touched = () => {
+      el.dataset.sxTouched = "1";
+      badge?.classList.add("sx-hide");
+    };
+    el.addEventListener("scroll", () => { edges(el); if (el.scrollLeft > 70) touched(); }, { passive: true });
+    el.addEventListener("touchstart", touched, { passive: true, once: true });
+    peek.observe(el);
+  };
+
+  const scan = () => {
+    if (!mq.matches) return;
+    for (const el of document.querySelectorAll<HTMLElement>('[class*="overflow-x-auto"], [class*="overflow-x-scroll"], [data-swipe]')) {
+      if (seen.has(el)) continue;
+      const ox = getComputedStyle(el).overflowX;
+      if (ox === "auto" || ox === "scroll") setup(el);
+    }
+  };
+
+  const start = () => {
+    scan();
+    // painéis que aparecem depois (abas, botões de filtro): procura de novo após cliques
+    document.addEventListener("click", () => setTimeout(scan, 80), { passive: true });
+    addEventListener("resize", () => setTimeout(scan, 200), { passive: true });
+  };
+  if (document.readyState === "complete") start(); else addEventListener("load", start, { once: true });
+</script>
