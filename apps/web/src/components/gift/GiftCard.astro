@@ -1,0 +1,36 @@
+---
+/** Card leve do guia de presentes (/blog/natal): <img> direta (o guia só traz produto com foto real). data-* alimentam o "mini game". */
+import type { ProductDoc } from "@listaoferta/search";
+import { formatPrice } from "../../lib/format";
+import { gaItemFromDoc } from "../../lib/ga";
+
+interface Props {
+  product: ProductDoc;
+  idea?: string;
+  persona?: string;
+  /** selo da regra do blog: "barato" = mais em conta, "completo" = mais completo */
+  tag?: "barato" | "completo" | null;
+}
+const { product: p, idea, persona, tag } = Astro.props;
+const stores = p.stores?.length ?? 1;
+const discount = p.discountPct && p.discountPct >= 5 ? Math.round(p.discountPct) : 0;
+---
+
+<a href={`/produto/${p.slug}`} class="gift-card lift group relative flex h-full flex-col overflow-hidden rounded-2xl bg-white text-brand-900 shadow-sm ring-1 ring-black/5"
+  data-ga-item={JSON.stringify(gaItemFromDoc(p))} data-price={String(p.minPrice ?? 0)} data-idea={idea} data-persona={persona} data-id={p.id}>
+  <span class="relative flex aspect-square items-center justify-center bg-paper p-3">
+    <img src={p.imageUrl} alt="" width="180" height="180" loading="lazy" decoding="async" class="zoom-img h-full w-full object-contain" />
+    <span class="absolute left-2 top-2 flex flex-col items-start gap-1" data-tags>
+      {tag === "barato" && <span class="rounded-md bg-[#1f8a4c] px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">Mais em conta</span>}
+      {tag === "completo" && <span class="rounded-md bg-brand-900 px-1.5 py-0.5 text-[10px] font-bold uppercase text-white">Mais completo</span>}
+      {discount > 0 && <span class="rounded-md bg-accent-500 px-1.5 py-0.5 text-[11px] font-bold">-{discount}%</span>}
+    </span>
+  </span>
+  <span class="flex flex-1 flex-col p-2.5">
+    <span class="line-clamp-2 text-[13px] font-medium leading-snug">{p.title}</span>
+    <span class="mt-auto pt-1.5">
+      <span class="block text-[11px] text-muted">{stores > 1 ? `menor preço em ${stores} lojas` : "a partir de"}</span>
+      <span class="tnum font-display text-base font-bold">{formatPrice(p.minPrice)}</span>
+    </span>
+  </span>
+</a>
