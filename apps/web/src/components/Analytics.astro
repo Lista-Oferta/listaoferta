@@ -84,6 +84,7 @@ const GTM_ID = "GTM-5XHSZGPJ";
       lo_store: p.store || null,
       lo_search_term: p.search_term || null,
       lo_link_type: p.link_type || null,
+      lo_cta_position: p.cta_position || null,
       lo_page_type: pageType,
     });
   };
@@ -153,6 +154,15 @@ const GTM_ID = "GTM-5XHSZGPJ";
           item_id: it.item_id,
           item_name: it.item_name,
           link_type: go.getAttribute("href").split("/")[2] === "c" ? "cupom" : "oferta",
+          // qual botão levou à loja (mede as mudanças de layout): data-ga-pos > posição conhecida > lista > página
+          cta_position:
+            go.getAttribute("data-ga-pos") ||
+            (go.hasAttribute("data-main-cta") ? "botao_principal"
+              : go.closest("[data-buybar]") ? "barra_fixa"
+              : go.closest("[data-offers]") ? "comparar_lojas"
+              : go.closest("[data-coupon]") ? "cupom"
+              : listOf(go) ? "lista"
+              : pageType),
           items: it.item_id ? [Object.assign({}, it, { price, affiliation: store })] : undefined,
         });
         return;
