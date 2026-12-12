@@ -121,6 +121,29 @@ export function parseSearchParams(url: URL): SearchParams {
   };
 }
 
+/**
+ * Faixa de preço escrita na busca ("presentes até 50 reais", "fone abaixo de R$ 200", "tv acima de 3000"):
+ * devolve o termo sem ela e os limites, para a página redirecionar com preco_min/preco_max (filtro removível).
+ */
+export function priceIntent(q: string): { q: string; min?: number; max?: number } | null {
+  const num = (v: string) => Number(v.replace(/\./g, "").replace(",", "."));
+  const money = String.raw`(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2})?\s*(?:reais|real|r\$)?`;
+  const rules: { re: RegExp; set: (m: RegExpMatchArray) => { min?: number; max?: number } }[] = [
+    { re: new RegExp(String.raw`\b(?:entre|de)\s+${money}\s+(?:e|a|até|ate)\s+${money}`, "i"), set: (m) => ({ min: num(m[1]!), max: num(m[2]!) }) },
+    { re: new RegExp(String.raw`\b(?:até|ate|abaixo de|menos de|por até|por ate|no máximo|no maximo)\s+${money}`, "i"), set: (m) => ({ max: num(m[1]!) }) },
+    { re: new RegExp(String.raw`\b(?:acima de|mais de|a partir de)\s+${money}`, "i"), set: (m) => ({ min: num(m[1]!) }) },
+  ];
+  for (const r of rules) {
+    const m = q.match(r.re);
+    if (!m) continue;
+    const lim = r.set(m);
+    if (Object.values(lim).some((v) => !(v! > 0) || v! > 1_000_000)) return null;
+    const rest = q.replace(m[0], " ").replace(/\s+/g, " ").trim();
+    return { q: rest, ...lim };
+  }
+  return null;
+}
+
 /** Há algum filtro além da categoria/ordem? (páginas filtradas ficam fora do índice do Google) */
 export function hasActiveFilters(p: SearchParams, ignore?: FacetKey) {
   return (
@@ -176,7 +199,22 @@ export async function searchProducts(p: SearchParams): Promise<SearchResult | nu
   if (error) ({ data, error } = await call()); // uma nova tentativa
   if (error) throw new Error(`search_products: ${error.message || error.code}`);
 
-  const r = data as unknown as RpcSearchResult;
+  let r = data as unknown as RpcSearchResult;
+  let relaxed: string | undefined;
+  // Sem resultado e sem filtros: tira as palavras do fim ("notebook para estudar" → "notebook"), até 3 tentativas
+  if ((r.total ?? 0) === 0 && p.page === 1 && !hasActiveFilters(p)) {
+    const words = p.q.split(/\s+/).filter(Boolean);
+    for (let n = words.length - 1; n >= 1 && words.length - n <= 3; n--) {
+      const kept = words.slice(0, n);
+      while (kept.length > 1 && /^(para|pra|de|da|do|das|dos|com|sem|e|ou|a|o|em|no|na)$/i.test(kept[kept.length - 1]!)) kept.pop();
+      const q2 = kept.join(" ");
+      if (q2.replace(/[^\p{L}\p{N}]/gu, "").length < 2) break;
+      const again = await db.rpc("search_products", { p_q: q2, p_brands: [], p_stores: [], p_categories: [], p_min_price: null, p_max_price: null,
+        p_sort: p.sort, p_page: 1, p_page_size: PAGE_SIZE, p_attrs: {}, p_min_discount: null, p_with_coupon: false } as never);
+      const r2 = again.data as unknown as RpcSearchResult | null;
+      if (!again.error && r2 && (r2.total ?? 0) > 0) { r = r2; relaxed = r2.corrected || q2; break; }
+    }
+  }
   const pr = r.facets?.price;
   return {
     hits: r.hits ?? [],
@@ -194,7 +232,7 @@ export async function searchProducts(p: SearchParams): Promise<SearchResult | nu
         ? { min: Number(pr.min), max: Number(pr.max), p25: Number(pr.p25), p50: Number(pr.p50), p75: Number(pr.p75) }
         : null,
     processingTimeMs: Date.now() - started,
-    corrected: r.corrected && normalize(r.corrected) !== normalize(p.q) ? r.corrected : undefined,
+    corrected: relaxed ?? (r.corrected && normalize(r.corrected) !== normalize(p.q) ? r.corrected : undefined),
   };
 }
 

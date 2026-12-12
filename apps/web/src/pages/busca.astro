@@ -2,12 +2,31 @@
 import Base from "../layouts/Base.astro";
 import SearchListing from "../components/SearchListing.astro";
 import { waitUntil } from "cloudflare:workers";
-import { hasActiveFilters, parseSearchParams, searchProducts } from "../lib/search";
+import { hasActiveFilters, parseSearchParams, priceIntent, searchProducts } from "../lib/search";
+import { isChristmasSeason } from "../lib/seasonal";
 import { serviceDb } from "../lib/db";
 import { toJsonLd } from "../lib/jsonld";
 import { collectionLd, productItems } from "../lib/schema";
 
 const params = parseSearchParams(Astro.url);
+
+// Intenções que não são produto: cupom → página de cupons; faixa de preço escrita → filtro de preço (removível)
+const nq = params.q.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+if (/^(cupo(m|ns)|codigo|codigos)( de desconto| promocional| promocionais)?( (de )?hoje)?$/.test(nq)) {
+  return Astro.redirect("/cupons", 302);
+}
+if (params.q && params.minPrice === undefined && params.maxPrice === undefined) {
+  const pi = priceIntent(params.q);
+  if (pi && pi.q) {
+    const u = new URL(Astro.url);
+    u.searchParams.set("q", pi.q);
+    if (pi.min) u.searchParams.set("preco_min", String(pi.min));
+    if (pi.max) u.searchParams.set("preco_max", String(pi.max));
+    u.searchParams.delete("pagina");
+    return Astro.redirect(u.pathname + u.search, 302);
+  }
+}
+const giftIntent = isChristmasSeason() && /\b(presentes?|natal|amigo secreto|amigo oculto|lembrancinhas?)\b/.test(nq);
 let result: Awaited<ReturnType<typeof searchProducts>> = null;
 let error = false;
 try {
@@ -21,7 +40,7 @@ const filtered =
   hasActiveFilters(params) || params.sort !== "relevancia" || params.page > 1;
 
 // Registro da busca (só o termo e o total; alimenta "buscas em alta" e "buscas sem resultado")
-if (result && params.q && !filtered) {
+if (result && params.q && !filtered && !params.q.includes("{")) {
   const db = serviceDb();
   if (db) waitUntil(Promise.resolve(db.from("search_log").insert({ q: params.q.slice(0, 80), results: result.totalHits })).then(() => undefined, () => undefined));
 }
@@ -53,6 +72,13 @@ if (error) Astro.response.headers.set("Cache-Control", "no-store");
     </div>
   </section>
   <div class="mx-auto max-w-7xl px-4 py-6">
+    {giftIntent && (
+      <a href="/blog/natal#quiz" class="press mb-5 flex items-center gap-3 rounded-2xl bg-[#0a2a5e] p-4 text-white shadow-sm hover:bg-[#0d3270]">
+        <span class="text-3xl" aria-hidden="true">🎁</span>
+        <span class="flex-1"><span class="block font-display font-extrabold">Procurando presente de Natal?</span><span class="block text-sm text-brand-100">Descubra o presente ideal em 3 toques no nosso guia, com ideias para cada pessoa.</span></span>
+        <span class="shrink-0 rounded-xl bg-accent-500 px-3 py-2 text-sm font-bold text-brand-900">Ver guia →</span>
+      </a>
+    )}
     <SearchListing params={params} result={result} error={error} action="/busca" />
   </div>
 </Base>

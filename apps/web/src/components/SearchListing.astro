@@ -341,7 +341,15 @@ const SHOW = 8;
         </div>
 
         {result.hits.length === 0 ? (
-          <p class="py-16 text-center text-muted">Nenhum produto encontrado. Tente outros termos ou remova filtros.</p>
+          <div class="py-14 text-center">
+            <p class="text-muted">Nenhum produto encontrado. Tente outros termos ou remova filtros.</p>
+            <p class="mt-4 flex flex-wrap justify-center gap-2 text-sm">
+              <a href="/" class="rounded-full border border-brand-100 px-4 py-2 font-semibold text-brand-900 hover:border-brand-600">Ofertas do dia</a>
+              <a href="/cupons" class="rounded-full border border-brand-100 px-4 py-2 font-semibold text-brand-900 hover:border-brand-600">Cupons de desconto</a>
+              <a href="/ofertas-com-cupom" class="rounded-full border border-brand-100 px-4 py-2 font-semibold text-brand-900 hover:border-brand-600">Ofertas com cupom</a>
+              <a href="/blog" class="rounded-full border border-brand-100 px-4 py-2 font-semibold text-brand-900 hover:border-brand-600">Dicas no blog</a>
+            </p>
+          </div>
         ) : (
           <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-ga-list={gaList}>
             {result.hits.map((p) => <ProductCard product={p} />)}
