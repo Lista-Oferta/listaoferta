@@ -5,6 +5,7 @@ import CookieConsent from "../components/CookieConsent.astro";
 import Analytics from "../components/Analytics.astro";
 import SearchBox from "../components/SearchBox";
 import Carousel from "../components/Carousel.astro";
+import SwipeHint from "../components/SwipeHint.astro";
 import { categoryUrl, getMenuCategories } from "../lib/catalog";
 import { FEATURED_BRANDS, curateMenu } from "../lib/menu";
 import { logoCardBg, logoFit } from "../lib/logos";
@@ -385,5 +386,6 @@ const currentCat = categories.some((c) => c.slug === firstSegment) ? firstSegmen
         update();
       });
     </script>
+    <SwipeHint />
   </body>
 </html>
