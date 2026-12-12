@@ -21,6 +21,22 @@ interface Popular {
 type Item = { id: string; href: string; label: string };
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+/** Respostas já recebidas nesta página (apagar e voltar a digitar não consulta de novo). */
+const CACHE = new Map<string, Suggest>();
+
+/** Atalhos que não precisam do banco: cupons e, até 25/12, o guia de presentes. */
+function shortcuts(t: string): { label: string; href: string }[] {
+  const f = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const out: { label: string; href: string }[] = [];
+  if (/^(cup|codigo|desconto)/.test(f)) {
+    out.push({ label: "Cupons de desconto de hoje", href: "/cupons" }, { label: "Ofertas com cupom", href: "/ofertas-com-cupom" });
+  }
+  const d = new Date();
+  if (d.getMonth() === 11 && d.getDate() <= 25 && /\b(presen|natal|amigo (secreto|oculto)|lembrancinha)/.test(f)) {
+    out.push({ label: "Guia de presentes de Natal: descubra o presente ideal", href: "/blog/natal#quiz" });
+  }
+  return out;
+}
 const RECENT_KEY = "lo:recent";
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -94,6 +110,9 @@ export default function SearchBox({
   const boxRef = useRef<HTMLDivElement>(null);
   const term = q.trim();
   const typing = term.length >= 2;
+  // chave única para "PS5", "ps5" e "ps5  ": mais acertos no cache da borda e no do navegador
+  const key = term.toLowerCase().replace(/\s+/g, " ");
+  const quick = useMemo(() => (typing ? shortcuts(term) : []), [term, typing]);
 
   useEffect(() => setRecent(loadRecent()), [open]);
 
@@ -102,15 +121,25 @@ export default function SearchBox({
       setData({});
       return;
     }
+    const hit = CACHE.get(key);
+    if (hit) {
+      setData(hit);
+      setActive(-1);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     const t = setTimeout(async () => {
       abortRef.current?.abort();
       const ctrl = new AbortController();
       abortRef.current = ctrl;
       try {
-        const res = await fetch(`/api/suggest?q=${encodeURIComponent(term)}`, { signal: ctrl.signal });
+        const res = await fetch(`/api/suggest?q=${encodeURIComponent(key)}`, { signal: ctrl.signal });
         if (res.ok) {
-          setData(await res.json());
+          const json = (await res.json()) as Suggest;
+          if (CACHE.size > 60) CACHE.delete(CACHE.keys().next().value!);
+          CACHE.set(key, json);
+          setData(json);
           setActive(-1);
         }
       } catch {
@@ -118,9 +147,9 @@ export default function SearchBox({
       } finally {
         if (!ctrl.signal.aborted) setLoading(false);
       }
-    }, 150);
+    }, 200);
     return () => clearTimeout(t);
-  }, [term, typing]);
+  }, [key, typing]);
 
   // Fecha ao clicar fora
   useEffect(() => {
@@ -140,13 +169,14 @@ export default function SearchBox({
       popular.forEach((c, i) => out.push({ id: `p${i}`, href: `/${c.path}`, label: c.name }));
       return out;
     }
+    quick.forEach((k, i) => out.push({ id: `k${i}`, href: k.href, label: k.label }));
     (data.terms ?? []).forEach((t, i) => out.push({ id: `t${i}`, href: `/busca?q=${encodeURIComponent(t)}`, label: t }));
     (data.categories ?? []).forEach((c, i) => out.push({ id: `c${i}`, href: `/${c.path}`, label: c.name }));
     (data.brands ?? []).forEach((b, i) => out.push({ id: `b${i}`, href: `/busca?marca=${encodeURIComponent(b.name)}`, label: b.name }));
     (data.stores ?? []).forEach((s, i) => out.push({ id: `s${i}`, href: `/loja/${s.slug}`, label: s.name }));
     (data.products ?? []).forEach((p, i) => out.push({ id: `x${i}`, href: `/produto/${p.slug}`, label: p.title }));
     return out;
-  }, [typing, data, recent, popular, trending]);
+  }, [typing, data, recent, popular, trending, quick]);
   const idx = (id: string) => items.findIndex((it) => it.id === id);
   const optId = (id: string) => `${listId}-${id}`;
   const isActive = (id: string) => active >= 0 && items[active]?.id === id;
@@ -175,7 +205,7 @@ export default function SearchBox({
     }
   }
 
-  const hasResults = typing && ((data.terms?.length ?? 0) + (data.categories?.length ?? 0) + (data.brands?.length ?? 0) + (data.stores?.length ?? 0) + (data.products?.length ?? 0)) > 0;
+  const hasResults = typing && (quick.length + (data.terms?.length ?? 0) + (data.categories?.length ?? 0) + (data.brands?.length ?? 0) + (data.stores?.length ?? 0) + (data.products?.length ?? 0)) > 0;
   const showPanel = open && (typing ? hasResults || !loading : recent.length > 0 || popular.length > 0 || trending.length > 0);
 
   const row = (id: string, children: React.ReactNode, href: string, label?: string, cls = "") => (
@@ -299,6 +329,12 @@ export default function SearchBox({
               {data.corrected && <p className="border-b border-brand-50 px-4 py-2 text-xs text-muted">Mostrando sugestões para <strong className="text-brand-900">{data.corrected}</strong></p>}
               <div className="grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
                 <div className="border-brand-50 p-2 md:border-r">
+                  {quick.length > 0 && (
+                    <>
+                      {title("Atalhos")}
+                      <ul>{quick.map((k, i) => row(`k${i}`, <>{icon("M13 2 4 14h7l-1 8 9-12h-7z")}<span className="flex-1 font-semibold text-brand-900">{k.label}</span></>, k.href))}</ul>
+                    </>
+                  )}
                   {(data.terms?.length ?? 0) > 0 && (
                     <>
                       {title("Sugestões")}
