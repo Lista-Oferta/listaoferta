@@ -125,7 +125,19 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return secure(new Response("Páginas de produto e busca não disponíveis para robôs de IA. Veja as categorias e o blog.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex, nofollow" } }));
   }
   if (context.request.method === "GET" && isBotFilterCrawl(context.request, url)) {
-    return secure(new Response("Filtros não disponíveis para robôs.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "public, max-age=3600" } }));
+    // Em vez de 403 (o Google marca como erro e perde confiança no site), 301 para a mesma página sem os filtros:
+    // ele consolida o sinal na página canônica e não toca no banco. /cupons?loja=x tem página própria: /loja/x.
+    const loja = url.pathname === "/cupons" ? url.searchParams.get("loja") : null;
+    const to = new URL(url.toString());
+    if (loja && /^[a-z0-9-]+$/.test(loja)) {
+      to.pathname = `/loja/${loja}`;
+      to.search = "";
+    } else {
+      for (const k of [...to.searchParams.keys()]) if (!BOT_PARAMS.has(k)) to.searchParams.delete(k);
+      if (Number(to.searchParams.get("pagina") ?? 1) > 20) to.searchParams.delete("pagina");
+    }
+    const res = new Response(null, { status: 301, headers: { Location: to.pathname + to.search, "Cache-Control": "public, max-age=86400" } });
+    return secure(res);
   }
 
   const cache = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;

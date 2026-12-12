@@ -71,8 +71,11 @@ if (!data) {
   const { data: red } = await db.from("product_redirects").select("products(slug)").eq("slug", Astro.params.slug!).maybeSingle();
   const to = (red as { products?: { slug: string } } | null)?.products?.slug;
   if (to) return Astro.redirect(`/produto/${to}`, 301);
-  // produto retirado do catálogo (sem oferta há 7 dias): 301 para a categoria
-  const { data: gone } = await db.from("product_gone").select("category_path").eq("slug", Astro.params.slug!).maybeSingle();
+  // produto retirado do catálogo (sem oferta há 7 dias): 301 para o produto vivo mais parecido (calculado em lotes
+  // pelo pg_cron em product_gone.target_slug); sem parecido, para a categoria. Para o Google, 301 para um produto
+  // equivalente preserva a posição; para a categoria costuma virar "soft 404".
+  const { data: gone } = await db.from("product_gone").select("category_path, target_slug").eq("slug", Astro.params.slug!).maybeSingle();
+  if (gone?.target_slug) return Astro.redirect(`/produto/${gone.target_slug}`, 301);
   if (gone) return Astro.redirect(gone.category_path ? `/${gone.category_path}` : "/", 301);
   // produto antigo sem registro (apagado antes do product_gone): 301 para a home, em vez de 404
   return Astro.redirect("/", 301);
