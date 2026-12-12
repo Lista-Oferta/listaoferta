@@ -1,6 +1,6 @@
 ---
 /**
- * Árvore de Natal de luzes em espiral (canvas): duas fitas de luz girando em 3D, estrela pulsando e brilhos caindo.
+ * Árvore de Natal de luzes em espiral (canvas): duas fitas de luz girando em 3D, estrela pulsando.
  * Gira mais rápido com o ponteiro por perto. Pausa fora da tela e com a aba oculta; parada com "reduzir movimento".
  * Só decorativa (aria-hidden). Usada no topo da home e do guia de Natal (/blog/natal).
  */
@@ -32,7 +32,6 @@ const { class: cls = "" } = Astro.props;
     if (!ctx) continue;
     const gold = sprite("#ffd35a"), colors = ["#ff3b3b", "#35f08a", "#3aa8ff", "#ff4fd8", "#ffd35a"].map((c) => sprite(c));
     const N = 170;
-    const snow = Array.from({ length: 26 }, () => ({ x: Math.random(), y: Math.random(), v: 0.0006 + Math.random() * 0.0012, s: 0.6 + Math.random() * 1.4 }));
     let W = 0, H = 0, dpr = 1, rot = 0, speed = 0.5, target = 0.5, t0 = performance.now(), running = false, visible = true;
 
     const resize = () => {
@@ -98,13 +97,6 @@ const { class: cls = "" } = Astro.props;
       }
       ctx.globalAlpha = 1;
 
-      // brilhos caindo
-      for (const f of snow) {
-        if (!reduce) { f.y += f.v * dt; if (f.y > 1) { f.y = 0; f.x = Math.random(); } }
-        ctx.globalAlpha = 0.5;
-        ctx.drawImage(colors[2]!, f.x * W - f.s * 3, f.y * H - f.s * 3, f.s * 6, f.s * 6);
-      }
-      ctx.globalAlpha = 1;
       star(cx, top - 4, starR * (1 + Math.sin(now / 400) * 0.08), Math.sin(now / 1200) * 0.15);
       ctx.globalCompositeOperation = "source-over";
     };
