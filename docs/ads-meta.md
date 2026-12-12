@@ -87,6 +87,38 @@ Começamos em Tráfego (visualizações da página de destino), mas isso faz a M
 - **Imagens junto do Reel:** a Meta não divide o orçamento igualmente, joga a verba no anúncio que vai melhor, e imagem costuma ter clique mais barato no Feed.
 - **Home com faixa de Natal** (em vez de página separada ou só enfeite): faixa "🎄 Presentes de Natal" logo abaixo do topo, com ~8 produtos de presente das lojas foco e link para o post de Natal do blog, saindo sozinha depois de 25/12. Quem vem do anúncio de Natal encontra o que foi prometido; quem vem do anúncio das marcas continua vendo a home de economia. Página separada daria trabalho, dividiria o SEO e só serviria ao tráfego pago.
 
+## Revisão do setup (12/12/2026)
+
+Revisão feita com a skill de ads (guias da Meta atualizados em 11/12/2026), lendo campanha, conjunto, os 4 anúncios e o Gerenciador de Eventos. Outras skills de Meta Ads encontradas (kelpi-ai/meta-ads-skills, claude-ads) têm menos de 100 instalações: não usadas.
+
+**Obs.:** nos Reels (post existente) o texto do anúncio é a **legenda do post** do Instagram; os textos dos Reels listados acima eram da versão com upload. As legendas dizem "👉 Link na bio" (no anúncio há botão); para mudar, editar a legenda no próprio Instagram (ex.: "👉 Toque em Ver detalhes").
+
+**Pontos de atenção**
+
+1. **Pouco Lead no pixel:** de 14/11 a 11/12 o pixel recebeu 113 PageView, 12 ViewContent e **1 Lead**. A Meta quer ~50 conversões/semana para sair do aprendizado. Normal para pixel novo que só dispara com consentimento de marketing (LGPD). Esperar "Aprendizagem limitada" no começo. **Plano B:** se após 4–5 dias a entrega estiver fraca, trocar o evento do conjunto para **ViewContent** (mais volume) e seguir medindo `ir_para_loja` no GA4.
+2. **Verificação do anunciante pendente:** aviso no conjunto ("Faça a verificação obrigatória para que seus anúncios nunca sejam pausados"). Só o dono pode fazer (ver passo a passo abaixo).
+3. **Padrões que a Meta liga sozinha (desligados em 12/12):** "Anúncios com vários anunciantes" (nos 4; num comparador, pôr nosso anúncio ao lado do das lojas faz a pessoa pular o ListaOferta) e "Permitir a rolagem automática no seu site" (nas imagens; a Meta rola a página de destino e pode pular o topo). **Conferir de novo em todo anúncio novo ou duplicado.**
+
+**Conferido e certo:** objetivo Leads com evento Lead no site; público amplo Brasil com Advantage+; orçamento no conjunto, lance "Volume mais alto", sem meta de custo; aprimoramentos de IA desligados (só "Comentários relevantes"); "navegação de produtos"/destinos personalizados ausentes e "Links de site" desativado; UTM nos 4; botão "Ver detalhes"; formatos variados (2 imagens + 2 Reels); teste A/B desligado (sem volume para ler).
+
+**Revisar em 5–7 dias (com dados):**
+- Desempenho por **posicionamento** (o Advantage+ inclui Threads e Audience Network): excluir os que não geram Lead. Não excluir antes de ter dados.
+- Frequência (prospecção: até 2,5 tranquilo, 2,5–4 atenção, acima de 4 trocar criativo), CTR caindo 20%+ em 7 dias = cansaço.
+- Testar no celular: abrir a prévia pelo navegador do Instagram, ver se o site carrega, se a barra de cookies não atrapalha a 1ª tela e se o `ir_para_loja` chega ao GA4.
+- Nota da campanha 93 com sugestão de "+8 aprimoramentos": continuam desligados por decisão do dono; só testar depois, isolado.
+
+**Dados que faltaram na revisão:** `ir_para_loja` por dia no GA4, taxa de aceite dos cookies de marketing, meta de custo por Lead, e se o domínio está verificado no Business Manager.
+
+### Como fazer a verificação do anunciante
+
+1. No Gerenciador de Anúncios, abrir o conjunto de anúncios → seção **Transparência dos anúncios** → **Verificar agora**.
+2. Na janela "Tarefas": **Fazer verificação individual ou de uma organização** → **Iniciar verificação**.
+3. Escolher:
+   - **Individual:** foto de documento oficial com foto (RG ou CNH) da pessoa que administra a conta; ou
+   - **Organização:** dados da empresa (razão social, CNPJ, endereço etc.), de preferência iguais aos do cartão CNPJ.
+4. Indicar quem é o **anunciante** (ListaOferta) e o **pagador** (quem paga os anúncios); o nome aparece na Biblioteca de Anúncios da Meta.
+5. Aguardar a análise (a Meta diz que leva poucos minutos para enviar; a aprovação pode demorar mais). Fazer antes de publicar a campanha, para ela não ser pausada no meio.
+
 ## Regras para todo anúncio
 
 - **Textos de defesa obrigatórios**: preço → "Oferta válida enquanto durarem os estoques."; cupom → "Sujeito a disponibilidade do lote de cupons." (nunca mostrar código de cupom no anúncio).
