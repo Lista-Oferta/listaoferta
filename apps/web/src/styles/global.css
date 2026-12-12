@@ -261,19 +261,26 @@ h1, h2, h3, .font-display {
   header.site-header.is-hidden { transform: translateY(-100%); }
 }
 
-/* Setas das listas que rolam para o lado no celular (SwipeHint.astro) */
+/* Setas das listas que rolam para o lado no celular (SwipeHint.astro): faixa com esmaecido na cor do fundo */
 .sx-btn {
-  position: absolute; z-index: 6; display: flex; align-items: center; justify-content: center;
-  width: 2.25rem; height: 2.25rem; margin-top: -1.125rem; border-radius: 9999px;
-  background: rgb(255 255 255 / .96); color: var(--color-brand-900, #0b1f3a);
-  box-shadow: 0 4px 14px rgb(11 31 58 / .22), 0 0 0 1px rgb(11 31 58 / .08);
-  transition: opacity .2s ease, transform .2s ease;
+  position: absolute; z-index: 6; display: flex; align-items: center; width: 2.75rem; padding: 0;
+  color: var(--color-brand-900, #0b1f3a); transition: opacity .2s ease;
 }
-.sx-btn.sx-sm { width: 1.75rem; height: 1.75rem; margin-top: -.875rem; }
-.sx-btn.sx-sm svg { width: 15px; height: 15px; }
-.sx-next { right: .25rem; animation: sx-nudge 1.4s ease-in-out 3; }
-.sx-prev { left: .25rem; }
-.sx-btn.sx-off { opacity: 0; pointer-events: none; transform: scale(.8); }
-.sx-btn:active { transform: scale(.92); }
+.sx-next { justify-content: flex-end; padding-right: 2px; background: linear-gradient(to right, transparent, var(--sx-bg) 60%); }
+.sx-prev { justify-content: flex-start; padding-left: 2px; background: linear-gradient(to left, transparent, var(--sx-bg) 60%); }
+.sx-dot {
+  display: flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border-radius: 9999px;
+  background: #fff; box-shadow: 0 2px 8px rgb(11 31 58 / .18), 0 0 0 1px rgb(11 31 58 / .1);
+}
+.sx-sm { width: 2.25rem; }
+.sx-sm .sx-dot { width: 1.375rem; height: 1.375rem; }
+.sx-sm .sx-dot svg { width: 12px; height: 12px; }
+.sx-dark { color: #fff; }
+.sx-dark .sx-dot { background: rgb(255 255 255 / .16); box-shadow: 0 0 0 1px rgb(255 255 255 / .3); }
+.sx-next .sx-dot { animation: sx-nudge 1.4s ease-in-out 3; }
+.sx-btn.sx-off { opacity: 0; pointer-events: none; }
+.sx-btn:active .sx-dot { transform: scale(.9); }
+/* com setas, o esmaecido da própria lista sai (a faixa já faz esse papel) */
+.swipe-x.sx-has-btn { -webkit-mask-image: none !important; mask-image: none !important; }
 @media (min-width: 768px) { .sx-btn { display: none; } }
-@media (prefers-reduced-motion: reduce) { .sx-next { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sx-next .sx-dot { animation: none; } }
