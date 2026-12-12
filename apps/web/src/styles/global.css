@@ -249,3 +249,14 @@ h1, h2, h3, .font-display {
 @keyframes sx-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(4px); } }
 @media (min-width: 768px) { .sx-badge { display: none; } }
 @media (prefers-reduced-motion: reduce) { .sx-badge .sx-arrow { animation: none; } }
+
+/* Barra de compra do produto no celular (produto/[slug].astro): escondida até o botão principal sair da tela */
+.buybar { transform: translateY(110%); transition: transform .25s ease; }
+.buybar.is-on { transform: none; }
+@media (prefers-reduced-motion: reduce) { .buybar { transition: none; } }
+
+/* Cabeçalho do celular some ao rolar para baixo e volta ao rolar para cima (Base.astro) */
+@media (max-width: 767px) {
+  header.site-header { transition: transform .25s ease; }
+  header.site-header.is-hidden { transform: translateY(-100%); }
+}

@@ -299,7 +299,10 @@ const calendar = [
     // barra fixa logo abaixo do cabeçalho do site
     const header = document.querySelector<HTMLElement>("body > header, header.sticky");
     const bar = root.querySelector<HTMLElement>("[data-gbar]");
-    const setTop = () => { if (bar) bar.style.top = `${header?.offsetHeight ?? 0}px`; };
+    let headerHidden = false;
+    const setTop = () => { if (bar) bar.style.top = `${headerHidden ? 0 : header?.offsetHeight ?? 0}px`; };
+    if (bar) bar.style.transition = "top .25s ease";
+    document.addEventListener("lo:header", (e) => { headerHidden = (e as CustomEvent<{ hidden: boolean }>).detail.hidden; setTop(); });
     setTop(); addEventListener("resize", setTop);
 
     // abas por persona

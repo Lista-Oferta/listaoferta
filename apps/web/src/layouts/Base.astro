@@ -73,7 +73,7 @@ const currentCat = categories.some((c) => c.slug === firstSegment) ? firstSegmen
   </head>
   <body class="min-h-screen flex flex-col">
     <a href="#conteudo" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-white focus:p-2">Pular para o conteúdo</a>
-    <header class="sticky top-0 z-50 border-b border-brand-100 bg-white/95 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-white/85">
+    <header class="site-header sticky top-0 z-50 border-b border-brand-100 bg-white/95 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-white/85">
       <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2 md:flex-nowrap md:gap-6 md:px-4 md:py-3">
         <button type="button" data-open-dialog="menu-drawer" class="-ml-1 flex h-10 w-10 items-center justify-center rounded-full text-brand-900 hover:bg-brand-50 md:hidden" aria-label="Abrir menu">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
@@ -387,5 +387,33 @@ const currentCat = categories.some((c) => c.slug === firstSegment) ? firstSegmen
       });
     </script>
     <SwipeHint />
+    <script>
+      // Celular: o cabeçalho some ao rolar para baixo (mais tela para os produtos) e volta ao rolar para cima.
+      // Fica sempre visível com a busca aberta/focada. Avisa a página pelo evento "lo:header" (ex.: barra fixa do guia).
+      const hdr = document.querySelector<HTMLElement>("header.site-header");
+      if (hdr) {
+        const mq = matchMedia("(max-width: 767px)");
+        let last = scrollY, hidden = false, ticking = false;
+        const set = (h: boolean) => {
+          if (h === hidden) return;
+          hidden = h;
+          hdr.classList.toggle("is-hidden", h);
+          document.dispatchEvent(new CustomEvent("lo:header", { detail: { hidden: h, height: hdr.offsetHeight } }));
+        };
+        addEventListener("scroll", () => {
+          if (ticking) return;
+          ticking = true;
+          requestAnimationFrame(() => {
+            ticking = false;
+            const y = scrollY;
+            if (!mq.matches || hdr.contains(document.activeElement) || y < 120) set(false);
+            else if (y > last + 6) set(true);
+            else if (y < last - 6) set(false);
+            last = y;
+          });
+        }, { passive: true });
+        hdr.addEventListener("focusin", () => set(false));
+      }
+    </script>
   </body>
 </html>
