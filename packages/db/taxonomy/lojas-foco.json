@@ -1,5 +1,5 @@
 {
-  "_sobre": "Lojas foco (grandes lojas/marcas) do ListaOferta. Base para blog, vitrines, posts do Studio e destaques. status: produtos = já tem ofertas no site; cupons = só cupons por enquanto; aguardando = cadastrada, feed de produtos ainda não chegou. Atualizado em 11/12/2026. Samsung tem prioridade total (1ª em tudo: menu, faixa de marcas, destaques; pelo menos 1 produto Samsung nos Destaques do dia). Destaques do dia e topo só com produtos destas lojas. Lenovo só com cupons e fora do menu de marcas: só entra com produto da própria loja (a Rakuten não tem feed da Lenovo). eÓtica saiu em 10/12/2026: as fotos do feed não carregam (noimage da Awin); fica só com cupons.",
+  "_sobre": "Lojas foco (grandes lojas/marcas) do ListaOferta. Base para blog, vitrines, posts do Studio e destaques. status: produtos = já tem ofertas no site; cupons = só cupons por enquanto; aguardando = cadastrada, feed de produtos ainda não chegou; pausada = afiliação suspensa, sem ofertas nem cupons. Atualizado em 11/12/2026. Samsung tem prioridade total (1ª em tudo: menu, faixa de marcas, destaques; pelo menos 1 produto Samsung nos Destaques do dia). Destaques do dia e topo só com produtos destas lojas. Lenovo só com cupons e fora do menu de marcas: só entra com produto da própria loja (a Rakuten não tem feed da Lenovo). eÓtica saiu em 10/12/2026: as fotos do feed não carregam (noimage da Awin); fica só com cupons.",
   "lojas": [
     {
       "slug": "samsung",
@@ -41,7 +41,8 @@
       "nome": "Fast Shop",
       "rede": "awin",
       "segmento": "Eletro e tecnologia",
-      "status": "produtos"
+      "status": "pausada",
+      "obs": "12/12/2026: Awin desligou a conta PF; PJ em análise. Sem ofertas nem cupons até aprovar (migração 20261212170000_fastshop_pausa.sql)."
     },
     {
       "slug": "motorola",

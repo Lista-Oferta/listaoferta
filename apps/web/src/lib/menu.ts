@@ -14,9 +14,11 @@ export interface FeaturedBrand {
   color: string;
   /** texto da página da marca (SEO) */
   about: string;
+  /** pausada (afiliação suspensa): fora do menu, da faixa de marcas e dos links; a página /loja continua com o texto */
+  paused?: boolean;
 }
 
-export const FEATURED_BRANDS: FeaturedBrand[] = [
+const ALL_BRANDS: FeaturedBrand[] = [
   // marcas foco (packages/db/taxonomy/lojas-foco.json): Samsung em 1º (prioridade total, 11/12/2026), OPPO logo depois da LEGO
   { slug: "samsung", name: "Samsung", tagline: "Galaxy, TVs e eletro", color: "#1428a0", about: "Loja oficial Samsung: celulares Galaxy S, Z Flip, Z Fold e A, tablets Galaxy Tab, relógios Galaxy Watch, fones Galaxy Buds, Smart TVs Neo QLED e OLED, monitores e eletrodomésticos Bespoke, direto da fabricante e com garantia oficial." },
   { slug: "kabum", name: "KaBuM!", tagline: "Gamer e tecnologia", color: "#0b4ea2", about: "A KaBuM! é uma das maiores lojas de tecnologia e games do Brasil: notebooks, PCs gamer, periféricos, consoles, celulares e eletrônicos de marcas como Logitech, Redragon, HyperX, Samsung e Lenovo." },
@@ -24,7 +26,7 @@ export const FEATURED_BRANDS: FeaturedBrand[] = [
   { slug: "lego", name: "LEGO", tagline: "Brinquedos e presentes", color: "#d01012", about: "Loja oficial LEGO: sets de Star Wars, Harry Potter, Technic, City, Icons, Friends e Botanicals para crianças e adultos, ótimos para presentear." },
   { slug: "oppo", name: "OPPO", tagline: "Celulares", color: "#046a38", about: "Loja oficial OPPO no Brasil: smartphones das linhas Reno e A, fones sem fio Enco e acessórios, com garantia oficial." },
   { slug: "centauro", name: "Centauro", tagline: "Esporte e tênis de marca", color: "#d71920", about: "A Centauro é a maior rede de artigos esportivos do Brasil: tênis de corrida e casual de Nike, adidas, Mizuno, Asics e Olympikus, roupas de treino, chuteiras e equipamentos." },
-  { slug: "fastshop", name: "Fast Shop", tagline: "Eletro, TVs e smartphones", color: "#e30613", about: "A Fast Shop vende eletrodomésticos, eletroportáteis, TVs, smartphones e notebooks de marcas premium como Apple, Samsung, LG, Brastemp e Electrolux." },
+  { slug: "fastshop", paused: true /* 12/12/2026: Awin PJ em análise; ver migração fastshop_pausa */, name: "Fast Shop", tagline: "Eletro, TVs e smartphones", color: "#e30613", about: "A Fast Shop vende eletrodomésticos, eletroportáteis, TVs, smartphones e notebooks de marcas premium como Apple, Samsung, LG, Brastemp e Electrolux." },
   { slug: "motorola", name: "Motorola", tagline: "Celulares direto da marca", color: "#0c0c0c", about: "Loja oficial Motorola: smartphones Moto G, Edge e Razr, fones e acessórios, direto da fabricante e com garantia oficial." },
   { slug: "consul", name: "Consul", tagline: "Geladeiras e lavadoras", color: "#00843d", about: "Loja oficial Consul: geladeiras frost free, lavadoras, lava e seca, fogões, micro-ondas, ar-condicionado e eletroportáteis direto da fabricante, com garantia oficial." },
   { slug: "friopecas", name: "Friopeças", tagline: "Ar-condicionado e eletro", color: "#0b4a8f", about: "A Friopeças é especialista em ar-condicionado split e inverter, eletrodomésticos, eletroportáteis e climatização, com marcas como LG, Samsung, Midea, Gree e Electrolux." },
@@ -93,7 +95,9 @@ export const OFFICIAL_STORES = new Set([
   "Olympikus", "Malwee", "Brinox", "NutriBullet", "Itatiaia", "Hunter Fan", "PCYES",
 ]);
 
-export const featuredBrand = (slug: string) => FEATURED_BRANDS.find((b) => b.slug === slug) ?? null;
+export const FEATURED_BRANDS = ALL_BRANDS.filter((b) => !b.paused);
+
+export const featuredBrand = (slug: string) => ALL_BRANDS.find((b) => b.slug === slug) ?? null;
 
 const slugOf = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 /** Marca em destaque pelo nome da loja (como em products.store_names: "Kabum", "Fastshop", "C&A"...). */
