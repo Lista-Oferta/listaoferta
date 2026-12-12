@@ -2,7 +2,8 @@
 /**
  * Dica de "arraste para o lado" no celular, para qualquer lista com rolagem horizontal (overflow-x auto/scroll):
  * esmaecido na borda que ainda tem conteúdo (classe .swipe-x + .sx-start/.sx-end), uma "espiadinha" (anda e volta)
- * na 1ª vez que aparece e um selo "Arraste" nas fileiras de cards (listas com scroll-snap). Some depois que a pessoa rola.
+ * na 1ª vez que aparece, setas ‹ › nas bordas (tocar anda ~80% da largura) e um selo "Arraste" nas fileiras de cards
+ * (listas com scroll-snap; some depois que a pessoa rola).
  * Só em telas < 768 px; respeita "reduzir movimento". Incluído uma vez em Base.astro.
  */
 ---
@@ -54,11 +55,43 @@
       host.appendChild(badge);
       badge.style.top = `${el.offsetTop + el.offsetHeight * 0.35}px`;
     }
+    // Setas (‹ ›) na borda: mostram que dá para ir para o lado e andam ~80% da largura a cada toque
+    const host = el.parentElement;
+    const arrows: HTMLButtonElement[] = [];
+    if (host && el.offsetHeight >= 32) {
+      if (getComputedStyle(host).position === "static") host.style.position = "relative";
+      const small = el.offsetHeight < 70;
+      for (const dir of [-1, 1] as const) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = `sx-btn ${dir < 0 ? "sx-prev" : "sx-next"}${small ? " sx-sm" : ""}`;
+        b.setAttribute("aria-label", dir < 0 ? "Ver anteriores" : "Ver mais");
+        b.tabIndex = -1;
+        b.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="${dir < 0 ? "m15 18-6-6 6-6" : "m9 18 6-6-6-6"}"/></svg>`;
+        b.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          el.dataset.sxTouched = "1";
+          badge?.classList.add("sx-hide");
+          el.scrollBy({ left: dir * Math.max(120, el.clientWidth * 0.8), behavior: reduce ? "auto" : "smooth" });
+        });
+        host.appendChild(b);
+        arrows.push(b);
+      }
+    }
+    const place = () => {
+      const top = el.offsetTop + el.offsetHeight / 2;
+      for (const b of arrows) b.style.top = `${top}px`;
+      arrows[0]?.classList.toggle("sx-off", el.scrollLeft <= 4);
+      arrows[1]?.classList.toggle("sx-off", el.scrollLeft >= el.scrollWidth - el.clientWidth - 4);
+    };
+    place();
+    addEventListener("resize", place, { passive: true });
     const touched = () => {
       el.dataset.sxTouched = "1";
       badge?.classList.add("sx-hide");
     };
-    el.addEventListener("scroll", () => { edges(el); if (el.scrollLeft > 70) touched(); }, { passive: true });
+    el.addEventListener("scroll", () => { edges(el); place(); if (el.scrollLeft > 70) touched(); }, { passive: true });
     el.addEventListener("touchstart", touched, { passive: true, once: true });
     peek.observe(el);
   };

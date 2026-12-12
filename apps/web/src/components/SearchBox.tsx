@@ -5,6 +5,7 @@
  * Navegação por teclado (↑ ↓ Enter Esc) em todos os itens; ARIA combobox.
  */
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 interface Suggest {
   corrected?: string;
@@ -108,6 +109,8 @@ export default function SearchBox({
   const listId = useId();
   const abortRef = useRef<AbortController | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const histRef = useRef(false);
   const term = q.trim();
   const typing = term.length >= 2;
   // chave única para "PS5", "ps5" e "ps5  ": mais acertos no cache da borda e no do navegador
@@ -151,13 +154,34 @@ export default function SearchBox({
     return () => clearTimeout(t);
   }, [key, typing]);
 
-  // Fecha ao clicar fora
+  // Fecha: toque/clique fora, botão "Fechar", Esc ou o "voltar" do celular. Tira o teclado da tela.
+  function close() {
+    setOpen(false);
+    setActive(-1);
+    inputRef.current?.blur();
+    if (histRef.current) {
+      histRef.current = false;
+      if (history.state?.loSearch) history.back();
+    }
+  }
   useEffect(() => {
-    const onDoc = (e: MouseEvent) => {
-      if (boxRef.current && !boxRef.current.contains(e.target as Node)) setOpen(false);
+    const onDoc = (e: PointerEvent) => {
+      // o fundo escuro fecha no próprio clique (fechar no pointerdown deixaria o toque "vazar" para o link de baixo)
+      if ((e.target as HTMLElement).dataset?.searchBackdrop) return;
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) close();
     };
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
+    const onPop = () => {
+      if (!histRef.current) return;
+      histRef.current = false;
+      setOpen(false);
+      inputRef.current?.blur();
+    };
+    document.addEventListener("pointerdown", onDoc);
+    addEventListener("popstate", onPop);
+    return () => {
+      document.removeEventListener("pointerdown", onDoc);
+      removeEventListener("popstate", onPop);
+    };
   }, []);
 
   // Lista plana para o teclado
@@ -188,7 +212,7 @@ export default function SearchBox({
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === "Escape") {
-      setOpen(false);
+      close();
       return;
     }
     if (!open || !items.length) return;
@@ -207,6 +231,13 @@ export default function SearchBox({
 
   const hasResults = typing && (quick.length + (data.terms?.length ?? 0) + (data.categories?.length ?? 0) + (data.brands?.length ?? 0) + (data.stores?.length ?? 0) + (data.products?.length ?? 0)) > 0;
   const showPanel = open && (typing ? hasResults || !loading : recent.length > 0 || popular.length > 0 || trending.length > 0);
+
+  // No celular, abrir as sugestões entra no histórico: o "voltar" do aparelho fecha em vez de sair da página
+  useEffect(() => {
+    if (!showPanel || histRef.current || !matchMedia("(max-width: 767px)").matches) return;
+    histRef.current = true;
+    history.pushState({ ...(history.state ?? {}), loSearch: 1 }, "");
+  }, [showPanel]);
 
   const row = (id: string, children: React.ReactNode, href: string, label?: string, cls = "") => (
     <li role="option" id={optId(id)} aria-selected={isActive(id)}>
@@ -240,6 +271,7 @@ export default function SearchBox({
         <label htmlFor={`${listId}-input`} className="sr-only">Buscar produtos</label>
         <input
           id={`${listId}-input`}
+          ref={inputRef}
           name="q"
           type="search"
           value={q}
@@ -278,13 +310,22 @@ export default function SearchBox({
         )}
       </form>
 
+      {showPanel && typeof document !== "undefined" &&
+        createPortal(<div data-search-backdrop="1" className="fixed inset-0 z-40 bg-brand-900/50 md:hidden" aria-hidden="true" onClick={close} />, document.body)}
       {showPanel && (
         <div
           id={listId}
           role="listbox"
           aria-label="Sugestões"
-          className={`absolute left-0 right-0 z-50 mt-2 max-h-[75vh] overflow-y-auto rounded-2xl border border-brand-100 bg-white text-left shadow-2xl ${hero ? "lg:right-[-40%]" : "md:-left-4 md:-right-4 lg:-left-24 lg:-right-24"}`}
+          className={`absolute left-0 right-0 z-50 mt-2 max-h-[min(75vh,calc(100dvh-9rem))] overflow-y-auto overscroll-contain rounded-2xl border border-brand-100 bg-white text-left shadow-2xl ${hero ? "lg:right-[-40%]" : "md:-left-4 md:-right-4 lg:-left-24 lg:-right-24"}`}
         >
+          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-brand-50 bg-white/95 py-1 pl-4 pr-1 backdrop-blur md:hidden">
+            <span className="text-xs font-semibold text-muted">{typing ? "Sugestões" : "Buscar"}</span>
+            <button type="button" onClick={close} className="flex min-h-10 items-center gap-1 rounded-full px-3 text-sm font-semibold text-brand-900 active:bg-brand-50">
+              Fechar
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            </button>
+          </div>
           {!typing ? (
             <div className="grid gap-2 p-2 md:grid-cols-2">
               {recent.length > 0 && (
