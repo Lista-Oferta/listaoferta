@@ -1,11 +1,11 @@
 # Curadoria diária da home com IA: novidades e produtos "sexy" no topo (vagas 2 e 3) e nos "Destaques do dia".
 # Escolhe só entre produtos reais do site; grava os ids em public.home_ai_picks (scripts/home-curate.ts).
-# O cron do Studio dispara às 08:20 UTC (o agendamento do GitHub atrasa); este schedule é a reserva.
+# O cron do Studio dispara às 08:20 UTC (o agendamento do GitHub atrasa).
 name: Home — curadoria com IA
 
 on:
-  schedule:
-    - cron: "40 9 * * *"
+  # sem schedule: o cron do Studio (apps/studio/worker/github.ts) dispara na hora; o agendamento do GitHub
+  # rodava de novo, atrasado, e gastava minutos do Actions em dobro (12/12/2026)
   workflow_dispatch:
     inputs:
       dry:
