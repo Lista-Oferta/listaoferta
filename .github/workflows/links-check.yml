@@ -3,8 +3,8 @@
 name: Ofertas — verificar links
 
 on:
-  schedule:
-    - cron: "30 7 * * *" # 04:30 em Brasília (depois da importação da Awin)
+  # sem schedule: o cron do Studio (apps/studio/worker/github.ts) dispara na hora; o agendamento do GitHub
+  # rodava de novo, atrasado, e gastava minutos do Actions em dobro (12/12/2026)
   workflow_dispatch:
     inputs:
       limit:
