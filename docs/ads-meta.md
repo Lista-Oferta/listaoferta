@@ -1,0 +1,110 @@
+# Anúncios pagos na Meta (Facebook e Instagram)
+
+Estratégia, configuração e valores dos anúncios pagos do ListaOferta. Atualizado em 12/12/2026.
+
+## Como ganhamos dinheiro com anúncio
+
+O ListaOferta ganha **comissão de afiliado quando a pessoa clica em "Ir para a loja" / "Ver oferta" e compra na loja**. Por isso o que importa não é a visita ao site, e sim o **clique para a loja** (evento `ir_para_loja` no site = **Lead** no pixel da Meta).
+
+Conta de padaria (estimativa; trocar pelos números reais depois de 5–7 dias rodando):
+
+| Etapa | Estimativa |
+|---|---|
+| Custo de uma visita (Brasil) | R$ 0,10 a R$ 0,40 |
+| Quem chega e clica numa oferta (Lead) | 10% a 20% |
+| Quem clica e compra na loja | 2% a 5% |
+| Comissão média por venda | R$ 10 a R$ 20 |
+| Valor de uma visita | R$ 0,05 a R$ 0,30 |
+
+Conclusão: tráfego pago fica **perto do zero a zero**. Só aumentar o orçamento com dados mostrando que o custo por Lead se paga.
+
+## Pixel e medição
+
+- **Pixel / conjunto de dados:** ListaOferta, ID `1029221526892309`.
+- **Instalado só pelo GTM** (`GTM-5XHSZGPJ`), nunca direto no código. Importação e passo a passo em [docs/gtm/](gtm/).
+- **LGPD:** o pixel só carrega com consentimento de **Marketing** na barra de cookies. Não liberar antes do consentimento: a ANPD exige consentimento para cookie de publicidade, e a nossa política de privacidade diz isso. Para ter mais dados, o caminho é **aumentar a taxa de aceite** da barra, sem esconder o "Rejeitar". A Meta estima (modela) as conversões de quem não aceitou.
+- **Eventos enviados** (`loTrack` → `dataLayer` → tags do GTM):
+
+| Site | Meta |
+|---|---|
+| `lo_page_view` | PageView |
+| `view_item` | ViewContent |
+| `search` | Search |
+| `ir_para_loja` | **Lead** (evento da otimização) |
+| `revelar_cupom` | RevelarCupom (personalizado) |
+| `generate_lead` (alerta de preço) | Subscribe |
+
+- Nenhum dado pessoal vai para a Meta: sem correspondência avançada, sem e-mail.
+- **CSP** (`apps/web/src/middleware.ts`): libera `connect.facebook.net` e `www.facebook.com` em `script-src`, `connect-src`, `frame-src` e `form-action`. O pixel manda eventos com URL longa (página de produto) por **formulário POST num iframe**; sem `frame-src`/`form-action` nada chegava (corrigido em 12/12/2026).
+- **Testar:** Gerenciador de Eventos → ListaOferta → **Eventos de teste** → Site. Abra um produto no site (com cookies aceitos) e clique em "Ir para a loja": devem aparecer PageView, Ver conteúdo e Lead.
+- **UTMs:** todo anúncio leva `utm_source=meta&utm_medium=paid&utm_campaign=<campanha>&utm_content=<criativo>`, para comparar no GA4 os cliques para loja de cada criativo.
+
+## Contas
+
+- Empresa (Business): 4727484967307589.
+- Conta de anúncios: **ListaOferta Ads** (act 1579398874219950), BRL, fuso São Paulo, pagamento automático no cartão (cobra ao atingir o limite ou no fim do mês; não precisa pôr saldo).
+- Página do Facebook: ListaOfertas. Instagram: @listaofertas.
+- Domínio `listaoferta.com.br` verificado (metatag em `Base.astro`) e liberado na lista de tráfego do pixel.
+
+## Campanha atual: "Natal 2026 - Ir para loja"
+
+Status em 12/12/2026: **rascunho**, ainda não publicada.
+
+| Nível | Configuração |
+|---|---|
+| Campanha | Objetivo **Leads** (só esse objetivo deixa otimizar pelo evento Lead do pixel; em Vendas ele não aparece) |
+| Conjunto | Local da conversão Site; meta "Maximizar o número de leads"; conjunto de dados ListaOferta; evento **Lead**; Brasil, 18–65+, Advantage+ (público amplo); posicionamentos automáticos |
+| Orçamento | R$ 15/dia (a Meta pode gastar até R$ 26,25 num dia bom, mas a média semanal fica em R$ 15/dia) |
+| Período | 12/12/2026 até 24/12/2026 23:59 (**proposta: R$ 20/dia até 20/12**, ver abaixo) |
+| Anúncio 1 | **Reel Natal** (`reel/out/reel-natal.mp4`, 15 s), `utm_content=reel-natal` |
+| Anúncio 2 | **Reel Marcas 15s** (`reel/out/reel-15s-marcas.mp4`), `utm_content=reel-marcas` |
+| Destino | Home `https://www.listaoferta.com.br/` |
+| Botão | Ver detalhes |
+
+Textos:
+
+- **Reel Natal**: "🎄 Presente de Natal pelo menor preço! O ListaOferta compara as lojas e mostra as melhores ofertas do dia em um só lugar: perfumes, tênis, eletrônicos, games e muito mais. Compare antes de comprar. 🎁 / Oferta válida enquanto durarem os estoques." Título: "Presentes de Natal com o menor preço". Descrição: "Compare preços das grandes lojas".
+- **Reel Marcas**: "Samsung, adidas, KaBuM!, OPPO e outras grandes marcas com os menores preços do dia. O ListaOferta compara as lojas para você economizar sem perder tempo. 💸 / Oferta válida enquanto durarem os estoques." Título: "Grandes marcas com o menor preço". Descrição: "Compare preços das grandes lojas".
+
+### Por que Leads e não Tráfego
+
+Começamos em Tráfego (visualizações da página de destino), mas isso faz a Meta buscar quem **abre** sites, não quem clica em ofertas. Como o nosso evento de conversão (clique para a loja) é frequente e barato (estimativa R$ 0,50 a R$ 2 cada), dá para juntar os ~50 eventos por semana que a Meta precisa para otimizar mesmo com R$ 15–20/dia.
+
+### Proposta pendente (aguardando ok do dono)
+
+- Subir para **R$ 20/dia** e terminar a parte de Natal em **20/12** (R$ 20 × 9 dias ≈ R$ 180, quase o mesmo total de R$ 15 até 24/12). Depois do dia 20 a compra online não chega antes do Natal e o anúncio de presente perde força.
+- **Em 20/12:** pausar só o anúncio "Reel Natal", tirar a data de término do conjunto e **seguir com o "Reel Marcas 15s"** (texto e vídeo não falam de Natal; servem o ano todo). A campanha continua aprendendo e não perde o histórico. Data de término só existe no conjunto, por isso a pausa do anúncio é manual.
+- **3º anúncio: imagem** 1080x1350 (tema Natal, 3–4 produtos de marcas desejadas, aviso de estoque), `utm_content=imagem-natal`. Vale mesmo com R$ 15–20: a Meta não divide o orçamento igualmente, joga a verba no anúncio que vai melhor, e imagem costuma ter clique mais barato no Feed.
+- **Home com faixa de Natal** (em vez de página separada ou só enfeite): faixa "🎄 Presentes de Natal" logo abaixo do topo, com ~8 produtos de presente das lojas foco e link para o post de Natal do blog, saindo sozinha depois de 25/12. Quem vem do anúncio de Natal encontra o que foi prometido; quem vem do anúncio das marcas continua vendo a home de economia. Página separada daria trabalho, dividiria o SEO e só serviria ao tráfego pago.
+
+## Regras para todo anúncio
+
+- **Textos de defesa obrigatórios**: preço → "Oferta válida enquanto durarem os estoques."; cupom → "Sujeito a disponibilidade do lote de cupons." (nunca mostrar código de cupom no anúncio).
+- **Aprimoramentos de IA da Meta desligados**: retoques de vídeo, melhorias no texto, aprimorar CTA, adicionar detalhes do produto, efeitos de vídeo, imagens complementares e variações de vídeo geradas por IA. A IA reescreve texto sem aprovação e já gerou versões com **preços inventados** (ex.: "R$ 9.999,99"). Só "comentários relevantes" pode ficar ligado. Reavaliar "Aprimorar CTA" em janeiro, com a campanha estável.
+- **Trocar o objetivo da campanha apaga os criativos** (vídeo, textos, URL, UTM) e redefine orçamento, datas e às vezes a localização. Depois de trocar, revisar tudo.
+- Nunca publicar nem aumentar gasto sem ok do dono.
+- Público amplo (Brasil, Advantage+) com orçamento baixo; não fechar público.
+- Aumentar orçamento no máximo **+20% a cada 3–4 dias**; subir de uma vez reinicia o aprendizado e o custo dispara.
+
+## Escala de orçamento
+
+| Fase | Orçamento | Quando |
+|---|---|---|
+| Teste | R$ 15–20/dia | primeiros 5–7 dias |
+| Aumento | +20% a cada 3–4 dias | se o custo por Lead (clique para loja) ficar abaixo do que cada clique rende em comissão |
+| Teto de Natal | R$ 50/dia | até 20/12 |
+
+## O que acompanhar
+
+- No Gerenciador de Anúncios: **custo por Lead**, CTR, frequência, gasto por anúncio.
+- No GA4: `ir_para_loja` por `utm_content` (reel-natal × reel-marcas × imagem-natal).
+- Nas redes de afiliados (Lomadee/Awin): vendas e comissão do período.
+- **Revisão em 5–7 dias:** pausar o criativo pior, decidir se sobe o orçamento.
+
+## Próximos passos (janeiro)
+
+- Campanha contínua com o Reel Marcas (e novos criativos de marcas: Samsung, KaBuM!, adidas).
+- **Remarketing** de quem visitou e não clicou numa oferta (público ainda pequeno em dezembro).
+- **subid nos links de afiliado** com o criativo de origem, para ver a comissão real de cada anúncio (hoje só vemos o clique).
+- API de Conversões (servidor, no `/go/`) para não perder Lead por bloqueador de anúncio; continua exigindo consentimento.
+- Testar "Aprimorar CTA" isolado.

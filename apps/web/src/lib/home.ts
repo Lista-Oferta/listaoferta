@@ -75,14 +75,15 @@ export function diversifyStores(list: ProductDoc[], max = 2): ProductDoc[] {
   return [...first, ...rest];
 }
 
-/** Extras da home numa consulta só: vitrines por marca, produtos com cupom e lojas com cupom. */
-export async function getHomeExtras(slugs: string[]) {
-  const keys = [...new Set([...slugs.map(brandKey), "section:com-cupom", "stores:coupon-names"])];
+/** Extras da home numa consulta só: vitrines por marca, produtos com cupom, lojas com cupom e vitrines sazonais (ex.: natal). */
+export async function getHomeExtras(slugs: string[], seasonal: string[] = []) {
+  const keys = [...new Set([...slugs.map(brandKey), "section:com-cupom", "stores:coupon-names", ...seasonal.map((k) => `section:${k}`)])];
   const m = await readCache(keys);
   return {
     brands: new Map(slugs.map((x) => [x, ((m.get(brandKey(x)) as ProductDoc[]) ?? [])])),
     withCoupon: diversifyStores((m.get("section:com-cupom") as ProductDoc[]) ?? []),
     couponStores: (m.get("stores:coupon-names") as string[]) ?? [],
+    seasonal: new Map(seasonal.map((k) => [k, ((m.get(`section:${k}`) as ProductDoc[]) ?? [])])),
   };
 }
 
