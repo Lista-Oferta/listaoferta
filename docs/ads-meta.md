@@ -54,19 +54,19 @@ Status em 12/12/2026: **rascunho**, ainda não publicada.
 |---|---|
 | Campanha | Objetivo **Leads** (só esse objetivo deixa otimizar pelo evento Lead do pixel; em Vendas ele não aparece) |
 | Conjunto | Local da conversão Site; meta "Maximizar o número de leads"; conjunto de dados ListaOferta; evento **Lead**; Brasil, 18–65+, Advantage+ (público amplo); posicionamentos automáticos |
-| Orçamento | **R$ 20/dia** no conjunto "Brasil 18-65 Advantage+ \| R$20/dia" (a Meta pode gastar até R$ 35 num dia, média semanal R$ 140) |
+| Orçamento | **R$ 20/dia** no conjunto "Natal 2026 \| Brasil 18-65 \| R$20/dia" (um conjunto só: conjunto novo zera o aprendizado) (a Meta pode gastar até R$ 35 num dia, média semanal R$ 140) |
 | Teto de gasto | **Conta pré-paga** com saldo de R$ 229,99 e sem recarga automática: acabou o saldo, os anúncios param. O limite de gastos da campanha não serve (mínimo R$ 300 em BRL). Com R$ 20/dia o saldo dura até ~24/12 |
-| Período | 12/12/2026 até 31/12/2026 23:59 |
-| Anúncio 1 | **Reel Natal** (`reel/out/reel-natal.mp4`, 15 s) → home, `utm_content=reel-natal` |
+| Período | 12/12/2026 até **20/12/2026 23:59** (término curto de propósito; em 20/12 estender para 31/12 junto com a troca de anúncios). A Meta não tem data por anúncio, só por conjunto |
+| Anúncio 1 | **Reel Natal** (post existente do Instagram "🎁 Presentes de Natal 2026...", o mesmo de `reel/out/reel-natal.mp4`; a legenda do post vira o texto do anúncio e já tem o aviso de estoque) → home, `utm_content=reel-natal` |
 | Anúncio 2 | **Imagem Presente para ela** (`reel/out/ads/presente-ela-4x5.png` no Feed, `-9x16.png` em Stories/Reels) → `/blog/natal`, `utm_content=img-presente-ela` |
 | Anúncio 3 | **Imagem Gamer** (`reel/out/ads/gamer-4x5.png` e `-9x16.png`, sem tema de Natal) → home, `utm_content=img-gamer` |
-| Anúncio 4 | **Reel Marcas 15s** (`reel/out/reel-15s-marcas.mp4`), `utm_content=reel-marcas`: **desligado**, entra em 20/12 |
+| Anúncio 4 | **Reel Marcas 15s** (post existente do Instagram "As marcas que você ama...") → home, `utm_content=reel-marcas`: **desligado**, entra em 20/12 |
 | UTM | `utm_source=meta&utm_medium=paid&utm_campaign=natal-2026&utm_content=...` |
 | Botão | Ver detalhes |
 
 Artes de imagem: `reel/ads/render.mjs` (HTML → Chrome headless; produtos em `reel/ads/products.json`, robô em `reel/ads/robo*.png`). A arte "Amigo secreto" foi feita mas ficou de fora para não dividir demais R$ 20/dia.
 
-**Em 20/12 (manual):** pausar "Reel Natal" e "Imagem Presente para ela", ligar "Reel Marcas 15s"; "Imagem Gamer" continua. Se houver saldo novo, orçamento ~R$ 15/dia até 31/12.
+**Em 20/12 (manual, no mesmo conjunto):** estender o término para 31/12 23:59, pausar "Reel Natal" e "Imagem Presente para ela", ligar "Reel Marcas 15s"; "Imagem Gamer" continua. Se houver saldo novo, orçamento ~R$ 15/dia até 31/12 (queda de 25% pode reabrir a aprendizagem por alguns dias, mas não zera). Se ninguém mexer, o conjunto termina sozinho em 20/12 e não gasta mais.
 
 Textos:
 
