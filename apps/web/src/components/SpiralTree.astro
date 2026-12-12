@@ -1,0 +1,135 @@
+---
+/**
+ * Árvore de Natal de luzes em espiral (canvas): duas fitas de luz girando em 3D, estrela pulsando e brilhos caindo.
+ * Gira mais rápido com o ponteiro por perto. Pausa fora da tela e com a aba oculta; parada com "reduzir movimento".
+ * Só decorativa (aria-hidden). Usada no topo da home e do guia de Natal (/blog/natal).
+ */
+interface Props { class?: string }
+const { class: cls = "" } = Astro.props;
+---
+
+<canvas class={`pointer-events-none select-none ${cls}`} data-spiral-tree aria-hidden="true"></canvas>
+
+<script>
+  type Sprite = HTMLCanvasElement;
+  const sprite = (color: string, size = 48): Sprite => {
+    const c = document.createElement("canvas");
+    c.width = c.height = size;
+    const g = c.getContext("2d")!;
+    const r = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    r.addColorStop(0, "#fff");
+    r.addColorStop(0.18, color);
+    r.addColorStop(0.45, color + "55");
+    r.addColorStop(1, color + "00");
+    g.fillStyle = r;
+    g.fillRect(0, 0, size, size);
+    return c;
+  };
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  for (const cv of document.querySelectorAll<HTMLCanvasElement>("[data-spiral-tree]")) {
+    const ctx = cv.getContext("2d");
+    if (!ctx) continue;
+    const gold = sprite("#ffd35a"), colors = ["#ff3b3b", "#35f08a", "#3aa8ff", "#ff4fd8", "#ffd35a"].map((c) => sprite(c));
+    const N = 170;
+    const snow = Array.from({ length: 26 }, () => ({ x: Math.random(), y: Math.random(), v: 0.0006 + Math.random() * 0.0012, s: 0.6 + Math.random() * 1.4 }));
+    let W = 0, H = 0, dpr = 1, rot = 0, speed = 0.5, target = 0.5, t0 = performance.now(), running = false, visible = true;
+
+    const resize = () => {
+      dpr = Math.min(devicePixelRatio || 1, 2);
+      W = cv.clientWidth; H = cv.clientHeight;
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    const star = (x: number, y: number, r: number, a: number) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(a);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.drawImage(gold, -r * 3, -r * 3, r * 6, r * 6);
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const rr = i % 2 ? r * 0.45 : r;
+        const ang = (i * Math.PI) / 5 - Math.PI / 2;
+        ctx.lineTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "#ffe08a";
+      ctx.shadowColor = "#ffcf40";
+      ctx.shadowBlur = 18;
+      ctx.fill();
+      ctx.restore();
+    };
+
+    const draw = (now: number) => {
+      const dt = Math.min(64, now - t0); t0 = now;
+      speed += (target - speed) * 0.05;
+      rot += (dt / 1000) * speed;
+      ctx.clearRect(0, 0, W, H);
+      const cx = W / 2, top = H * 0.12, h = H * 0.76, maxR = Math.min(W * 0.44, h * 0.42);
+
+      // brilho da base
+      ctx.globalCompositeOperation = "lighter";
+      const gr = maxR * 1.1;
+      const base = ctx.createRadialGradient(cx, top + h, 0, cx, top + h, gr);
+      base.addColorStop(0, "rgba(80,160,255,.28)"); base.addColorStop(1, "rgba(80,160,255,0)");
+      ctx.fillStyle = base;
+      ctx.beginPath(); ctx.ellipse(cx, top + h, gr, gr * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+
+      // duas fitas em espiral (de trás para a frente: as de trás menores e mais apagadas)
+      const pts: { x: number; y: number; z: number; img: Sprite }[] = [];
+      for (let s = 0; s < 2; s++) {
+        for (let i = 0; i < N; i++) {
+          const t = i / N;
+          const a = t * Math.PI * 2 * 6.5 + rot + s * Math.PI;
+          const r = maxR * (0.06 + t * 0.94);
+          pts.push({ x: cx + Math.cos(a) * r, y: top + t * h, z: Math.sin(a), img: s === 0 ? gold : colors[(i + Math.floor(now / 700)) % colors.length]! });
+        }
+      }
+      pts.sort((p, q) => p.z - q.z);
+      for (const p of pts) {
+        const k = (p.z + 1) / 2;
+        const size = 5 + k * 13;
+        ctx.globalAlpha = 0.25 + k * 0.75;
+        ctx.drawImage(p.img, p.x - size / 2, p.y - size / 2, size, size);
+      }
+      ctx.globalAlpha = 1;
+
+      // brilhos caindo
+      for (const f of snow) {
+        if (!reduce) { f.y += f.v * dt; if (f.y > 1) { f.y = 0; f.x = Math.random(); } }
+        ctx.globalAlpha = 0.5;
+        ctx.drawImage(colors[2]!, f.x * W - f.s * 3, f.y * H - f.s * 3, f.s * 6, f.s * 6);
+      }
+      ctx.globalAlpha = 1;
+      star(cx, top - 4, Math.max(10, W * 0.07) * (1 + Math.sin(now / 400) * 0.08), Math.sin(now / 1200) * 0.15);
+      ctx.globalCompositeOperation = "source-over";
+    };
+
+    const loop = (now: number) => {
+      if (!running) return;
+      draw(now);
+      requestAnimationFrame(loop);
+    };
+    const update = () => {
+      const should = visible && !document.hidden && !reduce;
+      if (should && !running) { running = true; t0 = performance.now(); requestAnimationFrame(loop); }
+      if (!should) running = false;
+    };
+
+    resize();
+    draw(performance.now());
+    addEventListener("resize", () => { resize(); draw(performance.now()); });
+    document.addEventListener("visibilitychange", update);
+    new IntersectionObserver(([e]) => { visible = !!e?.isIntersecting; update(); }).observe(cv);
+    // ponteiro perto: gira mais rápido
+    const zone = cv.closest("header, section") ?? document.body;
+    zone.addEventListener("pointermove", (e) => {
+      const r = cv.getBoundingClientRect();
+      const d = Math.hypot((e as PointerEvent).clientX - (r.left + r.width / 2), (e as PointerEvent).clientY - (r.top + r.height / 2));
+      target = d < 260 ? 2.2 : 0.5;
+    });
+    zone.addEventListener("pointerleave", () => { target = 0.5; });
+  }
+</script>
