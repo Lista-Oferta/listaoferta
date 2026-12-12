@@ -158,6 +158,9 @@ export async function upsertOffers(env: Pick<Env, "MEILI_HOST" | "MEILI_ADMIN_KE
 export async function syncCoupons(db: SupabaseClient, adapter: AffiliateAdapter) {
   const coupons = await adapter.fetchCoupons();
   const stores = await storeIdMap(db, adapter.network);
+  // loja pausada (stores.is_active = false, ex.: afiliação suspensa): os cupons dela não entram
+  const { data: paused } = await db.from("stores").select("network_store_id").eq("network", adapter.network).eq("is_active", false);
+  for (const s of paused ?? []) stores.delete(s.network_store_id as string);
   const rows = coupons
     .filter((c) => stores.has(c.networkStoreId))
     .map((c) => ({
