@@ -55,7 +55,7 @@ export const CATEGORY_SEO: Record<string, CategorySeo> = {
   },
   informatica: {
     intro: [
-      "Notebooks, PCs, monitores, periféricos e componentes com o preço comparado entre KaBuM!, Fast Shop e outras lojas de tecnologia. Veja o menor preço de cada modelo e os cupons de desconto válidos hoje.",
+      "Notebooks, PCs, monitores, periféricos e componentes com o preço comparado entre Samsung, KaBuM! e outras lojas de tecnologia. Veja o menor preço de cada modelo e os cupons de desconto válidos hoje.",
       "Para notebook, compare processador, memória RAM, SSD e tela. Para periféricos gamer, veja sensor do mouse, tipo de switch do teclado e conexão sem fio.",
     ],
     faq: [

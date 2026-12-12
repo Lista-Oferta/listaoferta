@@ -28,7 +28,7 @@ const TERMS: [RegExp, string][] = [
   [/\badidas\b/, "/loja/adidas"],
   [/\bLEGO\b/i, "/loja/lego"],
   [/\bCentauro\b/, "/loja/centauro"],
-  [/\bFast Shop\b/, "/loja/fastshop"],
+  // [/\bFast Shop\b/, "/loja/fastshop"], // pausada (12/12/2026): volta quando a Awin aprovar o PJ
   [/\bNatura\b/, "/loja/natura"],
   [/\bO Boticário\b|\boBoticário\b/, "/loja/oboticario"],
   [/\bEudora\b/, "/loja/eudora"],

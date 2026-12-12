@@ -9,7 +9,7 @@ import { collectionLd } from "../lib/schema";
 const brands = FEATURED_BRANDS.map((b) => ({ ...b, fit: logoFit(b.slug, "") }));
 const url = "/marcas";
 const title = "Marcas e lojas em destaque: ofertas e cupons | ListaOferta";
-const description = "KaBuM!, adidas, Centauro, Fast Shop, Motorola, Natura, O Boticário e mais: ofertas com preço comparado e cupons de desconto das melhores marcas.";
+const description = "Samsung, KaBuM!, adidas, Centauro, Motorola, Natura, O Boticário e mais: ofertas com preço comparado e cupons de desconto das melhores marcas.";
 const pageLd = collectionLd({ name: "Marcas em destaque", description, url, items: brands.map((b) => ({ name: b.name, url: `/loja/${b.slug}`, image: b.fit.src })) }, Astro.site!);
 Astro.response.headers.set("Cache-Control", "public, max-age=600, s-maxage=86400");
 ---
