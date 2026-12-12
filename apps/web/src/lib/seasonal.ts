@@ -19,4 +19,6 @@ export const XMAS_TABS = [
   { key: "natal-eles", label: "Para eles", emoji: "👔" },
   { key: "natal-elas", label: "Para elas", emoji: "💄" },
   { key: "natal-casa", label: "Para a casa", emoji: "🏠" },
+  { key: "natal-pets", label: "Para os pets", emoji: "🐾" },
+  { key: "natal-leitores", label: "Para leitores", emoji: "📚" },
 ] as const;
