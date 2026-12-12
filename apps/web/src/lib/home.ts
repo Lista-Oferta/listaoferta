@@ -184,3 +184,18 @@ export function isLight(hex: string) {
   const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   return 0.2126 * lin(r!) + 0.7152 * lin(g!) + 0.0722 * lin(b!) > 0.45;
 }
+
+/** Guia de presentes (/blog/natal): ideias por persona, pré-calculadas por refresh_gift_guide (home_cache guide:{chave}). */
+export interface GiftIdea {
+  key: string;
+  persona: "ele" | "ela" | "crianca" | "casa" | "pet" | "leitor";
+  label: string;
+  emoji: string;
+  alcohol?: boolean;
+  products: ProductDoc[];
+}
+export async function getGiftGuide(guide: string): Promise<GiftIdea[]> {
+  const m = await readCache([`guide:${guide}`]);
+  const data = m.get(`guide:${guide}`) as { ideas?: GiftIdea[] } | undefined;
+  return (data?.ideas ?? []).filter((i) => i.products?.length);
+}

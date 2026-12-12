@@ -1,0 +1,396 @@
+---
+/**
+ * Landing do guia de presentes de Natal (/blog/natal). Dados: getGiftGuide("natal") (1 consulta, home_cache).
+ * 1) topo com contagem regressiva; 2) "mini game" Quem você quer presentear? (persona → gosto → orçamento, tudo no
+ * navegador, clonando os cards da página); 3) ideias por persona com barra fixa e botões que rolam (feito para celular);
+ * 4) amigo secreto por faixa de preço; 5) calendário; 6) texto do post (slot); 7) FAQ.
+ * Regra do blog: em cada ideia, selos "Mais em conta" e "Mais completo".
+ */
+import type { GiftIdea } from "../../lib/home";
+import GiftCard from "./GiftCard.astro";
+import ChristmasTree from "../ChristmasTree.astro";
+import { ALCOHOL_NOTICE, COUPON_NOTICE, STOCK_NOTICE } from "../../lib/disclaimers";
+import { GIFT_BUDGETS, GIFT_PERSONAS, daysToChristmas, secretSantaPicks } from "../../lib/gift-guide";
+import { seasonYear } from "../../lib/seasonal";
+import { formatDate } from "../../lib/blog";
+
+interface Props {
+  ideas: GiftIdea[];
+  title: string;
+  description: string;
+  date: Date;
+  updated?: Date;
+  faq?: { q: string; a: string }[];
+}
+const { ideas, title, description, date, updated, faq = [] } = Astro.props;
+const year = seasonYear();
+const days = daysToChristmas();
+const personas = GIFT_PERSONAS.map((p) => ({ ...p, ideas: ideas.filter((i) => i.persona === p.key) })).filter((p) => p.ideas.length);
+const total = new Set(ideas.flatMap((i) => i.products.map((p) => p.id))).size;
+const storeCount = new Set(ideas.flatMap((i) => i.products.flatMap((p) => p.stores ?? []))).size;
+// regra do blog: mais em conta e mais completo de cada ideia
+const tagOf = (i: GiftIdea, id: string) => {
+  const byPrice = [...i.products].sort((a, b) => Number(a.minPrice) - Number(b.minPrice));
+  if (byPrice.length < 2) return null;
+  return byPrice[0]!.id === id ? "barato" : byPrice[byPrice.length - 1]!.id === id ? "completo" : null;
+};
+const santa = [
+  { key: "50", label: "Até R$ 50", items: secretSantaPicks(ideas, 50) },
+  { key: "100", label: "Até R$ 100", items: secretSantaPicks(ideas, 100) },
+  { key: "200", label: "Até R$ 200", items: secretSantaPicks(ideas, 200) },
+].filter((s) => s.items.length >= 4);
+const calendar = [
+  { when: `até 15/12`, title: "Frete comum, sem pressa", text: "Prazo folgado para receber antes da ceia. É a hora de comparar com calma e usar cupom." },
+  { when: `16 a 19/12`, title: "Confira o prazo pelo CEP", text: "Ainda dá com entrega padrão em muitas cidades. Veja o prazo no carrinho antes de pagar." },
+  { when: `20 a 22/12`, title: "Prefira entrega expressa", text: "Escolha lojas com entrega rápida na sua região. Compare o frete: às vezes ele come o desconto." },
+  { when: `23 e 24/12`, title: "Retire na loja", text: "Para a última hora, procure a opção de retirada na loja física: compra online, busca no mesmo dia." },
+];
+---
+
+<div class="guia-natal" data-guide>
+  <!-- 1. Topo -->
+  <header class="gn-hero relative overflow-hidden text-white">
+    <div class="xmas-lights pointer-events-none absolute inset-x-0 top-0 h-4" aria-hidden="true"></div>
+    <div class="relative mx-auto grid max-w-7xl items-center gap-6 px-4 pb-10 pt-8 md:grid-cols-[1fr_auto] md:pb-14 md:pt-12">
+      <div>
+        <nav class="text-xs text-white/75" aria-label="Breadcrumb">
+          <a href="/" class="hover:underline">Início</a> › <a href="/blog" class="hover:underline">Blog</a> › <span>Natal {year}</span>
+        </nav>
+        <p class="mt-4 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-bold uppercase tracking-wide">
+          🎄 Guia de presentes · Natal {year}
+        </p>
+        <h1 class="mt-3 max-w-3xl text-[2rem] font-extrabold leading-[1.05] md:text-[3.4rem]">{title}</h1>
+        <p class="mt-3 max-w-2xl text-base text-white/85 md:text-lg">{description}</p>
+        <div class="mt-6 flex flex-wrap gap-3">
+          <a href="#quiz" class="btn-cta press inline-flex items-center gap-2 rounded-2xl px-6 py-3.5 text-base">🎁 Descobrir o presente ideal</a>
+          <a href="#ideias" class="press inline-flex items-center gap-2 rounded-2xl border-2 border-white/70 px-5 py-3 text-base font-bold hover:bg-white hover:text-[#8f1d22]">Ver todas as ideias</a>
+        </div>
+        <dl class="mt-7 grid max-w-xl grid-cols-3 gap-2 text-center">
+          <div class="rounded-2xl bg-white/10 px-2 py-3"><dt class="text-[11px] uppercase tracking-wide text-white/70">Faltam</dt><dd class="tnum font-display text-2xl font-extrabold md:text-3xl" data-days>{days}</dd><dd class="text-[11px] text-white/70">dias para o Natal</dd></div>
+          <div class="rounded-2xl bg-white/10 px-2 py-3"><dt class="text-[11px] uppercase tracking-wide text-white/70">Ideias</dt><dd class="tnum font-display text-2xl font-extrabold md:text-3xl">{ideas.length}</dd><dd class="text-[11px] text-white/70">para todos os gostos</dd></div>
+          <div class="rounded-2xl bg-white/10 px-2 py-3"><dt class="text-[11px] uppercase tracking-wide text-white/70">Presentes</dt><dd class="tnum font-display text-2xl font-extrabold md:text-3xl">{total}</dd><dd class="text-[11px] text-white/70">em {storeCount} lojas</dd></div>
+        </dl>
+        <p class="mt-4 text-xs text-white/70">
+          Atualizado em <time datetime={(updated ?? date).toISOString()}>{formatDate(updated ?? date)}</time> · preços conferidos várias vezes ao dia
+        </p>
+      </div>
+      <ChristmasTree class="mx-auto hidden h-72 w-44 md:block" />
+    </div>
+  </header>
+
+  <!-- 2. Mini game -->
+  <section id="quiz" class="scroll-mt-28 bg-[#fdf6ee] py-10 md:py-14" aria-labelledby="h-quiz">
+    <div class="mx-auto max-w-4xl px-4">
+      <div class="rounded-[2rem] bg-white p-5 shadow-xl shadow-[#8f1d22]/10 ring-1 ring-[#8f1d22]/10 md:p-8" data-quiz>
+        <div class="flex items-center justify-between gap-3">
+          <p class="text-xs font-bold uppercase tracking-wide text-[#b3261e]">Presente ideal em 3 toques</p>
+          <ol class="flex gap-1.5" aria-hidden="true">{[1, 2, 3].map((n) => <li class="h-2 w-8 rounded-full bg-brand-100 data-[on=true]:bg-[#b3261e]" data-dot={n} data-on={String(n === 1)}></li>)}</ol>
+        </div>
+
+        <!-- passo 1 -->
+        <div data-step="1">
+          <h2 id="h-quiz" class="mt-3 text-2xl font-extrabold text-brand-900 md:text-3xl">Quem você quer presentear?</h2>
+          <div class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {personas.map((p) => (
+              <a href={`#p-${p.key}`} data-q-persona={p.key} data-ask={p.ask}
+                class="press flex flex-col items-center gap-1.5 rounded-2xl border-2 border-brand-100 bg-white px-3 py-4 text-center font-bold text-brand-900 transition hover:border-[#b3261e] hover:bg-[#fff4f2]">
+                <span class="text-4xl" aria-hidden="true">{p.emoji}</span>
+                <span class="text-sm md:text-base">{p.quiz}</span>
+              </a>
+            ))}
+          </div>
+        </div>
+
+        <!-- passo 2 -->
+        <div data-step="2" hidden>
+          <button type="button" data-q-back="1" class="mt-3 text-sm font-semibold text-brand-600 hover:underline">‹ Voltar</button>
+          <h2 class="mt-1 text-2xl font-extrabold text-brand-900 md:text-3xl" data-ask-title>Do que essa pessoa curte?</h2>
+          <div class="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {ideas.map((i) => (
+              <button type="button" data-q-idea={i.key} data-for={i.persona} hidden
+                class="press flex items-center gap-3 rounded-2xl border-2 border-brand-100 bg-white px-4 py-3 text-left font-bold text-brand-900 transition hover:border-[#b3261e] hover:bg-[#fff4f2]">
+                <span class="text-2xl" aria-hidden="true">{i.emoji}</span><span>{i.label}</span>
+              </button>
+            ))}
+            <button type="button" data-q-idea="*" class="press flex items-center gap-3 rounded-2xl border-2 border-dashed border-brand-100 bg-white px-4 py-3 text-left font-bold text-brand-900 hover:border-[#b3261e]">
+              <span class="text-2xl" aria-hidden="true">🎲</span><span>Um pouco de tudo, me surpreenda</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- passo 3 -->
+        <div data-step="3" hidden>
+          <button type="button" data-q-back="2" class="mt-3 text-sm font-semibold text-brand-600 hover:underline">‹ Voltar</button>
+          <h2 class="mt-1 text-2xl font-extrabold text-brand-900 md:text-3xl">Quanto você quer gastar?</h2>
+          <div class="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            {GIFT_BUDGETS.map((b) => (
+              <button type="button" data-q-min={b.min} data-q-max={b.max} data-label={b.label}
+                class="press rounded-2xl border-2 border-brand-100 bg-white px-3 py-4 text-center font-bold text-brand-900 transition hover:border-[#b3261e] hover:bg-[#fff4f2]">{b.label}</button>
+            ))}
+          </div>
+        </div>
+
+        <!-- resultado -->
+        <div data-step="result" hidden>
+          <div class="mt-3 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 class="text-2xl font-extrabold text-brand-900 md:text-3xl">Achamos estes presentes 🎁</h2>
+              <p class="mt-1 text-sm text-muted" data-result-text></p>
+            </div>
+            <button type="button" data-q-restart class="rounded-full border-2 border-brand-900 px-4 py-1.5 text-sm font-bold text-brand-900 hover:bg-brand-900 hover:text-white">Refazer</button>
+          </div>
+          <div class="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4" data-result-grid data-ga-list="Guia de Natal: mini game"></div>
+          <p class="mt-3 hidden text-center text-[11px] font-semibold text-muted" data-result-alcohol>{ALCOHOL_NOTICE}</p>
+          <a href="#ideias" class="mt-5 block rounded-2xl bg-[#fff4f2] px-4 py-3 text-center text-sm font-bold text-[#8f1d22] hover:underline" data-result-more>Ver mais ideias ›</a>
+        </div>
+      </div>
+      <p class="mt-3 text-center text-[11px] text-muted">{STOCK_NOTICE}</p>
+    </div>
+  </section>
+
+  <!-- 3. Ideias por persona -->
+  <section id="ideias" class="scroll-mt-24 pb-12" aria-labelledby="h-ideias">
+    <div class="mx-auto max-w-7xl px-4 pt-10">
+      <h2 id="h-ideias" class="text-2xl font-extrabold text-brand-900 md:text-3xl">Ideias de presente de Natal {year} para cada pessoa</h2>
+      <p class="mt-1 text-sm text-muted">Escolha quem vai ganhar e deslize pelas ideias. Em cada uma, o mais em conta e o mais completo aparecem marcados.</p>
+    </div>
+
+    <!-- barra fixa: quem ganha + ideias (rolam para o lado no celular) -->
+    <div class="gn-bar sticky z-30 mt-4 border-y border-brand-100 bg-white/95 backdrop-blur" data-gbar>
+      <div class="mx-auto max-w-7xl">
+        <nav class="flex gap-2 overflow-x-auto px-4 pt-2.5 [scrollbar-width:none]" aria-label="Quem vai ganhar">
+          {personas.map((p, i) => (
+            <a href={`#p-${p.key}`} data-g-tab={p.key} aria-current={i === 0 ? "true" : undefined}
+              class="press shrink-0 whitespace-nowrap rounded-full border-2 border-brand-100 px-3.5 py-1.5 text-sm font-bold text-brand-900 aria-[current=true]:border-[#b3261e] aria-[current=true]:bg-[#b3261e] aria-[current=true]:text-white">
+              {p.emoji} {p.tab}
+            </a>
+          ))}
+        </nav>
+        {personas.map((p, i) => (
+          <nav class="flex gap-1.5 overflow-x-auto px-4 py-2.5 [scrollbar-width:none]" data-g-chips={p.key} hidden={i !== 0} aria-label={`Ideias ${p.tab.toLowerCase()}`}>
+            {p.ideas.map((x) => (
+              <a href={`#idea-${x.key}`} class="shrink-0 whitespace-nowrap rounded-full bg-[#fff4f2] px-3 py-1 text-[13px] font-semibold text-[#8f1d22] hover:bg-[#ffe3de]">{x.emoji} {x.label}</a>
+            ))}
+          </nav>
+        ))}
+      </div>
+    </div>
+
+    <div class="mx-auto max-w-7xl px-4">
+      {personas.map((p) => (
+        <div id={`p-${p.key}`} class="scroll-mt-40 pt-6" data-g-persona={p.key}>
+          <h3 class="flex items-center gap-2 text-xl font-extrabold text-brand-900 md:text-2xl"><span aria-hidden="true">{p.emoji}</span> Presentes de Natal {p.tab.toLowerCase()}</h3>
+          {p.ideas.map((i) => (
+            <section id={`idea-${i.key}`} class="scroll-mt-40 pt-6" aria-labelledby={`h-${i.key}`}>
+              <h4 id={`h-${i.key}`} class="mb-3 flex items-center gap-2 text-lg font-bold text-brand-900"><span aria-hidden="true">{i.emoji}</span> {i.label}</h4>
+              <div class="-mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-2 [scrollbar-width:thin] md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0 lg:grid-cols-6"
+                data-ga-list={`Guia de Natal: ${i.label}`}>
+                {i.products.map((x) => (
+                  <div class="w-[44%] shrink-0 snap-start sm:w-[30%] md:w-auto">
+                    <GiftCard product={x} idea={i.key} persona={i.persona} tag={tagOf(i, x.id)} />
+                  </div>
+                ))}
+              </div>
+              {i.alcohol && <p class="mt-1 text-[11px] font-semibold text-muted">{ALCOHOL_NOTICE}</p>}
+            </section>
+          ))}
+        </div>
+      ))}
+      <p class="mt-6 text-center text-[11px] text-muted">{STOCK_NOTICE}</p>
+    </div>
+  </section>
+
+  <!-- 4. Amigo secreto -->
+  {santa.length > 0 && (
+    <section id="amigo-secreto" class="gn-santa scroll-mt-24 py-10 text-white md:py-14" aria-labelledby="h-santa" data-santa>
+      <div class="mx-auto max-w-7xl px-4">
+        <h2 id="h-santa" class="text-2xl font-extrabold md:text-3xl">🤫 Amigo secreto: presentes por faixa de preço</h2>
+        <p class="mt-1 text-sm text-white/80">Sorteou alguém e tem um limite de valor? Aqui só entra o que cabe no bolso.</p>
+        <div class="mt-4 flex gap-2" role="group" aria-label="Valor do amigo secreto">
+          {santa.map((s, i) => (
+            <button type="button" data-santa-tab={s.key} aria-pressed={String(i === 0)}
+              class="press rounded-full border-2 border-white/60 px-4 py-1.5 text-sm font-bold aria-pressed:border-white aria-pressed:bg-white aria-pressed:text-[#1a5c3a]">{s.label}</button>
+          ))}
+        </div>
+        {santa.map((s, i) => (
+          <div class="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4" data-santa-panel={s.key} hidden={i !== 0} data-ga-list={`Guia de Natal: amigo secreto ${s.label}`}>
+            {s.items.map((x) => <GiftCard product={x} />)}
+          </div>
+        ))}
+        <p class="mt-3 text-center text-[11px] text-white/75">{STOCK_NOTICE}</p>
+      </div>
+    </section>
+  )}
+
+  <!-- 5. Calendário -->
+  <section id="quando-comprar" class="scroll-mt-24 bg-[#fdf6ee] py-10 md:py-14" aria-labelledby="h-cal">
+    <div class="mx-auto max-w-7xl px-4">
+      <h2 id="h-cal" class="text-2xl font-extrabold text-brand-900 md:text-3xl">📅 Quando comprar para chegar antes do Natal</h2>
+      <p class="mt-1 text-sm text-muted">O prazo exato depende da loja e do seu CEP: confira sempre no carrinho antes de pagar.</p>
+      <ol class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {calendar.map((c, i) => (
+          <li class="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5">
+            <span class="inline-block rounded-full bg-[#b3261e] px-2.5 py-0.5 text-xs font-bold text-white">{i + 1}. {c.when}</span>
+            <p class="mt-2 font-bold text-brand-900">{c.title}</p>
+            <p class="mt-1 text-sm text-brand-900/80">{c.text}</p>
+          </li>
+        ))}
+      </ol>
+      <div class="mt-5 grid gap-3 sm:grid-cols-2">
+        <a href="/cupons" class="press flex items-center justify-between gap-3 rounded-2xl bg-brand-900 px-5 py-4 font-bold text-white hover:bg-brand-800">
+          <span>🎟️ Cupons de desconto de hoje<span class="block text-xs font-normal text-white/75">{COUPON_NOTICE}</span></span><span aria-hidden="true">›</span>
+        </a>
+        <a href="/ofertas-com-cupom" class="press flex items-center justify-between gap-3 rounded-2xl bg-accent-500 px-5 py-4 font-bold text-brand-900 hover:bg-accent-600">
+          <span>Ofertas que ainda aceitam cupom<span class="block text-xs font-normal text-brand-900/75">menor preço comparado + cupom da loja</span></span><span aria-hidden="true">›</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Texto do post -->
+  <section class="py-10 md:py-14" aria-label="Como economizar nos presentes">
+    <div class="mx-auto max-w-3xl px-4">
+      <div class="post-body"><slot /></div>
+    </div>
+  </section>
+
+  <!-- 7. FAQ -->
+  {faq.length > 0 && (
+    <section class="pb-12" aria-labelledby="h-faq">
+      <div class="mx-auto max-w-3xl px-4">
+        <h2 id="h-faq" class="text-2xl font-bold">Perguntas frequentes sobre presentes de Natal</h2>
+        <div class="mt-4 space-y-3">
+          {faq.map((f) => (
+            <details class="rounded-2xl border border-brand-100 bg-white p-4">
+              <summary class="cursor-pointer font-semibold text-brand-900">{f.q}</summary>
+              <p class="mt-2 text-[0.95rem] leading-relaxed text-brand-900/85">{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+  )}
+
+  <!-- botão fixo do mini game (celular) -->
+  <a href="#quiz" class="btn-cta press fixed bottom-4 right-4 z-40 rounded-full px-4 py-3 text-sm shadow-xl md:hidden" data-quiz-fab hidden>🎁 Presente ideal</a>
+</div>
+
+<script>
+  const root = document.querySelector<HTMLElement>("[data-guide]");
+  if (root) {
+    const track = (valor: string) => (window as any).loTrack?.("filtrar", { filtro: "guia_natal", valor });
+
+    // contagem regressiva (a página fica em cache)
+    const sp = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()).split("-").map(Number);
+    const daysEl = root.querySelector<HTMLElement>("[data-days]");
+    if (daysEl && sp.length === 3) daysEl.textContent = String(Math.max(0, Math.round((Date.UTC(sp[0]!, 11, 25) - Date.UTC(sp[0]!, sp[1]! - 1, sp[2]!)) / 86_400_000)));
+
+    // barra fixa logo abaixo do cabeçalho do site
+    const header = document.querySelector<HTMLElement>("body > header, header.sticky");
+    const bar = root.querySelector<HTMLElement>("[data-gbar]");
+    const setTop = () => { if (bar) bar.style.top = `${header?.offsetHeight ?? 0}px`; };
+    setTop(); addEventListener("resize", setTop);
+
+    // abas por persona
+    const tabs = root.querySelectorAll<HTMLAnchorElement>("[data-g-tab]");
+    const showPersona = (key: string, scroll: boolean) => {
+      tabs.forEach((t) => { if (t.dataset.gTab === key) t.setAttribute("aria-current", "true"); else t.removeAttribute("aria-current"); });
+      root.querySelectorAll<HTMLElement>("[data-g-chips]").forEach((n) => { n.hidden = n.dataset.gChips !== key; });
+      root.querySelectorAll<HTMLElement>("[data-g-persona]").forEach((n) => { n.hidden = n.dataset.gPersona !== key; });
+      if (scroll) root.querySelector("#ideias")?.scrollIntoView({ behavior: "smooth" });
+    };
+    tabs.forEach((t) => t.addEventListener("click", (e) => { e.preventDefault(); showPersona(t.dataset.gTab!, true); track(`aba:${t.dataset.gTab}`); }));
+    const first = tabs[0]?.dataset.gTab;
+    // #p-ele ou #idea-ele-gamer abre a aba certa (prefixo da ideia → persona)
+    const PREFIX: Record<string, string> = { ele: "ele", ela: "ela", cri: "crianca", casa: "casa", pet: "pet", lei: "leitor" };
+    const h = location.hash.match(/^#p-(\w+)|^#idea-([a-z]+)-/);
+    const initial = (h?.[1] ?? (h?.[2] ? PREFIX[h[2]] : undefined)) ?? first;
+    if (initial) showPersona(initial, false);
+
+    // mini game
+    const quiz = root.querySelector<HTMLElement>("[data-quiz]")!;
+    let persona = "", idea = "", personaLabel = "", ideaLabel = "";
+    const go = (step: string) => {
+      quiz.querySelectorAll<HTMLElement>("[data-step]").forEach((s) => { s.hidden = s.dataset.step !== step; });
+      const n = step === "result" ? 3 : Number(step);
+      quiz.querySelectorAll<HTMLElement>("[data-dot]").forEach((d) => { d.dataset.on = String(Number(d.dataset.dot) <= n); });
+    };
+    quiz.querySelectorAll<HTMLAnchorElement>("[data-q-persona]").forEach((b) => b.addEventListener("click", (e) => {
+      e.preventDefault();
+      persona = b.dataset.qPersona!; personaLabel = b.querySelector("span:last-child")!.textContent!.trim();
+      quiz.querySelector("[data-ask-title]")!.textContent = b.dataset.ask!;
+      quiz.querySelectorAll<HTMLElement>("[data-q-idea]").forEach((x) => { if (x.dataset.qIdea !== "*") x.hidden = x.dataset.for !== persona; });
+      go("2"); track(`quiz:${persona}`);
+    }));
+    quiz.querySelectorAll<HTMLButtonElement>("[data-q-idea]").forEach((b) => b.addEventListener("click", () => {
+      idea = b.dataset.qIdea!; ideaLabel = b.querySelector("span:last-child")!.textContent!.trim(); go("3");
+    }));
+    quiz.querySelectorAll<HTMLButtonElement>("[data-q-back]").forEach((b) => b.addEventListener("click", () => go(b.dataset.qBack!)));
+    quiz.querySelector("[data-q-restart]")?.addEventListener("click", () => { go("1"); quiz.scrollIntoView({ behavior: "smooth", block: "start" }); });
+    const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+    quiz.querySelectorAll<HTMLButtonElement>("[data-q-min]").forEach((b) => b.addEventListener("click", () => {
+      const min = Number(b.dataset.qMin), max = Number(b.dataset.qMax);
+      const sel = idea === "*" ? `#ideias .gift-card[data-persona="${persona}"]` : `#ideias .gift-card[data-idea="${idea}"]`;
+      const seen = new Set<string>();
+      const all = [...root.querySelectorAll<HTMLElement>(sel)].filter((c) => !seen.has(c.dataset.id!) && seen.add(c.dataset.id!));
+      const fit = (c: HTMLElement) => { const p = Number(c.dataset.price); return p >= min && (!max || p <= max); };
+      let list = all.filter(fit);
+      let note = "";
+      if (list.length < 3) {
+        // poucos na faixa: completa com os de preço mais próximo
+        const mid = max ? (min + max) / 2 : min * 1.5;
+        list = [...list, ...all.filter((c) => !fit(c)).sort((a, z) => Math.abs(Number(a.dataset.price) - mid) - Math.abs(Number(z.dataset.price) - mid))].slice(0, 8);
+        note = " Poucas opções nessa faixa: incluímos as de preço mais próximo.";
+      }
+      list = list.slice(0, 12).sort((a, z) => Number(a.dataset.price) - Number(z.dataset.price));
+      const grid = quiz.querySelector<HTMLElement>("[data-result-grid]")!;
+      grid.replaceChildren(...list.map((c, i) => {
+        const n = c.cloneNode(true) as HTMLElement;
+        const tags = n.querySelector<HTMLElement>("[data-tags]");
+        tags?.querySelectorAll(".uppercase").forEach((x) => x.remove());
+        if (tags && list.length > 1 && (i === 0 || i === list.length - 1)) {
+          const s = document.createElement("span");
+          s.className = `rounded-md px-1.5 py-0.5 text-[10px] font-bold uppercase text-white ${i === 0 ? "bg-[#1f8a4c]" : "bg-brand-900"}`;
+          s.textContent = i === 0 ? "Mais em conta" : "Mais completo";
+          tags.prepend(s);
+        }
+        return n;
+      }));
+      const prices = list.map((c) => Number(c.dataset.price));
+      quiz.querySelector("[data-result-text]")!.textContent =
+        `${personaLabel} · ${ideaLabel} · ${b.dataset.label}. De ${brl(Math.min(...prices))} a ${brl(Math.max(...prices))}.${note}`;
+      quiz.querySelector<HTMLElement>("[data-result-alcohol]")!.classList.toggle("hidden", !list.some((c) => ["ele-drinks", "casa-brindar"].includes(c.dataset.idea!)));
+      const more = quiz.querySelector<HTMLAnchorElement>("[data-result-more]")!;
+      more.href = idea === "*" ? `#p-${persona}` : `#idea-${idea}`;
+      more.onclick = () => showPersona(persona, false);
+      go("result");
+      quiz.scrollIntoView({ behavior: "smooth", block: "start" });
+      (window as any).loTrackLists?.(grid);
+      track(`quiz:${persona}:${idea}:${b.dataset.label}`);
+    }));
+
+    // amigo secreto
+    const santa = root.querySelectorAll<HTMLButtonElement>("[data-santa-tab]");
+    santa.forEach((b) => b.addEventListener("click", () => {
+      santa.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      root.querySelectorAll<HTMLElement>("[data-santa-panel]").forEach((p) => { p.hidden = p.dataset.santaPanel !== b.dataset.santaTab; });
+      track(`amigo:${b.dataset.santaTab}`);
+    }));
+
+    // botão fixo do mini game quando o mini game sai da tela
+    const fab = root.querySelector<HTMLElement>("[data-quiz-fab]");
+    if (fab && "IntersectionObserver" in window) {
+      new IntersectionObserver(([e]) => { fab.hidden = !!e?.isIntersecting || scrollY < 400; }).observe(quiz);
+    }
+  }
+</script>
+
+<style>
+  .gn-hero {
+    background:
+      radial-gradient(circle at 85% 20%, rgb(247 164 1 / .18), transparent 40%),
+      radial-gradient(circle at 10% 100%, rgb(31 138 76 / .45), transparent 45%),
+      linear-gradient(160deg, #a3242a, #6e1218);
+  }
+  .gn-santa { background: radial-gradient(circle at 90% 0%, rgb(255 255 255 / .1), transparent 40%), linear-gradient(160deg, #1f7a4c, #124a2e); }
+</style>

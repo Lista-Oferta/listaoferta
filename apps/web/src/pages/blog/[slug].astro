@@ -13,6 +13,9 @@ import { BLOG_CATEGORIES, BLOG_REDIRECTS, formatDate, getPosts, pageTitle, postU
 import { parseBlogBody } from "../../lib/blog-md";
 import { getCategory, getCategoryByPath } from "../../lib/catalog";
 import { toJsonLd } from "../../lib/jsonld";
+import GuiaNatal from "../../components/gift/GuiaNatal.astro";
+import { GIFT_GUIDE_POSTS } from "../../lib/gift-guide";
+import { getGiftGuide } from "../../lib/home";
 import { articleLd, breadcrumbLd, faqLd } from "../../lib/schema";
 
 const posts = await getPosts();
@@ -21,6 +24,9 @@ const post = posts.find((p) => p.id === Astro.params.slug);
 if (!post) return Astro.redirect(BLOG_REDIRECTS[Astro.params.slug ?? ""] ?? "/blog", 301);
 
 const mdx = post.entry ? await render(post.entry) : null;
+// guia de presentes (ex.: /blog/natal): landing própria com as ideias de home_cache guide:{chave} (1 consulta)
+const guideKey = GIFT_GUIDE_POSTS[post.id];
+const giftIdeas = guideKey ? await getGiftGuide(guideKey).catch(() => []) : [];
 const Content = mdx?.Content;
 const parsed = post.entry ? null : parseBlogBody(post.body);
 // linkagem interna automática nos posts do banco (os MDX já têm links escritos à mão)
@@ -70,6 +76,11 @@ Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=1800,
     <meta property="article:section" content={cat.name} />
   </Fragment>
 
+  {giftIdeas.length >= 6 && Content ? (
+    <GuiaNatal ideas={giftIdeas} title={d.title} description={d.description} date={d.date} updated={d.updated} faq={d.faq}>
+      <Content components={{ Produtos, Ofertas, CuponsDaLoja, Dica, BaratoECompleto }} />
+    </GuiaNatal>
+  ) : (
   <article>
     <header class="hero-grid text-white">
       <div class="mx-auto max-w-3xl px-4 py-10 md:py-14">
@@ -152,6 +163,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=1800,
       )}
     </div>
   </article>
+  )}
 
   {more.length > 0 && (
     <section class="border-t border-brand-100 bg-brand-50/40" aria-labelledby="h-more">
