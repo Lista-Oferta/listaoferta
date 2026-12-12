@@ -107,8 +107,8 @@ if (error) Astro.response.headers.set("Cache-Control", "no-store");
         <span class="absolute inset-0 bg-gradient-to-r from-brand-900 via-brand-900/60 to-transparent"></span>
       </div>
     )}
-    <div class="relative mx-auto max-w-7xl px-4 py-8 md:py-12">
-      <nav class="mb-2 text-xs text-brand-100" aria-label="Breadcrumb">
+    <div class="relative mx-auto max-w-7xl px-4 py-4 md:py-12">
+      <nav class="mb-1.5 text-xs text-brand-100 md:mb-2" aria-label="Breadcrumb">
         {crumbs.map((c, i) => (
           <>
             {i > 0 && <span aria-hidden="true"> › </span>}
@@ -116,17 +116,17 @@ if (error) Astro.response.headers.set("Cache-Control", "no-store");
           </>
         ))}
       </nav>
-      <h1 class="text-[1.75rem] font-bold leading-tight md:text-[2.6rem]">{cat.name}</h1>
-      <p class="mt-2 text-sm text-brand-100"><span class="tnum font-display font-semibold text-white">{cat.products.toLocaleString("pt-BR")}</span> produtos com preços comparados</p>
+      <h1 class="text-[1.5rem] font-bold leading-tight md:text-[2.6rem]">{cat.name}</h1>
+      <p class="mt-1 text-sm text-brand-100 md:mt-2"><span class="tnum font-display font-semibold text-white">{cat.products.toLocaleString("pt-BR")}</span> produtos com preços comparados</p>
       {(cat.description ?? (!parent ? root.description : null)) && (
-        <p class="mt-1 max-w-xl text-sm text-brand-50/80">{cat.description ?? root.description}</p>
+        <p class="mt-1 line-clamp-2 max-w-xl text-sm text-brand-50/80 md:line-clamp-none">{cat.description ?? root.description}</p>
       )}
     </div>
   </section>
 
   {children.length > 0 && (
     <nav class="border-b border-brand-100 bg-white" aria-label={`Subcategorias de ${root.name}`}>
-      <div class="mx-auto max-w-7xl px-4 py-3">
+      <div class="mx-auto max-w-7xl px-4 py-2 md:py-3">
         <Carousel label={`Subcategorias de ${root.name}`} class="gap-2" size="sm">
           <li class="shrink-0 snap-start">
             <a
@@ -152,7 +152,7 @@ if (error) Astro.response.headers.set("Cache-Control", "no-store");
     </nav>
   )}
 
-  <div class="mx-auto max-w-7xl px-4 py-6">
+  <div class="mx-auto max-w-7xl px-4 py-4 md:py-6">
     <SearchListing params={params} result={result} error={error} action={url} hiddenFacet="category" categorySlug={cat.slug} />
   </div>
   {catBrands.length > 0 && (
