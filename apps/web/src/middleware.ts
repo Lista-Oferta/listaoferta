@@ -45,10 +45,11 @@ const SECURITY_HEADERS: Record<string, string> = {
     "img-src 'self' data: https:",
     "font-src 'self' data: https://fonts.gstatic.com",
     "connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://cloudflareinsights.com https://connect.facebook.net https://www.facebook.com",
-    "frame-src https://*.googletagmanager.com",
+    // Meta Pixel: evento com URL longa (página de produto) vai por formulário POST num iframe para www.facebook.com/tr
+    "frame-src https://*.googletagmanager.com https://www.facebook.com",
     "frame-ancestors 'none'",
     "base-uri 'self'",
-    "form-action 'self'",
+    "form-action 'self' https://www.facebook.com",
     "object-src 'none'",
     "upgrade-insecure-requests",
   ].join("; "),
