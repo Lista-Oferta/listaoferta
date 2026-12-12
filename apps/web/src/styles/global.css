@@ -108,17 +108,35 @@ h1, h2, h3, .font-display {
 [data-enter] > *:nth-child(5) { animation-delay: .32s; }
 
 /* Hero tech: grade + brilho que segue o ponteiro (--mx/--my definidos por script) */
-/* Natal: fio de luzinhas no alto do topo da home (até 25/12, lib/seasonal.ts) */
-.xmas-lights {
-  background:
-    radial-gradient(circle at 12px 9px, #ff5a5a 0 3.5px, transparent 4.5px) 0 0 / 72px 16px,
-    radial-gradient(circle at 36px 11px, #f7a401 0 3.5px, transparent 4.5px) 0 0 / 72px 16px,
-    radial-gradient(circle at 60px 9px, #7fd1ff 0 3.5px, transparent 4.5px) 0 0 / 72px 16px,
-    radial-gradient(ellipse 40px 8px at 36px 0, transparent 7px, rgb(255 255 255 / .25) 7.5px 8.5px, transparent 9px) 0 0 / 72px 16px;
-  animation: xmas-twinkle 2.2s ease-in-out infinite;
+/* Fio de lampadinhas (XmasBulbs.astro): lâmpada colorida com brilho; --b (0..1) = ponteiro perto, acende mais forte */
+.xb { position: relative; z-index: 1; }
+.xb-bulb {
+  position: absolute; width: 11px; height: 17px; margin-left: -5.5px; margin-top: 3px;
+  transform: rotate(var(--r, 0deg)); transform-origin: 50% -3px;
+  border-radius: 50% 50% 48% 48% / 42% 42% 58% 58%;
+  background: radial-gradient(circle at 38% 30%, #fff 0 12%, var(--c) 45%, color-mix(in srgb, var(--c) 70%, #000) 100%);
+  box-shadow: 0 0 calc(6px + 26px * var(--b, 0)) calc(1px + 9px * var(--b, 0)) color-mix(in srgb, var(--c) calc(55% + 45% * var(--b, 0)), transparent),
+              0 0 calc(18px + 50px * var(--b, 0)) color-mix(in srgb, var(--c) 35%, transparent);
+  filter: brightness(calc(1 + .7 * var(--b, 0))) saturate(1.2);
+  animation: xb-on .5s var(--d, 0s) both, xb-flicker var(--f, 3s) calc(var(--d, 0s) + .6s) infinite;
 }
-@keyframes xmas-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .6; } }
-@media (prefers-reduced-motion: reduce) { .xmas-lights { animation: none; } }
+.xb-bulb::before { content: ""; position: absolute; left: 2.5px; top: -5px; width: 6px; height: 6px; border-radius: 1.5px; background: linear-gradient(#3b4250, #12161d); }
+@keyframes xb-on { from { opacity: .08; filter: brightness(.3); } to { opacity: 1; } }
+@keyframes xb-flicker { 0%, 100% { opacity: 1; } 46% { opacity: 1; } 48% { opacity: .35; } 50% { opacity: 1; } 52% { opacity: .5; } 54% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .xb-bulb { animation: none; } }
+
+/* Topo do guia de Natal: azul-escuro high-tech (grade + brilho que segue o ponteiro + auroras) */
+.gn-hero {
+  background-color: #020f26;
+  background-image:
+    radial-gradient(520px circle at var(--mx, 70%) var(--my, 35%), rgb(61 139 255 / .22), transparent 60%),
+    radial-gradient(700px circle at 8% 110%, rgb(46 230 107 / .14), transparent 60%),
+    radial-gradient(600px circle at 95% -10%, rgb(255 45 45 / .16), transparent 60%),
+    linear-gradient(rgb(255 255 255 / .045) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / .045) 1px, transparent 1px),
+    linear-gradient(180deg, #03183a, #020b1d);
+  background-size: auto, auto, auto, 40px 40px, 40px 40px, auto;
+}
 
 .hero-grid {
   background-color: var(--color-brand-900);

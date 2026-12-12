@@ -1,0 +1,66 @@
+---
+/**
+ * Fio de lampadinhas de Natal (estilo anos 80): fio em ondas, lâmpadas coloridas que piscam e acendem mais forte
+ * quando o ponteiro (ou o dedo) passa perto. Só decorativo. Estilos em global.css (.xb-*).
+ */
+interface Props { class?: string; swags?: number; height?: number }
+const { class: cls = "", swags = 6, height = 56 } = Astro.props;
+const COLORS = ["#ff2d2d", "#ffd23f", "#2ee66b", "#2d8cff", "#ff8a1f", "#ff4fd8"];
+const sag = 13; // em unidades do viewBox (0..20)
+const w = 100 / swags;
+let d = "M0,2";
+for (let s = 0; s < swags; s++) d += ` Q${(s * w + w / 2).toFixed(2)},${2 + sag * 2} ${((s + 1) * w).toFixed(2)},2`;
+const bulbs: { x: number; y: number; r: number; c: string; i: number }[] = [];
+let i = 0;
+for (let s = 0; s < swags; s++) {
+  for (const t of [0.2, 0.4, 0.6, 0.8]) {
+    // ponto e inclinação na curva quadrática (0,2) → (w/2, 2+2*sag) → (w, 2)
+    const y = 2 + 2 * (1 - t) * t * (2 * sag);
+    const dy = 2 * (1 - 2 * t) * (2 * sag);
+    const ang = (Math.atan2(dy * (height / 20), w * 10) * 180) / Math.PI;
+    bulbs.push({ x: s * w + t * w, y: (y / 20) * height, r: ang * 0.6, c: COLORS[i % COLORS.length]!, i: i++ });
+  }
+}
+---
+
+<div class={`xb pointer-events-none select-none ${cls}`} style={`height:${height + 22}px`} data-xmas-bulbs aria-hidden="true">
+  <svg class="absolute inset-x-0 top-0 w-full" style={`height:${height}px`} viewBox="0 0 100 20" preserveAspectRatio="none">
+    <path d={d} fill="none" stroke="#0b0f14" stroke-width="0.35" vector-effect="non-scaling-stroke" style="stroke-width:2px" />
+  </svg>
+  {bulbs.map((b) => (
+    <span class="xb-bulb" style={`left:${b.x.toFixed(2)}%;top:${b.y.toFixed(1)}px;--c:${b.c};--r:${b.r.toFixed(1)}deg;--d:${(b.i * 0.07).toFixed(2)}s;--f:${(2.4 + (b.i * 37) % 23 / 10).toFixed(1)}s`}></span>
+  ))}
+</div>
+
+<script>
+  // lâmpadas acendem mais forte perto do ponteiro/dedo (decai devagar)
+  const strings = [...document.querySelectorAll<HTMLElement>("[data-xmas-bulbs]")];
+  if (strings.length) {
+    const bulbs = strings.flatMap((s) => [...s.querySelectorAll<HTMLElement>(".xb-bulb")]);
+    const level = new Map<HTMLElement, number>(bulbs.map((b) => [b, 0]));
+    let px = -9999, py = -9999, active = false, raf = 0;
+    const tick = () => {
+      let alive = false;
+      for (const b of bulbs) {
+        const r = b.getBoundingClientRect();
+        if (r.bottom < -50 || r.top > innerHeight + 50) continue;
+        const dist = Math.hypot(px - (r.left + r.width / 2), py - (r.top + r.height / 2));
+        const target = active ? Math.max(0, 1 - dist / 170) : 0;
+        const cur = level.get(b)!;
+        const next = target > cur ? cur + (target - cur) * 0.35 : cur * 0.93;
+        if (Math.abs(next - cur) > 0.003) alive = true;
+        level.set(b, next);
+        b.style.setProperty("--b", next.toFixed(3));
+      }
+      raf = alive || active ? requestAnimationFrame(tick) : 0;
+    };
+    const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
+    let idle = 0;
+    addEventListener("pointermove", (e) => {
+      px = e.clientX; py = e.clientY; active = true; kick();
+      clearTimeout(idle); idle = window.setTimeout(() => { active = false; }, 1500);
+    }, { passive: true });
+    addEventListener("pointerdown", (e) => { px = e.clientX; py = e.clientY; active = true; kick(); setTimeout(() => { active = false; }, 900); }, { passive: true });
+    addEventListener("scroll", () => { if (active) kick(); }, { passive: true });
+  }
+</script>
