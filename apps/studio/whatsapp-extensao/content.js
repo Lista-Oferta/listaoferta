@@ -69,6 +69,39 @@
   const composer = () => document.querySelector('footer div[contenteditable="true"]');
   const editables = () => [...document.querySelectorAll('div[contenteditable="true"]')];
 
+  /**
+   * O WhatsApp corta em cima e embaixo as imagens altas (feed 4:5, Story/Reels 9:16) no canal.
+   * Encaixa a arte inteira num quadrado 1080×1080 e completa as laterais com a cor da borda da própria arte.
+   */
+  async function squareFit(bytes, type) {
+    const bmp = await createImageBitmap(new Blob([bytes], { type }));
+    const { width: w, height: h } = bmp;
+    if (Math.abs(w / h - 1) < 0.02) return null; // já é quadrada
+    const S = 1080;
+    const scale = Math.min(S / w, S / h);
+    const dw = Math.round(w * scale);
+    const dh = Math.round(h * scale);
+    // cor de fundo: média das colunas da esquerda e da direita (ou linhas de cima e de baixo, se for larga)
+    const probe = new OffscreenCanvas(w, h);
+    const pc = probe.getContext("2d");
+    pc.drawImage(bmp, 0, 0);
+    const strips = dw < S ? [pc.getImageData(0, 0, 4, h), pc.getImageData(w - 4, 0, 4, h)] : [pc.getImageData(0, 0, w, 4), pc.getImageData(0, h - 4, w, 4)];
+    let r = 0, g = 0, b = 0, n = 0;
+    for (const s of strips)
+      for (let i = 0; i < s.data.length; i += 4) {
+        r += s.data[i];
+        g += s.data[i + 1];
+        b += s.data[i + 2];
+        n++;
+      }
+    const canvas = new OffscreenCanvas(S, S);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = `rgb(${Math.round(r / n)},${Math.round(g / n)},${Math.round(b / n)})`;
+    ctx.fillRect(0, 0, S, S);
+    ctx.drawImage(bmp, Math.round((S - dw) / 2), Math.round((S - dh) / 2), dw, dh);
+    return canvas.convertToBlob({ type: "image/jpeg", quality: 0.95 });
+  }
+
   function paste(target, data) {
     target.focus();
     target.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
@@ -82,8 +115,9 @@
       say("Baixando a arte…");
       const img = await ask({ type: "image", url: p.image });
       const bytes = Uint8Array.from(atob(img.base64), (c) => c.charCodeAt(0));
-      const ext = img.type.includes("jpeg") ? "jpg" : img.type.split("/")[1] || "png";
-      const file = new File([bytes], `listaoferta.${ext}`, { type: img.type });
+      const square = await squareFit(bytes, img.type).catch(() => null);
+      const ext = square ? "jpg" : img.type.includes("jpeg") ? "jpg" : img.type.split("/")[1] || "png";
+      const file = square ? new File([square], "listaoferta.jpg", { type: "image/jpeg" }) : new File([bytes], `listaoferta.${ext}`, { type: img.type });
 
       // 1. cola a imagem no chat: abre a tela de envio de mídia com a caixa de legenda
       const before = new Set(editables());
