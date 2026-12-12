@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "ListaOferta → Canal do WhatsApp",
   "description": "Prepara a arte e o texto dos posts do Studio no canal do WhatsApp Web. Quem publica é você: confira e dê Enter.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "permissions": ["storage"],
   "host_permissions": [
     "https://listaoferta-studio.listaoferta-web.workers.dev/*",
