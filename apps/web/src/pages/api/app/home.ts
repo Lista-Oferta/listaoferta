@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import type { ProductDoc } from "@listaoferta/search";
 import { LIMITS, SITE, appError, preflight, publicJson, storeLogo, toCoupon, toOfferLists } from "../../../lib/app-api";
 import { getMenuCategories, type Coupon } from "../../../lib/catalog";
+import { curateMenu } from "../../../lib/menu";
 import {
   DESTAQUES_KEYS,
   PARTNER,
@@ -65,9 +66,11 @@ export const GET: APIRoute = async ({ request }) => {
 
     const body = {
       hero,
-      categories: categories.slice(0, LIMITS.categories).map((c) => ({
+      // mesma ordem e nomes do menu do site; path abre a categoria no app (/api/app/produtos?categoria=)
+      categories: curateMenu(categories).slice(0, LIMITS.categories).map((c) => ({
         slug: c.slug,
-        name: c.name,
+        path: c.path,
+        name: c.label,
         image: c.image_url ? new URL(c.image_url, SITE).href : `${SITE}/images/cat/${c.slug}.webp`,
       })),
       sections: [
