@@ -80,3 +80,10 @@ para o banco de produção, então o login local cria contas de verdade e manda 
 - Atualizar `/privacidade`: o app guarda o e-mail (conta) e o nome do perfil, se a pessoa preencher.
 - Apagar conta: a rota `DELETE /api/app/eu` já existe (apaga a conta e o perfil). Falta o botão no app e
   citar o app em `/exclusao-de-dados` (o Google Play exige as duas coisas para apps com conta).
+
+## 6. Link de teste do app na web
+
+O app também roda no navegador em **https://listaoferta-app.listaoferta-web.workers.dev** (Worker
+`listaoferta-app`, só arquivos estáticos, como o Studio), com dados reais e login de verdade. Publicar uma
+versão nova: no repositório do app, `npm run deploy:web`. O login só aceita chamadas da versão web vindas
+desse endereço e do `localhost` (`APP_ORIGIN` em `lib/app-api.ts`): mudou o endereço, atualize lá.
