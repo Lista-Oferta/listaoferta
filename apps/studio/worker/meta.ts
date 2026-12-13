@@ -74,11 +74,14 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Espera o container do Instagram ficar pronto (a Meta baixa e processa a imagem; vídeo demora mais). */
 async function waitReady(env: Env, containerId: string, video = false) {
-  for (let i = 0; i < (video ? 24 : 15); i++) {
+  // cada consulta conta no limite de 50 subrequisições por chamada do Worker (plano grátis): poucas consultas,
+  // com espera crescente (vídeo: ~2,5 min em 10 consultas; imagem: ~40 s em 8). O Reels + Story usa duas esperas.
+  const waits = video ? [6, 8, 10, 12, 15, 15, 20, 20, 20, 20] : [1, 2, 3, 4, 5, 6, 8, 10];
+  for (const w of waits) {
+    await sleep(w * 1000);
     const { status_code, status } = await graph<{ status_code?: string; status?: string }>(env, containerId, { fields: "status_code,status" });
     if (status_code === "FINISHED") return;
-    if (status_code === "ERROR" || status_code === "EXPIRED") throw new MetaError(`Instagram recusou a imagem: ${status ?? status_code}`);
-    await sleep(video ? 5000 : 2000);
+    if (status_code === "ERROR" || status_code === "EXPIRED") throw new MetaError(`Instagram recusou ${video ? "o vídeo" : "a imagem"}: ${status ?? status_code}`);
   }
   throw new MetaError(`Instagram demorou demais para processar ${video ? "o vídeo" : "a imagem"}. Tente de novo.`);
 }

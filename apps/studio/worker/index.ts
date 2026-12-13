@@ -276,6 +276,8 @@ async function publishPost(env: Env, brand: Brand, post: Post, targets: Target[]
     } catch (e) {
       results[t] = { error: (e as Error).message, at: new Date().toISOString() };
     }
+    // grava já: se o Worker cair no meio (limite de subrequisições/tempo), o que saiu não se perde nem é publicado de novo
+    if (results[t]?.id && targets.length > 1) await d.update("studio_posts", `id=eq.${post.id}`, { publish_results: results }).catch(() => null);
   }
   const failed = targets.filter((t) => !results[t]?.id);
   const [saved] = await d.update<Post>("studio_posts", `id=eq.${post.id}`, {
@@ -702,6 +704,16 @@ async function publishDue(env: Env) {
   const brand = await getBrand(env);
   const due = await db(env).select<Post>("studio_posts", `select=*&brand_id=eq.${brand.id}&status=eq.agendado&scheduled_at=lte.${new Date().toISOString()}&order=scheduled_at&limit=5`);
   const done: string[] = [];
+  // preso em "publicando" (o Worker caiu no meio da publicação): vira erro com aviso, sem publicar de novo sozinho
+  const stuck = await db(env).select<Post>("studio_posts", `select=id,publish_results&brand_id=eq.${brand.id}&status=eq.publicando&updated_at=lt.${new Date(Date.now() - 20 * 60_000).toISOString()}&limit=5`).catch(() => [] as Post[]);
+  for (const p of stuck) {
+    const ok = Object.entries(p.publish_results ?? {}).filter(([, r]) => r?.id).map(([t]) => TARGETS[t as Target]);
+    await db(env).update("studio_posts", `id=eq.${p.id}`, {
+      status: "erro",
+      error: `A publicação parou no meio${ok.length ? ` (já saiu em: ${ok.join(", ")})` : ""}. Confira no Instagram e no Facebook se o post saiu antes de publicar de novo.`,
+    });
+    done.push(`${p.id}:preso`);
+  }
   for (const p of due) {
     if (p.format === "reels" && !p.video_url) {
       // o vídeo é gerado no GitHub (2 a 5 min) e publica sozinho quando chega; se não veio em 45 min, avisa
