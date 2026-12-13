@@ -99,6 +99,7 @@ borda, `privateJson`, `appError`, `preflight`/CORS, `toOfferLists`, `toCoupon`, 
 | `GET /api/app/menu` | `getMenuCategories` + `curateMenu` + `FEATURED_BRANDS` | 1 h |
 | `GET /api/app/produtos?...` | `searchProducts` (busca, categoria e loja), 24 por página, filtros da lateral | 30 min |
 | `GET /api/app/sugestoes?q=` | rpc `search_suggest` | 30 min |
+| `GET /api/app/produto?slug=` | mesma consulta da página `/produto/[slug]` + cupons das lojas (como `/partials/produto-cupons`): uma linha por loja, cada uma com o seu `/go/o/{id}`; segue `product_redirects`/`product_gone` | 30 min |
 | `GET /api/app/busca?q=` | antiga, trocada por `/produtos` | 30 min |
 | `GET /api/app/cupons` | `getCoupons` + `dedupeCoupons` + `couponBadge`: **todos** os ativos, cada um com `storeSlug` (o app filtra por loja na tela; não cortar em 1 por loja) | 10 min |
 | `GET /api/app/jogos/ofertas` | seções do `home_cache` | 1 h |
