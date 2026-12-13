@@ -67,14 +67,18 @@ export interface AppStore {
 
 // ---------- Respostas ----------
 
-/** Origens de desenvolvimento do app na web (npm start → w). O app de celular não manda Origin. */
-const DEV_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d{2,5})?$/;
+/**
+ * Onde a versão web do app pode usar as rotas de conta (login): o app em desenvolvimento (npm start → w)
+ * e o link de teste na Cloudflare (listaoferta-app, `npm run deploy:web` no repositório do app).
+ * O app de celular não manda Origin.
+ */
+const APP_ORIGIN = /^(http:\/\/(localhost|127\.0\.0\.1)(:\d{2,5})?|https:\/\/listaoferta-app\.listaoferta-web\.workers\.dev)$/;
 
 function corsHeaders(request: Request, isPublic: boolean): Record<string, string> {
-  // Dados públicos: qualquer origem (sem cookies). Rotas de conta: só o app em desenvolvimento.
+  // Dados públicos: qualquer origem (sem cookies). Rotas de conta: só a versão web do app (APP_ORIGIN).
   if (isPublic) return { "Access-Control-Allow-Origin": "*" };
   const origin = request.headers.get("origin");
-  return origin && DEV_ORIGIN.test(origin) ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" } : { Vary: "Origin" };
+  return origin && APP_ORIGIN.test(origin) ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" } : { Vary: "Origin" };
 }
 
 /** Resposta pública com cache de borda (s-maxage) e de aparelho (max-age). */
@@ -97,13 +101,13 @@ export function appError(request: Request, error: string, status: number, isPubl
   return Response.json({ error }, { status, headers });
 }
 
-/** Pré-requisição do navegador (só acontece na versão web do app, em desenvolvimento). */
+/** Pré-requisição do navegador (só acontece na versão web do app). */
 export function preflight(request: Request) {
   const origin = request.headers.get("origin") ?? "";
   return new Response(null, {
     status: 204,
     headers: {
-      "Access-Control-Allow-Origin": DEV_ORIGIN.test(origin) ? origin : "*",
+      "Access-Control-Allow-Origin": APP_ORIGIN.test(origin) ? origin : "*",
       "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
       "Access-Control-Allow-Headers": "content-type, authorization",
       "Access-Control-Max-Age": "86400",
