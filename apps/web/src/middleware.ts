@@ -21,8 +21,12 @@ function isBotFilterCrawl(req: Request, url: URL) {
   return Number(url.searchParams.get("pagina") ?? 1) > 20;
 }
 
-/** Rotas que nunca vão para o cache (redirecionamento de afiliado grava cliques). */
-const NO_CACHE = [/^\/go\//, /^\/api\//, /^\/alerta\//];
+/**
+ * Rotas que nunca vão para o cache (redirecionamento de afiliado grava cliques).
+ * Exceção: as rotas públicas do app (/api/app/home, busca, cupons, jogos/ofertas) usam o cache de borda,
+ * para o app não gerar consultas ao banco a cada abertura. Login e conta (/api/app/auth, /api/app/eu) nunca.
+ */
+const NO_CACHE = [/^\/go\//, /^\/api\/(?!app\/(home|busca|cupons|jogos\/ofertas)$)/, /^\/alerta\//];
 
 /**
  * Cabeçalhos de segurança em todas as respostas.
