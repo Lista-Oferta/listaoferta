@@ -33,6 +33,18 @@ const slugTag = (s: string) =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "");
 
+/** Hashtags da IA completadas com as das regras (a IA às vezes devolve 1 só): 8 a 12, sem repetir, sempre com #listaoferta. */
+export function mergeHashtags(ai: unknown, base: string[]) {
+  const norm = (h: unknown) => {
+    const t = String(h).trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^#a-z0-9_]/g, "");
+    return t.replace(/^#*/, "#");
+  };
+  // aceita lista ou texto ("#a #b #c" num item só)
+  const fromAi = (Array.isArray(ai) ? ai : typeof ai === "string" ? [ai] : []).flatMap((h) => String(h).split(/[\s,]+/)).map(norm);
+  const all = [...new Set(["#listaoferta", ...fromAi, ...base.map(norm)])].filter((t) => t.length > 2);
+  return all.slice(0, LIMITS.hashtags);
+}
+
 export function hashtagsFor(p: SourceProduct) {
   const tags = ["#oferta", "#promocao", "#desconto", "#achadinhos", "#listaoferta"];
   if (p.brand) tags.push(slugTag(p.brand));
@@ -117,6 +129,6 @@ export function clampCopy(c: Partial<PostCopy>, base: PostCopy): PostCopy {
     bullets: Array.isArray(c.bullets) && c.bullets.length ? c.bullets.slice(0, LIMITS.bullets).map((b) => cut(String(b), LIMITS.bullet)) : base.bullets,
     coupon: base.coupon,
     caption: typeof c.caption === "string" && c.caption.trim() ? cut(c.caption, LIMITS.caption, true) : base.caption,
-    hashtags: Array.isArray(c.hashtags) && c.hashtags.length ? c.hashtags.slice(0, LIMITS.hashtags).map((h) => (String(h).startsWith("#") ? String(h) : `#${h}`).replace(/\s+/g, "")) : base.hashtags,
+    hashtags: mergeHashtags(c.hashtags, base.hashtags),
   });
 }
