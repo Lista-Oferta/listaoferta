@@ -35,7 +35,7 @@ export const GET: APIRoute = async ({ request, url }) => {
         categories: (s.categories ?? []).slice(0, 5).map((c) => ({ name: c.name, path: c.path, count: c.products, parent: c.parent ?? null })),
         brands: (s.brands ?? []).slice(0, 5).map((b) => ({ name: b.name })),
         stores: (s.stores ?? []).slice(0, 5).map((x) => ({ name: x.name, slug: x.slug, logo: storeLogo(x.slug, x.logo) })),
-        products: (s.products ?? []).slice(0, 6).map((p) => ({ title: p.title, image: p.imageUrl ?? null, price: p.minPrice })),
+        products: (s.products ?? []).slice(0, 6).map((p) => ({ slug: p.slug, title: p.title, image: p.imageUrl ?? null, price: p.minPrice })),
       },
       1800,
     );
