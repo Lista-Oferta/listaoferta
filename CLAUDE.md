@@ -88,6 +88,7 @@ Script central em `components/Analytics.astro` (via `gtag`, Tag do Google no GTM
 
 ## Planejamento
 - **Roadmap e prioridades:** [docs/roadmap.md](docs/roadmap.md). Seguir a ordem das fases e marcar o status nos checkboxes.
+- **Base de conhecimento (site + app, APIs, banco, o que reaproveitar):** [docs/base-de-conhecimento.md](docs/base-de-conhecimento.md). Mudou algo estrutural? Atualize lá.
 - Matching e deduplicação: [docs/plano-matching.md](docs/plano-matching.md)
 - Deploy: [docs/deploy-cloudflare.md](docs/deploy-cloudflare.md)
 - Anúncios pagos na Meta (estratégia, campanha, valores, regras): [docs/ads-meta.md](docs/ads-meta.md). Nunca publicar nem aumentar gasto sem ok do dono; aprimoramentos de IA da Meta desligados.
