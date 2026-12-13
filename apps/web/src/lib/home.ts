@@ -24,7 +24,7 @@ export interface HomeSection {
   subtitle?: string | null;
 }
 
-async function readCache(keys: string[]) {
+export async function readCache(keys: string[]) {
   const db = publicDb();
   if (!db) return new Map<string, unknown>();
   const { data, error } = await db.from("home_cache").select("key, data").in("key", keys);
@@ -116,24 +116,12 @@ export async function getTrending(): Promise<string[]> {
 export async function getSection(key: string | null | undefined): Promise<ProductDoc[]> {
   if (!key) return [];
   if (key === PARTNER.section) {
-    // Regra: "Ofertas KaBuM!" = 8 até R$ 500 + 8 acima, do mais barato ao mais caro
-    const cheapKey = `section:${PARTNER.cheapSection}`;
-    const m = await readCache([`section:${key}`, cheapKey]);
-    const cheap = ((m.get(cheapKey) as ProductDoc[]) ?? []).slice(0, 8);
-    const rest = ((m.get(`section:${key}`) as ProductDoc[]) ?? []).filter((p) => !cheap.some((c) => c.id === p.id));
-    return [...cheap, ...rest.slice(0, 16 - cheap.length)].sort((a, b) => Number(a.minPrice ?? 0) - Number(b.minPrice ?? 0));
+    const m = await readCache(PARTNER_KEYS);
+    return partnerFrom(m);
   }
   if (key === "destaques") {
-    // Regra: "Destaques do dia" = 3 produtos de cada persona, intercalados (ela 30, gamer, ela 50+, ele 30–50).
-    // 1º a escolha diária da IA (scripts/home-curate.ts → section:destaques-ia, já intercalada); sem ela, as vitrines persona-*
-    const keys = PERSONAS.map((p) => `section:${p}`);
-    const m = await readCache(["section:destaques-ia", ...keys]);
-    const ai = ((m.get("section:destaques-ia") as ProductDoc[]) ?? []).slice(0, 12);
-    if (ai.length >= 8) return ai;
-    const lists = keys.map((k) => ((m.get(k) as ProductDoc[]) ?? []).slice(0, 3));
-    const out: ProductDoc[] = [];
-    for (let i = 0; i < 3; i++) for (const l of lists) if (l[i] && !out.some((x) => x.id === l[i]!.id)) out.push(l[i]!);
-    return out;
+    const m = await readCache(DESTAQUES_KEYS);
+    return destaquesFrom(m);
   }
   const m = await readCache([`section:${key}`]);
   return ((m.get(`section:${key}`) as ProductDoc[]) ?? []).slice(0, 16);
@@ -142,8 +130,35 @@ export async function getSection(key: string | null | undefined): Promise<Produc
 /** Personas (vitrines ocultas em home_sections) que montam os "Destaques do dia". */
 export const PERSONAS = ["persona-ela-30", "persona-gamer", "persona-ela-50", "persona-ele-30-50"] as const;
 
+/** Chaves do home_cache usadas pelos "Destaques do dia" (para ler junto com outras numa consulta só). */
+export const DESTAQUES_KEYS = ["section:destaques-ia", ...PERSONAS.map((p) => `section:${p}`)];
+
+/**
+ * Regra: "Destaques do dia" = 3 produtos de cada persona, intercalados (ela 30, gamer, ela 50+, ele 30–50).
+ * 1º a escolha diária da IA (scripts/home-curate.ts → section:destaques-ia, já intercalada); sem ela, as vitrines persona-*.
+ * Recebe o resultado de readCache (com DESTAQUES_KEYS). Usado pela home e pela API do app.
+ */
+export function destaquesFrom(m: Map<string, unknown>): ProductDoc[] {
+  const ai = ((m.get("section:destaques-ia") as ProductDoc[]) ?? []).slice(0, 12);
+  if (ai.length >= 8) return ai;
+  const lists = PERSONAS.map((p) => ((m.get(`section:${p}`) as ProductDoc[]) ?? []).slice(0, 3));
+  const out: ProductDoc[] = [];
+  for (let i = 0; i < 3; i++) for (const l of lists) if (l[i] && !out.some((x) => x.id === l[i]!.id)) out.push(l[i]!);
+  return out;
+}
+
 /** Loja parceira principal em tecnologia: prioridade na vitrine "Tecnologia em destaque" (boost_stores no banco) e 1º cupom da home. */
 export const PARTNER = { slug: "kabum", name: "KaBuM!", section: "tecnologia", cheapSection: "kabum-ate-500" } as const;
+
+/** Chaves do home_cache usadas pela vitrine "Ofertas KaBuM!". */
+export const PARTNER_KEYS = [`section:${PARTNER.section}`, `section:${PARTNER.cheapSection}`];
+
+/** Regra: "Ofertas KaBuM!" = 8 até R$ 500 + 8 acima, do mais barato ao mais caro. Recebe o resultado de readCache (PARTNER_KEYS). */
+export function partnerFrom(m: Map<string, unknown>): ProductDoc[] {
+  const cheap = ((m.get(`section:${PARTNER.cheapSection}`) as ProductDoc[]) ?? []).slice(0, 8);
+  const rest = ((m.get(`section:${PARTNER.section}`) as ProductDoc[]) ?? []).filter((p) => !cheap.some((c) => c.id === p.id));
+  return [...cheap, ...rest.slice(0, 16 - cheap.length)].sort((a, b) => Number(a.minPrice ?? 0) - Number(b.minPrice ?? 0));
+}
 
 /**
  * Regra dos cupons em destaque: até 2 da parceira (o de maior nota + o de menor valor, mais fácil de usar),
