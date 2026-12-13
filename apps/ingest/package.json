@@ -9,6 +9,7 @@
     "cf-typegen": "wrangler types",
     "awin:feeds": "tsx scripts/awin-feeds.ts",
     "links:check": "tsx scripts/check-links.ts",
+    "affiliates:check": "tsx scripts/check-affiliates.ts",
     "prices:refresh": "tsx scripts/refresh-prices.ts"
   },
   "dependencies": {

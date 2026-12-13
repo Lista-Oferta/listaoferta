@@ -1,5 +1,7 @@
 # Verificador de links das ofertas: confere ~4 mil por dia (as mais antigas primeiro) e tira do estoque
 # as que a loja retirou (404/410 ou redirecionamento para a página inicial).
+# Antes, ~30 s: lojas desligadas na rede de afiliados (scripts/check-affiliates.ts; "brand is disabled" da Lomadee
+# pausa a loja sozinha, outros erros da rede só avisam no resumo do job).
 name: Ofertas — verificar links
 
 on:
@@ -36,6 +38,14 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile --filter @listaoferta/ingest...
+      - name: Lojas desligadas na rede de afiliados
+        # não impede a conferência dos links se falhar
+        continue-on-error: true
+        env:
+          SUPABASE_URL: https://bcavddmyxkodslzhlnzl.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        working-directory: apps/ingest
+        run: pnpm exec tsx scripts/check-affiliates.ts
       - name: Conferir links
         env:
           SUPABASE_URL: https://bcavddmyxkodslzhlnzl.supabase.co
