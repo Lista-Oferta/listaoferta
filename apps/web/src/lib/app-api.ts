@@ -19,13 +19,13 @@ export const SITE = "https://www.listaoferta.com.br";
 /** Quantos produtos o app recebe em cada lista (app leve, resposta pequena). */
 export const LIMITS = {
   hero: 3,
-  destaques: 12,
-  section: 10,
+  destaques: 20,
+  section: 16,
   withCoupon: 10,
   coupons: 8,
   stores: 12,
   categories: 16,
-  search: 30,
+  search: 30, // /api/app/busca (antiga); a nova é /api/app/produtos, 24 por página
   couponsPage: 40,
   game: 40,
 } as const;
