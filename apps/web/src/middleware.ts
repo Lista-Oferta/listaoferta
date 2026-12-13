@@ -26,7 +26,7 @@ function isBotFilterCrawl(req: Request, url: URL) {
  * Exceção: as rotas públicas do app (/api/app/home, busca, cupons, jogos/ofertas) usam o cache de borda,
  * para o app não gerar consultas ao banco a cada abertura. Login e conta (/api/app/auth, /api/app/eu) nunca.
  */
-const NO_CACHE = [/^\/go\//, /^\/api\/(?!app\/(home|busca|cupons|jogos\/ofertas|menu|produtos|sugestoes)$)/, /^\/alerta\//];
+const NO_CACHE = [/^\/go\//, /^\/api\/(?!app\/(home|busca|cupons|jogos\/ofertas|menu|produto|produtos|sugestoes)$)/, /^\/alerta\//];
 
 /**
  * Cabeçalhos de segurança em todas as respostas.
