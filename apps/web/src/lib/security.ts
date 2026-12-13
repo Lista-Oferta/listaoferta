@@ -7,7 +7,7 @@ import { env } from "cloudflare:workers";
 
 type Limiter = { limit(o: { key: string }): Promise<{ success: boolean }> };
 
-export async function rateLimited(request: Request, name: "API_LIMITER" | "ALERT_LIMITER") {
+export async function rateLimited(request: Request, name: "API_LIMITER" | "ALERT_LIMITER" | "AUTH_LIMITER") {
   const limiter = (env as unknown as Record<string, Limiter | undefined>)[name];
   if (!limiter) return false;
   const ip = request.headers.get("cf-connecting-ip") ?? "sem-ip";
