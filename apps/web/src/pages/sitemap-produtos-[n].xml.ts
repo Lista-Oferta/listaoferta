@@ -18,5 +18,5 @@ export const GET: APIRoute = async ({ params, site }) => {
   }
   const rows = (data ?? []) as unknown as [string, string][];
   if (!rows.length) return new Response("Not found", { status: 404 });
-  return xmlResponse(urlset(rows.map(([slug, lastmod]) => ({ loc: new URL(`/produto/${slug}`, site).href, lastmod, priority: "0.6" }))));
+  return xmlResponse(urlset(rows.map(([slug, lastmod]) => ({ loc: new URL(`/produto/${slug}`, site).href, lastmod, priority: "0.5" }))));
 };
