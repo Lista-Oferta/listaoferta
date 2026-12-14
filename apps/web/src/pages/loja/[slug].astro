@@ -5,7 +5,7 @@
  */
 import Base from "../../layouts/Base.astro";
 import { toJsonLd } from "../../lib/jsonld";
-import { collectionLd, productItems } from "../../lib/schema";
+import { collectionLd, faqLd, productItems } from "../../lib/schema";
 import CouponCard from "../../components/CouponCard.astro";
 import CouponModal from "../../components/CouponModal.astro";
 import SearchListing from "../../components/SearchListing.astro";
@@ -74,8 +74,8 @@ const about = brand?.about
   ?? `A ${name} é uma loja parceira do ListaOferta${s.segment ? ` do segmento ${s.segment.toLowerCase()}` : ""}${topCats.length ? `, com ofertas de ${topCats.slice(0, 3).map((c) => c.name.toLowerCase()).join(", ")}` : ""}${coupons.length ? ` e ${coupons.length} ${coupons.length === 1 ? "cupom ativo" : "cupons ativos"}` : ""}.`;
 // outras marcas em destaque (linkagem interna)
 const otherBrands = FEATURED_BRANDS.filter((b) => b.slug !== s.slug).slice(0, 12);
-const faqLd = faq.length
-  ? { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }
+const faqSchema = faq.length
+  ? faqLd(faq, url, Astro.site!)
   : null;
 const breadcrumb = {
   "@context": "https://schema.org",
@@ -104,7 +104,7 @@ Astro.response.headers.set("Cache-Control", error ? "no-store" : "public, max-ag
 <Base title={title} description={description} noindex={filtered} canonical={new URL(url, Astro.site).href}>
   <script type="application/ld+json" slot="head" set:html={toJsonLd(breadcrumb)} />
   {!filtered && <script type="application/ld+json" slot="head" set:html={toJsonLd(pageLd)} />}
-  {!filtered && faqLd && <script type="application/ld+json" slot="head" set:html={toJsonLd(faqLd)} />}
+  {!filtered && faqSchema && <script type="application/ld+json" slot="head" set:html={toJsonLd(faqSchema)} />}
 
   <section class="hero-grid relative overflow-hidden text-white">
     <div class="pointer-events-none absolute inset-y-0 right-0 w-1/2 opacity-40" style={`background: radial-gradient(500px circle at 80% 50%, ${color}, transparent 70%)`} aria-hidden="true"></div>

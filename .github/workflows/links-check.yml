@@ -64,3 +64,11 @@ jobs:
           else
             pnpm exec tsx scripts/check-links.ts "--limit=$LIMIT"
           fi
+      - name: Ficha técnica dos produtos que entraram na seleção de SEO
+        # só os ~11 mil de products.seo_index sem ficha (ou com ficha de 60+ dias); poucos por dia (~2 min)
+        continue-on-error: true
+        env:
+          SUPABASE_URL: https://bcavddmyxkodslzhlnzl.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        working-directory: apps/ingest
+        run: pnpm exec tsx scripts/fetch-specs.ts --limit=600

@@ -7,7 +7,7 @@
  */
 import Base from "../layouts/Base.astro";
 import { toJsonLd } from "../lib/jsonld";
-import { collectionLd, productItems } from "../lib/schema";
+import { collectionLd, faqLd, productItems } from "../lib/schema";
 import Carousel from "../components/Carousel.astro";
 import SearchListing from "../components/SearchListing.astro";
 import { hasActiveFilters, parseSearchParams, searchProducts } from "../lib/search";
@@ -90,8 +90,8 @@ const catBrands = !filtered && result
   ? Object.entries(result.facetDistribution.stores).sort((a, b) => b[1] - a[1])
       .map(([n, c]) => ({ b: brandByStoreName(n), c })).filter((x) => x.b).slice(0, 10)
   : [];
-const faqLd = seo?.faq.length
-  ? { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: seo.faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })) }
+const faqSchema = seo?.faq.length
+  ? faqLd(seo.faq, url, Astro.site!)
   : null;
 const pageLd = collectionLd({ name: cat.name, description, url, items: productItems(result?.hits) }, Astro.site!);
 
@@ -103,7 +103,7 @@ if (error) Astro.response.headers.set("Cache-Control", "no-store");
 <Base title={title} description={description} noindex={filtered} canonical={canonical} ogImage={cat.image_url ?? root.image_url ?? undefined}>
   <script type="application/ld+json" slot="head" set:html={toJsonLd(breadcrumb)} />
   {!filtered && <script type="application/ld+json" slot="head" set:html={toJsonLd(pageLd)} />}
-  {faqLd && <script type="application/ld+json" slot="head" set:html={toJsonLd(faqLd)} />}
+  {faqSchema && <script type="application/ld+json" slot="head" set:html={toJsonLd(faqSchema)} />}
 
   <section class="hero-grid relative overflow-hidden text-white">
     {cat.image_url && (

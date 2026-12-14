@@ -1,5 +1,7 @@
 ---
-import { cut, fitDescription, tidyTitle } from "../../lib/seo";
+import { cut, fitDescription, fitTitle, tidyTitle } from "../../lib/seo";
+import { productName } from "../../lib/product-name";
+import { productAbout, productFaq, mergeSpecs } from "../../lib/product-content";
 import { OFFICIAL_STORES } from "../../lib/menu";
 import { STOCK_NOTICE, ALCOHOL_NOTICE, ALCOHOL_ROOT } from "../../lib/disclaimers";
 /**
@@ -8,7 +10,7 @@ import { STOCK_NOTICE, ALCOHOL_NOTICE, ALCOHOL_ROOT } from "../../lib/disclaimer
  */
 import Base from "../../layouts/Base.astro";
 import { toJsonLd } from "../../lib/jsonld";
-import { productLd } from "../../lib/schema";
+import { productLd, faqLd, breadcrumbLd as crumbsLd } from "../../lib/schema";
 import CouponModal from "../../components/CouponModal.astro";
 import ProductImage from "../../components/ProductImage.astro";
 import { categoryUrl, getCategory } from "../../lib/catalog";
@@ -47,6 +49,15 @@ interface Product {
   attrs: Record<string, string | string[]> | null;
   /** Seleção de SEO (docs/seo-produtos.md): só esses vão para o Google, o sitemap e as IAs; o resto é noindex, follow. */
   seo_index: boolean;
+  /** Ficha da loja e texto próprio (só produtos da seleção; migração 20261214150000_product_content) */
+  product_content: {
+    specs: { n: string; v: string }[] | null;
+    name: string | null;
+    summary: string | null;
+    body: string | null;
+    highlights: string[] | null;
+    faq: { q: string; a: string }[] | null;
+  } | null;
   brands: { name: string; slug: string } | null;
   categories: { name: string; path: string; slug: string } | null;
   offers: Offer[];
@@ -59,6 +70,7 @@ const { data, error, status } = await db
   .from("products")
   .select(
     `id, slug, title, description, gtin, image_url, min_price, max_price, offer_count, discount_pct, attrs, seo_index,
+     product_content(specs, name, summary, body, highlights, faq),
      brands(name, slug), categories!category_id(name, path, slug),
      offers(id, title, price, list_price, installments, shipping_price, in_stock, last_seen_at, variants, price_history(price, captured_at),
             stores(id, name, slug, logo_url, brand_color))`,
@@ -118,6 +130,12 @@ const specs = Object.entries(product.attrs ?? {})
   .filter(([k]) => k !== "marca")
   .sort((a, b) => (order.indexOf(a[0]) + 99) % 999 - (order.indexOf(b[0]) + 99) % 999)
   .map(([k, v]) => ({ label: attrLabel(k, product.categories?.slug), value: Array.isArray(v) ? v.join(", ") : String(v), list: Array.isArray(v) ? (v as string[]) : null, key: k }));
+// Seleção de SEO: nome limpo (product_content.name > regra automática) e código do fabricante tirado do título
+const content = product.seo_index ? product.product_content : null;
+const cleaned = product.seo_index ? productName(product.title) : { name: product.title, mpn: null };
+const displayName = content?.name?.trim() || cleaned.name;
+// Ficha técnica completa: a da loja (product_content.specs) + os atributos que ela não tem + códigos
+const fullSpecs = mergeSpecs(content?.specs ?? [], specs.filter((s) => !s.list || s.list.length === 1), { brand, mpn: cleaned.mpn, gtin: product.gtin });
 // Variações: as do título + as que as lojas informam (guardamos 1 oferta por modelo, com as listas)
 const VARIANT_LABEL: Record<string, string> = { cor: "Cores", tamanho: "Tamanhos", opcao: "Opções" };
 const fromOffers = new Map<string, Set<string>>();
@@ -186,8 +204,10 @@ const suggestedTarget = best ? Math.max(1, Math.floor(Number(best.price) * 0.9))
 const jsonLd = productLd(
   {
     slug: product.slug,
-    title: product.title,
-    description: product.description,
+    title: displayName,
+    description: content?.summary || content?.body?.split("\n\n")[0] || product.description,
+    mpn: cleaned.mpn,
+    specs: fullSpecs,
     image: product.image_url,
     gtin: product.gtin,
     brand,
@@ -209,13 +229,9 @@ const productCrumbs = [
   { name: "Início", url: "/" },
   ...(parentCat ? [{ name: parentCat.name, url: categoryUrl(parentCat) }] : []),
   ...(product.categories ? [{ name: product.categories.name, url: `/${product.categories.path}` }] : []),
-  { name: product.title, url: `/produto/${product.slug}` },
+  { name: displayName, url: `/produto/${product.slug}` },
 ];
-const breadcrumbLd = {
-  "@context": "https://schema.org",
-  "@type": "BreadcrumbList",
-  itemListElement: productCrumbs.map((c, i) => ({ "@type": "ListItem", position: i + 1, name: c.name, item: new URL(c.url, Astro.site).href })),
-};
+const breadcrumbLd = crumbsLd(productCrumbs, Astro.site!);
 
 // GA4: item do produto (categoria principal e subcategoria, menor preço e a loja dele)
 const gaCat = { category: parentCat?.name ?? product.categories?.name ?? null, category2: parentCat ? (product.categories?.name ?? null) : null };
@@ -223,14 +239,40 @@ const gaOffer = (o: { price: number | string; list_price?: number | string | nul
   gaItem({ slug: product.slug, title: product.title, brand, ...gaCat, price: o?.price, listPrice: o?.list_price, store: o?.stores?.name });
 const gaBest = gaOffer(best);
 
-// título ≤ 60 (nome cortado em palavra + preço), descrição ≤ 160
+// título ≤ 60 e descrição ≤ 160, montados com variáveis (preço, lojas, desconto, histórico): mudam sozinhos com as ofertas
 const priceTxt = best ? ` por ${formatPrice(best.price)}` : "";
-const nice = tidyTitle(product.title);
-const title = cut(nice, 60 - priceTxt.length) + priceTxt;
+const nice = tidyTitle(displayName);
+const withBrand = brand && !nice.toLowerCase().includes(brand.toLowerCase()) ? `${nice} ${brand}` : nice;
+const title = fitTitle(
+  `${withBrand}${priceTxt}`,
+  `${nice}${priceTxt}`,
+  cut(nice, 60 - priceTxt.length) + priceTxt,
+);
 const storeNames = [...new Set(inStock.map((o) => o.stores?.name).filter(Boolean))] as string[];
-const description = fitDescription(best
-  ? `${cut(nice, 70)}: menor preço ${formatPrice(best.price)} ${storeCount === 1 ? `na ${storeNames[0] ?? "loja"}` : `em ${storeCount} lojas (${storeNames.slice(0, 3).join(", ")})`}. Compare ofertas, histórico de preço e cupons.`
-  : `${cut(nice, 80)}: sem ofertas no momento. Veja o histórico de preço e produtos parecidos.`);
+const description = (() => {
+  if (!best) return fitDescription(`${cut(nice, 80)}: sem ofertas no momento. Veja o histórico de preço e produtos parecidos.`);
+  // frase principal + complementos que entram enquanto couber em 160
+  const head = `${cut(nice, 70)}: ${formatPrice(best.price)} ${storeNames.length <= 1 ? `na ${storeNames[0] ?? "loja"}` : `em ${storeNames.length} lojas (${storeNames.slice(0, 3).join(", ")})`}`;
+  const extras = [
+    bestDiscount >= 5 ? `${bestDiscount}% de desconto` : "",
+    chart && !chart.flat && chart.current <= chart.lo ? "menor preço registrado" : "",
+    best.installments && !best.installments.interest ? `${best.installments.count}x sem juros` : "",
+    best.shipping_price === 0 ? "frete grátis" : "",
+  ].filter(Boolean);
+  let out = head;
+  for (const e of extras) if (`${out}, ${e}.`.length <= 120) out += `, ${e}`;
+  out += ".";
+  const tail = content?.summary ? ` ${content.summary}` : " Compare ofertas, histórico de preço e cupons.";
+  return fitDescription(out.length + tail.length <= 160 ? out + tail : `${out} Compare preços e cupons.`);
+})();
+// "Sobre o produto" e perguntas frequentes (só seleção): texto próprio quando existe, senão montado dos fatos
+const about = product.seo_index && best
+  ? productAbout({ name: nice, brand, category: product.categories?.name ?? null, specs: fullSpecs, stores: storeNames, price: Number(best.price), storeCount: storeNames.length, discount: bestDiscount, histLow: chart?.lo ?? null, histFrom: chart?.from ?? null, content })
+  : null;
+const faq = product.seo_index && best
+  ? productFaq({ name: nice, stores: storeNames, price: Number(best.price), bestStore: best.stores?.name ?? null, storeCount: storeNames.length, histLow: chart?.lo ?? null, histHigh: chart?.hi ?? null, histFrom: chart?.from ?? null, installments: best.installments, freeShipping: best.shipping_price === 0, content })
+  : [];
+const faqSchema = faq.length ? faqLd(faq, `/produto/${product.slug}`, Astro.site!) : null;
 
 Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=10800, stale-while-revalidate=3600");
 ---
@@ -239,6 +281,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=10800
   <GaEvent name="view_item" params={{ currency: "BRL", value: gaBest.price, items: [gaBest], stores: storeCount, in_stock: inStock.length > 0 }} />
   <script type="application/ld+json" slot="head" set:html={toJsonLd(breadcrumbLd)} />
   <script type="application/ld+json" slot="head" set:html={toJsonLd(jsonLd)} />
+  {faqSchema && <script type="application/ld+json" slot="head" set:html={toJsonLd(faqSchema)} />}
 
   <div class="bg-paper">
     <div class="mx-auto max-w-7xl px-4 pb-10 pt-3 md:pt-5">
@@ -254,7 +297,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=10800
         {/* Foto */}
         <div class="lg:sticky lg:top-24 lg:self-start">
           <div class="relative mx-auto flex aspect-[4/3] max-h-[30vh] w-full items-center justify-center min-[400px]:max-h-[38vh] overflow-hidden rounded-3xl border border-brand-100/70 bg-white p-3 sm:aspect-square sm:max-h-none sm:p-8">
-            <ProductImage src={product.image_url} alt={product.title} category={product.categories?.slug} size={600} iconSize={140} eager class="p-1 sm:p-6" />
+            <ProductImage src={product.image_url} alt={displayName} category={product.categories?.slug} size={600} iconSize={140} eager class="p-1 sm:p-6" />
             {bestDiscount >= 5 && (
               <span class="tnum absolute left-4 top-4 rounded-xl bg-accent-500 px-3 py-1 font-display text-sm font-bold text-brand-900">-{bestDiscount}%</span>
             )}
@@ -264,7 +307,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=10800
         {/* Resumo */}
         <div>
           {brand && <p class="text-sm font-semibold text-brand-600">{brand}</p>}
-          <h1 class="mt-1 line-clamp-3 text-lg font-semibold leading-snug min-[400px]:text-xl md:line-clamp-none md:text-[2rem] md:leading-tight" title={product.title}>{product.title}</h1>
+          <h1 class="mt-1 line-clamp-3 text-lg font-semibold leading-snug min-[400px]:text-xl md:line-clamp-none md:text-[2rem] md:leading-tight" title={product.title}>{product.seo_index ? nice : product.title}</h1>
 
           {variants.map((v) => (
             <div class="mt-4">
@@ -429,18 +472,48 @@ Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=10800
         </section>
 
         {/* Ficha técnica */}
-        {(specs.length > 0 || product.description) && (
+        {/* Sobre o produto (seleção de SEO) */}
+        {about && (
+          <section aria-labelledby="h-about">
+            <h2 id="h-about" class="text-xl font-bold md:text-2xl">Sobre {cut(nice.split(/,\s/)[0]!, 60)}</h2>
+            <div class="mt-4 max-w-3xl space-y-3 text-[15px] leading-relaxed text-brand-900/85">
+              {about.paragraphs.map((t) => <p>{t}</p>)}
+            </div>
+            {about.highlights.length > 0 && (
+              <ul class="mt-4 grid max-w-3xl gap-2 sm:grid-cols-2">
+                {about.highlights.map((h) => (
+                  <li class="flex gap-2 rounded-2xl border border-brand-100/70 bg-white px-4 py-3 text-sm"><span aria-hidden="true" class="text-brand-600">✓</span><span>{h}</span></li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
+        {(fullSpecs.length > 0 || product.description) && (
           <section aria-labelledby="h-specs">
             <h2 id="h-specs" class="text-xl font-bold md:text-2xl">Ficha técnica</h2>
-            {specs.length > 0 && (
+            {fullSpecs.length > 0 && (
               <dl class="mt-4 grid overflow-hidden rounded-3xl border border-brand-100/70 bg-white sm:grid-cols-2">
-                {brand && <div class="flex justify-between gap-4 border-b border-brand-50 px-5 py-3 text-sm"><dt class="text-muted">Marca</dt><dd class="font-semibold">{brand}</dd></div>}
-                {specs.map((s) => (
-                  <div class="flex justify-between gap-4 border-b border-brand-50 px-5 py-3 text-sm"><dt class="text-muted">{s.label}</dt><dd class="font-semibold">{s.value}</dd></div>
+                {fullSpecs.map((s) => (
+                  <div class="flex justify-between gap-4 border-b border-brand-50 px-5 py-3 text-sm"><dt class="text-muted">{s.n}</dt><dd class="text-right font-semibold">{s.v}</dd></div>
                 ))}
               </dl>
             )}
             {product.description && <p class="mt-4 max-w-3xl whitespace-pre-line text-sm leading-relaxed text-brand-900/80">{product.description}</p>}
+          </section>
+        )}
+
+        {faq.length > 0 && (
+          <section aria-labelledby="h-faq">
+            <h2 id="h-faq" class="text-xl font-bold md:text-2xl">Perguntas frequentes</h2>
+            <div class="mt-4 divide-y divide-brand-50 overflow-hidden rounded-3xl border border-brand-100/70 bg-white">
+              {faq.map((f, i) => (
+                <details class="group px-5 py-4" open={i === 0}>
+                  <summary class="cursor-pointer list-none font-semibold marker:hidden">{f.q}</summary>
+                  <p class="mt-2 text-sm leading-relaxed text-brand-900/80">{f.a}</p>
+                </details>
+              ))}
+            </div>
           </section>
         )}
       </div>

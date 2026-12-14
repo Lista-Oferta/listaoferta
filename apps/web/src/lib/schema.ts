@@ -31,6 +31,8 @@ export function siteGraph(site: URL) {
         description: "Comparador de preços e cupons de desconto das principais lojas do Brasil.",
         areaServed: "BR",
         sameAs: SAME_AS,
+        email: "contato@listaoferta.com.br",
+        contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: "contato@listaoferta.com.br", availableLanguage: "pt-BR", url: abs("/contato", site) },
       },
       {
         "@type": "WebSite",
@@ -72,6 +74,10 @@ export interface ProductLdInput {
   /** atributos (cor, voltagem…) viram additionalProperty */
   attrs?: Record<string, unknown> | null;
   attrLabel?: (key: string) => string;
+  /** código do fabricante (tirado do título; lib/product-name.ts) */
+  mpn?: string | null;
+  /** ficha técnica completa (lib/product-content.ts mergeSpecs): vence attrs em additionalProperty */
+  specs?: { n: string; v: string }[] | null;
   offers: { price: number; store: string; url: string; inStock: boolean; listPrice?: number | null; shipping?: number | null }[];
 }
 
@@ -81,10 +87,16 @@ export function productLd(p: ProductLdInput, site: URL) {
   const prices = inStock.map((o) => Number(o.price)).filter((n) => n > 0);
   const gtin = p.gtin?.replace(/\D/g, "");
   const validUntil = new Date(Date.now() + 7 * 86400_000).toISOString().slice(0, 10);
-  const props = Object.entries(p.attrs ?? {})
-    .filter(([k, v]) => k !== "marca" && v != null && v !== "")
-    .slice(0, 12)
-    .map(([k, v]) => ({ "@type": "PropertyValue", name: p.attrLabel?.(k) ?? k, value: Array.isArray(v) ? v.join(", ") : String(v) }));
+  const props = p.specs?.length
+    ? p.specs
+        .filter((s) => !/^(marca|c[oó]digo de barras|c[oó]digo do fabricante)/i.test(s.n))
+        .slice(0, 30)
+        .map((s) => ({ "@type": "PropertyValue", name: s.n, value: s.v }))
+    : Object.entries(p.attrs ?? {})
+        .filter(([k, v]) => k !== "marca" && v != null && v !== "")
+        .slice(0, 12)
+        .map(([k, v]) => ({ "@type": "PropertyValue", name: p.attrLabel?.(k) ?? k, value: Array.isArray(v) ? v.join(", ") : String(v) }));
+  const color = p.specs?.find((s) => /^cor(es)?$/i.test(s.n))?.v ?? (typeof p.attrs?.cor === "string" ? (p.attrs.cor as string) : undefined);
 
   return clean({
     "@context": "https://schema.org",
@@ -95,6 +107,8 @@ export function productLd(p: ProductLdInput, site: URL) {
     image: p.image?.startsWith("http") ? [p.image] : undefined,
     description: (p.description || autoDescription(p.title, p.brand, p.category, inStock.map((o) => o.store), prices)).slice(0, 5000),
     sku: p.slug,
+    mpn: p.mpn ?? undefined,
+    color,
     ...(gtin && GTIN_KEY[gtin.length] ? { [GTIN_KEY[gtin.length]]: gtin } : {}),
     brand: p.brand ? { "@type": "Brand", name: p.brand } : undefined,
     category: p.category ?? undefined,
