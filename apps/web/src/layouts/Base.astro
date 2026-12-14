@@ -7,8 +7,7 @@ import SearchBox from "../components/SearchBox";
 import Carousel from "../components/Carousel.astro";
 import SwipeHint from "../components/SwipeHint.astro";
 import { categoryUrl, getMenuCategories } from "../lib/catalog";
-import { FEATURED_BRANDS, curateMenu } from "../lib/menu";
-import { logoCardBg, logoFit } from "../lib/logos";
+import { curateMenu } from "../lib/menu";
 import { getTrending } from "../lib/home";
 import { toJsonLd } from "../lib/jsonld";
 import { siteGraph } from "../lib/schema";
@@ -18,7 +17,8 @@ interface Props {
   title: string;
   description?: string;
   noindex?: boolean;
-  canonical?: string;
+  /** false = sem canônico (página 404). */
+  canonical?: string | false;
   /** Imagem de compartilhamento (Open Graph). Padrão: logo. */
   ogImage?: string;
   /** Tipo Open Graph: website (padrão) ou article (posts do blog). */
@@ -26,14 +26,12 @@ interface Props {
 }
 
 const { title, description = "Compare preços e encontre cupons de desconto nas melhores lojas.", noindex = false } = Astro.props;
-const canonical = Astro.props.canonical ?? new URL(Astro.url.pathname, Astro.site).href;
+const canonical = Astro.props.canonical === false ? null : (Astro.props.canonical ?? new URL(Astro.url.pathname, Astro.site).href);
 const ogImage = new URL(Astro.props.ogImage ?? "/brand/logo-1200.png", Astro.site).href;
 const q = Astro.url.searchParams.get("q") ?? "";
 
 const [rawCategories, trending] = await Promise.all([getMenuCategories(), getTrending().catch(() => [] as string[])]);
 const categories = curateMenu(rawCategories);
-const brands = FEATURED_BRANDS.map((b) => ({ ...b, fit: logoFit(b.slug, "") })).filter((b) => b.fit.level !== "original");
-const currentBrand = Astro.url.pathname.startsWith("/loja/") ? Astro.url.pathname.split("/")[2] : null;
 const firstSegment = Astro.url.pathname.split("/")[1] ?? "";
 const currentCat = categories.some((c) => c.slug === firstSegment) ? firstSegment : null;
 ---
@@ -56,13 +54,13 @@ const currentCat = categories.some((c) => c.slug === firstSegment) ? firstSegmen
     <Fragment set:html={'<meta name="lomadee" content="2324685" />'} />
     <title>{title}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
+    {canonical && <link rel="canonical" href={canonical} />}
     {noindex && <meta name="robots" content="noindex, follow" />}
     <meta property="og:type" content={Astro.props.ogType ?? "website"} />
     <meta property="og:locale" content="pt_BR" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonical} />
+    {canonical && <meta property="og:url" content={canonical} />}
     <meta property="og:site_name" content="ListaOferta" />
     <meta property="og:image" content={ogImage} />
     <meta property="og:image:alt" content={title} />
@@ -116,30 +114,7 @@ const currentCat = categories.some((c) => c.slug === firstSegment) ? firstSegmen
               <svg class="transition group-open:rotate-180" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
             </summary>
             <div class="absolute left-0 right-0 top-full z-40 border-b border-brand-100 bg-white shadow-xl">
-              <div class="mx-auto max-w-7xl px-4 py-6">
-                <div class="mb-4 flex items-end justify-between">
-                  <div>
-                    <p class="text-lg font-bold text-brand-900">Marcas em destaque</p>
-                    <p class="text-[13px] text-muted">Lojas oficiais e parceiras, com preço comparado e cupom.</p>
-                  </div>
-                  <a href="/marcas" class="text-sm font-semibold text-brand-600 hover:underline">Todas as marcas ›</a>
-                </div>
-                <ul class="grid grid-cols-4 gap-3 lg:grid-cols-6">
-                  {brands.map((b) => (
-                    <li>
-                      <a href={`/loja/${b.slug}`} class="lift press group/brand flex h-full flex-col overflow-hidden rounded-2xl ring-1 ring-black/5" style={`background-color:${b.color}`}>
-                        <span class="m-2 mb-0 flex h-16 items-center justify-center overflow-hidden rounded-xl" style={`background-color:${logoCardBg(b.fit, b.color)}`}>
-                          <img src={b.fit.src} alt={b.name} width="140" height="56" loading="lazy" decoding="async" style={b.fit.style} />
-                        </span>
-                        <span class="px-3 pb-3 pt-2 text-white">
-                          <span class="block text-[13px] font-bold leading-tight">{b.name}</span>
-                          <span class="block text-[11px] leading-tight opacity-80">{b.tagline}</span>
-                        </span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <div data-menu-part="marcas" class="min-h-[120px]"><p class="px-4 py-6 text-center text-sm text-muted">Carregando…</p></div>
             </div>
           </details>
 
@@ -151,29 +126,7 @@ const currentCat = categories.some((c) => c.slug === firstSegment) ? firstSegmen
               <svg class="transition group-open:rotate-180" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
             </summary>
             <div class="absolute left-0 right-0 top-full z-40 max-h-[75vh] overflow-y-auto border-b border-brand-100 bg-white shadow-xl">
-              <ul class="mx-auto grid max-w-7xl grid-cols-3 gap-x-6 gap-y-5 px-4 py-6 lg:grid-cols-4 xl:grid-cols-5">
-                {categories.map((c) => (
-                  <li class="min-w-0">
-                    <a href={categoryUrl(c)} class="group/cat flex items-center gap-2.5">
-                      {c.image_url && <img src={c.image_url} alt="" width="40" height="40" loading="lazy" class="h-10 w-10 shrink-0 rounded-xl object-cover" />}
-                      <span class="min-w-0">
-                        <span class="block truncate font-bold text-brand-900 group-hover/cat:text-brand-600">{c.label}</span>
-                        <span class="text-[11px] text-muted">{c.products.toLocaleString("pt-BR")} produtos</span>
-                      </span>
-                    </a>
-                    {c.children.length > 0 && (
-                      <ul class="mt-2 space-y-1 border-l border-brand-100 pl-3 text-[13px]">
-                        {c.children.slice(0, 6).map((s) => (
-                          <li><a href={categoryUrl(s)} class="block truncate text-brand-900/80 hover:text-brand-600">{s.name}</a></li>
-                        ))}
-                        {c.children.length > 6 && (
-                          <li><a href={categoryUrl(c)} class="font-semibold text-brand-600 hover:underline">Ver tudo ›</a></li>
-                        )}
-                      </ul>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <div data-menu-part="categorias" class="min-h-[120px]"><p class="px-4 py-6 text-center text-sm text-muted">Carregando…</p></div>
             </div>
           </details>
           <span class="mx-1 hidden h-5 w-px shrink-0 bg-white/20 md:block" aria-hidden="true"></span>
@@ -209,47 +162,7 @@ const currentCat = categories.some((c) => c.slug === firstSegment) ? firstSegmen
           <a href="/blog" class="flex-1 rounded-full border-2 border-brand-100 py-2 text-center text-sm font-bold text-brand-900">Blog</a>
         </div>
         <div class="flex-1 overflow-y-auto pb-6">
-        <p class="px-4 pb-2 pt-2 text-xs font-semibold uppercase tracking-wide text-muted">Marcas em destaque</p>
-        <ul class="flex gap-2 overflow-x-auto px-4 pb-3 [scrollbar-width:none]">
-          {brands.map((b) => (
-            <li class="shrink-0">
-              <a href={`/loja/${b.slug}`} aria-current={b.slug === currentBrand ? "page" : undefined} class="flex w-28 flex-col overflow-hidden rounded-xl" style={`background-color:${b.color}`}>
-                <span class="m-1.5 mb-0 flex h-11 items-center justify-center overflow-hidden rounded-lg" style={`background-color:${logoCardBg(b.fit, b.color)}`}>
-                  <img src={b.fit.src} alt={b.name} width="96" height="40" loading="lazy" decoding="async" style={b.fit.style} />
-                </span>
-                <span class="truncate px-2 py-1.5 text-[11px] font-semibold text-white">{b.tagline}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
-        <p class="px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted">Categorias</p>
-        <ul class="px-2">
-          {categories.map((c) => (
-            <li>
-              {c.children.length > 0 ? (
-                <details class="group" open={c.slug === currentCat}>
-                  <summary class={`flex cursor-pointer list-none items-center gap-3 rounded-lg px-2 py-2 [&::-webkit-details-marker]:hidden ${c.slug === currentCat ? "bg-brand-50" : "active:bg-brand-50"}`}>
-                    {c.image_url ? <img src={c.image_url} alt="" width="40" height="40" loading="lazy" class="h-10 w-10 rounded-lg object-cover" /> : <span class="h-10 w-10 rounded-lg bg-brand-50" />}
-                    <span class="flex-1 text-sm font-semibold text-brand-900">{c.label}</span>
-                    <svg class="text-muted transition group-open:rotate-180" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-                  </summary>
-                  <ul class="mb-2 ml-[3.25rem] space-y-0.5 border-l border-brand-100 pl-3 text-sm">
-                    <li><a href={categoryUrl(c)} class="block py-1.5 font-semibold text-brand-600">Ver tudo em {c.label}</a></li>
-                    {c.children.map((s) => (
-                      <li><a href={categoryUrl(s)} class="flex justify-between py-1.5 text-brand-900"><span>{s.name}</span><span class="text-xs text-muted">{s.products.toLocaleString("pt-BR")}</span></a></li>
-                    ))}
-                  </ul>
-                </details>
-              ) : (
-                <a href={categoryUrl(c)} class={`flex items-center gap-3 rounded-lg px-2 py-2 ${c.slug === currentCat ? "bg-brand-50" : "active:bg-brand-50"}`}>
-                  {c.image_url ? <img src={c.image_url} alt="" width="40" height="40" loading="lazy" class="h-10 w-10 rounded-lg object-cover" /> : <span class="h-10 w-10 rounded-lg bg-brand-50" />}
-                  <span class="flex-1 text-sm font-semibold text-brand-900">{c.label}</span>
-                  <span class="text-xs text-muted">{c.products.toLocaleString("pt-BR")}</span>
-                </a>
-              )}
-            </li>
-          ))}
-        </ul>
+        <div data-menu-part="mobile" class="min-h-[120px]"><p class="px-4 py-6 text-center text-sm text-muted">Carregando…</p></div>
         </div>
       </div>
     </dialog>
@@ -318,6 +231,8 @@ const currentCat = categories.some((c) => c.slug === firstSegment) ? firstSegmen
       </div>
       <div class="border-t border-white/10 py-5 text-center text-xs text-brand-100/60">
         © {new Date().getFullYear()} ListaOferta · Comparador de preços e cupons
+        <span class="mx-2">·</span><a href="/sobre" class="hover:text-white">Sobre</a>
+        <span class="mx-2">·</span><a href="/contato" class="hover:text-white">Contato</a>
         <span class="mx-2">·</span><a href="/privacidade" class="hover:text-white">Política de Privacidade</a>
         <span class="mx-2">·</span><a href="/exclusao-de-dados" class="hover:text-white">Exclusão de dados</a>
         <span class="mx-2">·</span><button type="button" data-cookie-prefs class="hover:text-white">Preferências de cookies</button>
@@ -326,9 +241,36 @@ const currentCat = categories.some((c) => c.slug === firstSegment) ? firstSegmen
     <CookieConsent />
 
     <script>
+      // Conteúdo dos menus (components/MenuPanels.astro) vem de /partials/menu na 1ª abertura: fora do HTML de toda página
+      async function loadMenu(root: Element | null) {
+        const box = root?.querySelector<HTMLElement>("[data-menu-part]");
+        if (!box || box.dataset.loaded) return;
+        box.dataset.loaded = "1";
+        try {
+          const res = await fetch(`/partials/menu?p=${box.dataset.menuPart}`);
+          if (!res.ok) throw new Error(String(res.status));
+          box.innerHTML = await res.text();
+          // página atual: marca/categoria em destaque e, no celular, a categoria aberta
+          const path = location.pathname;
+          const seg = "/" + (path.split("/")[1] ?? "");
+          box.querySelectorAll<HTMLAnchorElement>("a[href]").forEach((a) => { if (a.getAttribute("href") === path) a.setAttribute("aria-current", "page"); });
+          box.querySelectorAll<HTMLDetailsElement>("details").forEach((d) => {
+            if (d.querySelector(`a[href="${seg}"]`) && seg !== "/") { d.open = true; d.querySelector("summary")?.classList.add("bg-brand-50"); }
+          });
+        } catch {
+          delete box.dataset.loaded;
+        }
+      }
+      document.querySelectorAll("[data-open-dialog='menu-drawer']").forEach((b) => {
+        const pre = () => loadMenu(document.getElementById("menu-drawer"));
+        b.addEventListener("pointerenter", pre, { once: true });
+        b.addEventListener("touchstart", pre, { once: true, passive: true });
+        b.addEventListener("click", pre);
+      });
+      document.querySelectorAll("[data-mega] > summary").forEach((sm) => sm.addEventListener("pointerenter", () => loadMenu(sm.parentElement), { once: true }));
       // Painéis "Marcas" e "Categorias": um aberto por vez; fecham ao clicar fora ou com Esc
       const megas = [...document.querySelectorAll<HTMLDetailsElement>("[data-mega]")];
-      megas.forEach((d) => d.addEventListener("toggle", () => { if (d.open) megas.forEach((o) => o !== d && (o.open = false)); }));
+      megas.forEach((d) => d.addEventListener("toggle", () => { if (d.open) { megas.forEach((o) => o !== d && (o.open = false)); loadMenu(d); } }));
       document.addEventListener("click", (e) => megas.forEach((d) => { if (d.open && !d.contains(e.target as Node)) d.open = false; }));
       document.addEventListener("keydown", (e) => { if (e.key === "Escape") megas.forEach((d) => (d.open = false)); });
 

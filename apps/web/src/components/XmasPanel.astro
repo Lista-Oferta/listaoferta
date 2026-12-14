@@ -1,0 +1,15 @@
+---
+/** Grade de uma aba da faixa de Natal (home: 1ª aba no HTML; as outras via /partials/natal ao clicar). */
+import type { ProductDoc } from "@listaoferta/search";
+import ProductCard from "./ProductCard.astro";
+import { ALCOHOL_NOTICE } from "../lib/disclaimers";
+interface Props { products: ProductDoc[]; label: string; couponStores?: string[] }
+const { products, label, couponStores } = Astro.props;
+// bebida (Para a casa: espumante/vinho) leva o aviso 18+ abaixo da lista
+const hasAlcohol = products.some((p) => (p as { root?: string }).root === "vinhos-e-destilados" || /^(vinho|espumante|champagne)\b/i.test(p.title));
+---
+<div class="grid grid-cols-2 gap-2.5 text-brand-900 sm:grid-cols-3 md:grid-cols-5 max-md:[&>*:nth-child(n+7)]:hidden"
+  data-ga-list={`Presentes de Natal: ${label}`}>
+  {products.map((p) => <ProductCard product={p} couponStores={couponStores} compact />)}
+</div>
+{hasAlcohol && <p class="mt-3 text-center text-[11px] font-semibold text-white/85">{ALCOHOL_NOTICE}</p>}

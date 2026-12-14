@@ -9,7 +9,7 @@ const categories = curateMenu(await getMenuCategories().catch(() => [])).slice(0
 Astro.response.status = 404;
 ---
 
-<Base title="Página não encontrada | ListaOferta" description="A página que você procurou não existe mais. Busque o produto ou veja as ofertas e cupons de hoje." noindex>
+<Base title="Página não encontrada | ListaOferta" description="A página que você procurou não existe mais. Busque o produto ou veja as ofertas e cupons de hoje." noindex canonical={false}>
   <section class="mx-auto max-w-3xl px-4 py-12 text-center md:py-20">
     <p class="font-display text-5xl font-bold text-accent-500">404</p>
     <h1 class="mt-2 text-2xl font-bold text-brand-900 md:text-3xl">Página não encontrada</h1>

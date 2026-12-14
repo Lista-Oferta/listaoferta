@@ -93,7 +93,7 @@ export function productLd(p: ProductLdInput, site: URL) {
     name: p.title,
     url,
     image: p.image?.startsWith("http") ? [p.image] : undefined,
-    description: (p.description || `${p.title}: compare preços${inStock.length ? ` em ${inStock.length} oferta(s)` : ""} no ListaOferta.`).slice(0, 5000),
+    description: (p.description || autoDescription(p.title, p.brand, p.category, inStock.map((o) => o.store), prices)).slice(0, 5000),
     sku: p.slug,
     ...(gtin && GTIN_KEY[gtin.length] ? { [GTIN_KEY[gtin.length]]: gtin } : {}),
     brand: p.brand ? { "@type": "Brand", name: p.brand } : undefined,
@@ -201,4 +201,19 @@ export function faqLd(faq: { q: string; a: string }[], url: string, site: URL) {
     "@id": `${abs(url, site)}#faq`,
     mainEntity: faq.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
   };
+}
+
+/** Descrição do produto sem texto da loja: marca, categoria, lojas e faixa de preço (frases reais, não "1 oferta(s)"). */
+function autoDescription(title: string, brand: string | null | undefined, category: string | null | undefined, stores: string[], prices: number[]): string {
+  const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const lojas = [...new Set(stores)];
+  const parts = [`${title}${brand && !title.toLowerCase().includes(brand.toLowerCase()) ? `, da marca ${brand}` : ""}${category ? `, na categoria ${category}` : ""}.`];
+  if (prices.length) {
+    const min = Math.min(...prices), max = Math.max(...prices);
+    parts.push(lojas.length > 1
+      ? `Preços de ${brl(min)} a ${brl(max)} em ${lojas.length} lojas: ${lojas.slice(0, 5).join(", ")}.`
+      : `Menor preço de ${brl(min)}${lojas[0] ? ` na ${lojas[0]}` : ""}.`);
+  }
+  parts.push("Compare ofertas, veja o histórico de preço e os cupons de desconto no ListaOferta.");
+  return parts.join(" ");
 }

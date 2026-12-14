@@ -1,0 +1,11 @@
+---
+// Conteúdo dos menus grandes (layouts/Base.astro), pedido só quando a pessoa abre o menu.
+export const partial = true;
+import MenuPanels from "../../components/MenuPanels.astro";
+
+const p = Astro.url.searchParams.get("p");
+if (p !== "marcas" && p !== "categorias" && p !== "mobile") return new Response(null, { status: 404 });
+Astro.response.headers.set("Cache-Control", "public, max-age=1800, s-maxage=3600, stale-while-revalidate=86400");
+Astro.response.headers.set("X-Robots-Tag", "noindex");
+---
+<MenuPanels part={p} />

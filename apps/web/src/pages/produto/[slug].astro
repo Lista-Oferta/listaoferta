@@ -1,5 +1,6 @@
 ---
-import { cut, fitDescription } from "../../lib/seo";
+import { cut, fitDescription, tidyTitle } from "../../lib/seo";
+import { OFFICIAL_STORES } from "../../lib/menu";
 import { STOCK_NOTICE, ALCOHOL_NOTICE, ALCOHOL_ROOT } from "../../lib/disclaimers";
 /**
  * Página de produto: foto (com ilustração de reserva), ficha técnica (atributos), menor preço,
@@ -44,6 +45,8 @@ interface Product {
   offer_count: number;
   discount_pct: number | null;
   attrs: Record<string, string | string[]> | null;
+  /** Seleção de SEO (docs/seo-produtos.md): só esses vão para o Google, o sitemap e as IAs; o resto é noindex, follow. */
+  seo_index: boolean;
   brands: { name: string; slug: string } | null;
   categories: { name: string; path: string; slug: string } | null;
   offers: Offer[];
@@ -55,7 +58,7 @@ if (!db) return new Response("Banco não configurado", { status: 503 });
 const { data, error, status } = await db
   .from("products")
   .select(
-    `id, slug, title, description, gtin, image_url, min_price, max_price, offer_count, discount_pct, attrs,
+    `id, slug, title, description, gtin, image_url, min_price, max_price, offer_count, discount_pct, attrs, seo_index,
      brands(name, slug), categories!category_id(name, path, slug),
      offers(id, title, price, list_price, installments, shipping_price, in_stock, last_seen_at, variants, price_history(price, captured_at),
             stores(id, name, slug, logo_url, brand_color))`,
@@ -102,7 +105,9 @@ const best = inStock[0];
 const bestList = best?.list_price && Number(best.list_price) > Number(best.price) ? Number(best.list_price) : null;
 const bestDiscount = bestList ? Math.round((1 - Number(best!.price) / bestList) * 100) : 0;
 const brandAttr = product.attrs?.marca;
-const brand = (Array.isArray(brandAttr) ? brandAttr[0] : brandAttr) ?? product.brands?.name ?? null;
+// sem marca no feed: produto vendido só na loja oficial da marca (Samsung, adidas...) leva o nome dela
+const officialOnly = storeCount === 1 && inStock[0]?.stores?.name && OFFICIAL_STORES.has(inStock[0].stores.name) ? inStock[0].stores.name : null;
+const brand = (Array.isArray(brandAttr) ? brandAttr[0] : brandAttr) ?? product.brands?.name ?? officialOnly ?? null;
 
 const parentPath = product.categories?.path.includes("/") ? product.categories.path.split("/")[0] : null;
 const parentCat = parentPath ? await getCategory(parentPath) : null;
@@ -220,15 +225,17 @@ const gaBest = gaOffer(best);
 
 // título ≤ 60 (nome cortado em palavra + preço), descrição ≤ 160
 const priceTxt = best ? ` por ${formatPrice(best.price)}` : "";
-const title = cut(product.title, 60 - priceTxt.length) + priceTxt;
+const nice = tidyTitle(product.title);
+const title = cut(nice, 60 - priceTxt.length) + priceTxt;
+const storeNames = [...new Set(inStock.map((o) => o.stores?.name).filter(Boolean))] as string[];
 const description = fitDescription(best
-  ? `${cut(product.title, 70)}: menor preço ${formatPrice(best.price)} em ${storeCount} ${storeCount === 1 ? "loja" : "lojas"}. Compare ofertas, veja o histórico de preço e cupons de desconto.`
-  : `${cut(product.title, 80)}: sem ofertas no momento. Veja o histórico de preço e produtos parecidos.`);
+  ? `${cut(nice, 70)}: menor preço ${formatPrice(best.price)} ${storeCount === 1 ? `na ${storeNames[0] ?? "loja"}` : `em ${storeCount} lojas (${storeNames.slice(0, 3).join(", ")})`}. Compare ofertas, histórico de preço e cupons.`
+  : `${cut(nice, 80)}: sem ofertas no momento. Veja o histórico de preço e produtos parecidos.`);
 
 Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=10800, stale-while-revalidate=3600");
 ---
 
-<Base title={title} description={description} ogImage={product.image_url?.startsWith("https://") ? product.image_url : undefined} canonical={new URL(`/produto/${product.slug}`, Astro.site).href} noindex={!inStock.length}>
+<Base title={title} description={description} ogImage={product.image_url?.startsWith("https://") ? product.image_url : undefined} canonical={new URL(`/produto/${product.slug}`, Astro.site).href} noindex={!inStock.length || !product.seo_index}>
   <GaEvent name="view_item" params={{ currency: "BRL", value: gaBest.price, items: [gaBest], stores: storeCount, in_stock: inStock.length > 0 }} />
   <script type="application/ld+json" slot="head" set:html={toJsonLd(breadcrumbLd)} />
   <script type="application/ld+json" slot="head" set:html={toJsonLd(jsonLd)} />

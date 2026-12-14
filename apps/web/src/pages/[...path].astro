@@ -60,7 +60,12 @@ const url = categoryUrl(cat);
 const canonical = new URL(url, Astro.site).href;
 const fullName = parent ? `${cat.name} em ${parent.name}` : cat.name;
 const title = fitTitle(`${cat.name}: ofertas e menores preços | ListaOferta`, `${cat.name}: ofertas e menores preços`, `${cat.name}: menor preço`);
-const description = fitDescription(`${cat.description ?? root.description ?? ""} Compare ${cat.products.toLocaleString("pt-BR")} produtos em ${fullName.toLowerCase()} e encontre o menor preço.`.trim());
+// Subcategoria sem texto próprio não herda o da principal (o Google via descrições repetidas): frase com lojas e preço da própria busca
+const topStores = result ? Object.entries(result.facetDistribution.stores).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n]) => n) : [];
+const ownText = cat.description ?? (!parent ? root.description : null);
+const description = fitDescription(ownText
+  ? `${ownText} Compare ${cat.products.toLocaleString("pt-BR")} produtos em ${fullName.toLowerCase()} e encontre o menor preço.`.trim()
+  : `${cat.name}${parent ? ` em ${parent.name}` : ""}: compare ${cat.products.toLocaleString("pt-BR")} ofertas${topStores.length ? ` em lojas como ${topStores.join(", ")}` : ""}. Veja o menor preço, o histórico e os cupons de desconto.`);
 
 const crumbs = [
   { name: "Início", href: "/" },
@@ -95,7 +100,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=10800
 if (error) Astro.response.headers.set("Cache-Control", "no-store");
 ---
 
-<Base title={title} description={description} noindex={filtered} canonical={canonical}>
+<Base title={title} description={description} noindex={filtered} canonical={canonical} ogImage={cat.image_url ?? root.image_url ?? undefined}>
   <script type="application/ld+json" slot="head" set:html={toJsonLd(breadcrumb)} />
   {!filtered && <script type="application/ld+json" slot="head" set:html={toJsonLd(pageLd)} />}
   {faqLd && <script type="application/ld+json" slot="head" set:html={toJsonLd(faqLd)} />}

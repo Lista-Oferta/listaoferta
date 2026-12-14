@@ -15,8 +15,10 @@ interface Props {
   brands: Map<string, ProductDoc[]>;
 }
 const { brands } = Astro.props;
+// Até 10 marcas (ordem de FEATURED_BRANDS, Samsung 1º) + cartão "Ver todas as marcas": a home ficava com 22 cartões e 88 imagens.
+const MAX_BRANDS = 10;
 const list = FEATURED_BRANDS.map((b) => ({ ...b, fit: logoFit(b.slug, ""), items: (brands.get(b.slug) ?? []).filter((p) => p.imageUrl).slice(0, 3) }))
-  .filter((b) => b.items.length >= 2);
+  .filter((b) => b.items.length >= 2).slice(0, MAX_BRANDS);
 ---
 
 {list.length > 0 && (
@@ -56,6 +58,12 @@ const list = FEATURED_BRANDS.map((b) => ({ ...b, fit: logoFit(b.slug, ""), items
           </div>
         </li>
       ))}
+      <li class="w-[12rem] shrink-0 snap-start">
+        <a href="/marcas" class="flex h-full flex-col items-center justify-center gap-2 rounded-2xl border-2 border-brand-100 bg-white p-4 text-center font-bold text-brand-900 transition hover:border-brand-600">
+          <span class="text-3xl" aria-hidden="true">🏷️</span>
+          Ver todas as marcas ›
+        </a>
+      </li>
     </Carousel>
   </section>
 )}

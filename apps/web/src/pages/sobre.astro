@@ -1,0 +1,56 @@
+---
+/** Quem somos e como funciona (E-E-A-T: quem está por trás do site, como comparamos e como ganhamos dinheiro). */
+import Base from "../layouts/Base.astro";
+import { toJsonLd } from "../lib/jsonld";
+import { COUPON_NOTICE, STOCK_NOTICE } from "../lib/disclaimers";
+
+const url = new URL("/sobre", Astro.site).href;
+const ld = {
+  "@context": "https://schema.org",
+  "@type": "AboutPage",
+  name: "Sobre o ListaOferta",
+  url,
+  inLanguage: "pt-BR",
+  about: { "@id": new URL("/#organization", Astro.site).href },
+};
+Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400");
+---
+
+<Base
+  title="Sobre o ListaOferta: como comparamos preços e cupons"
+  description="Quem somos, de onde vêm os preços, como conferimos as ofertas nas lojas e como o ListaOferta ganha dinheiro sem custo extra para você."
+  canonical={url}
+>
+  <script type="application/ld+json" slot="head" set:html={toJsonLd(ld)} />
+  <section class="hero-grid text-white">
+    <div class="mx-auto max-w-3xl px-4 py-10 md:py-14">
+      <h1 class="text-[1.9rem] font-bold leading-tight md:text-[2.6rem]">Sobre o ListaOferta</h1>
+      <p class="mt-3 text-brand-100">Um comparador de preços e cupons brasileiro, feito para você pagar menos nas marcas que já conhece.</p>
+    </div>
+  </section>
+
+  <article class="post-body mx-auto max-w-3xl px-4 py-10">
+    <h2>O que é o ListaOferta</h2>
+    <p>O ListaOferta (www.listaoferta.com.br) reúne num só lugar os preços e os cupons de desconto de lojas oficiais e grandes lojas do Brasil, como Samsung, KaBuM!, adidas, Centauro, Natura e O Boticário. Para cada produto, você vê o menor preço, as outras lojas que vendem o mesmo item, o histórico de preço e os cupons ativos da loja.</p>
+
+    <h2>De onde vêm os preços</h2>
+    <ul>
+      <li>Os produtos e preços chegam pelas redes de afiliados oficiais das lojas parceiras e são atualizados várias vezes ao dia.</li>
+      <li>As ofertas que aparecem em destaque são conferidas direto no site da loja a cada poucas horas. Se o preço mudou, atualizamos.</li>
+      <li>Produto fora de estoque, sem foto ou com link quebrado sai do site automaticamente.</li>
+      <li>Quando o mesmo produto é vendido em mais de uma loja, juntamos as ofertas numa página só para você comparar.</li>
+    </ul>
+
+    <h2>Como você compra</h2>
+    <p>O ListaOferta não vende nada. Ao clicar em "Ver oferta", você vai para o site da loja e compra lá, com o preço, a entrega, a garantia e o atendimento da própria loja. Antes de pagar, confira o preço final no carrinho: {STOCK_NOTICE} Cupons: {COUPON_NOTICE}</p>
+
+    <h2>Como o ListaOferta ganha dinheiro</h2>
+    <p>Somos parceiros afiliados das lojas. Quando você compra depois de clicar num link do site, a loja pode nos pagar uma comissão. <strong>Isso não muda o preço para você.</strong> A ordem dos produtos não é vendida: as vitrines priorizam o menor preço, produtos vendidos em mais lojas e os itens mais procurados.</p>
+
+    <h2>Seus dados</h2>
+    <p>Você usa o site sem cadastro. Cookies de estatística e de publicidade só com a sua permissão. Detalhes na <a href="/privacidade">Política de Privacidade</a>.</p>
+
+    <h2>Fale com a gente</h2>
+    <p>Encontrou um preço errado, um cupom que não funciona ou quer sugerir uma loja? Veja a página de <a href="/contato">contato</a>.</p>
+  </article>
+</Base>

@@ -1,0 +1,51 @@
+---
+/** Contato: e-mail e redes oficiais (E-E-A-T). Sem formulário: nenhum dado pessoal coletado aqui. */
+import Base from "../layouts/Base.astro";
+import { toJsonLd } from "../lib/jsonld";
+import { SOCIAL } from "../lib/social";
+
+const CONTACT = "contato@listaoferta.com.br";
+const url = new URL("/contato", Astro.site).href;
+const ld = {
+  "@context": "https://schema.org",
+  "@type": "ContactPage",
+  name: "Contato do ListaOferta",
+  url,
+  inLanguage: "pt-BR",
+  about: { "@id": new URL("/#organization", Astro.site).href },
+};
+Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400");
+---
+
+<Base
+  title="Contato | ListaOferta"
+  description="Fale com o ListaOferta: preço errado, cupom que não funcionou, sugestão de loja ou parceria. E-mail e redes sociais oficiais."
+  canonical={url}
+>
+  <script type="application/ld+json" slot="head" set:html={toJsonLd(ld)} />
+  <section class="hero-grid text-white">
+    <div class="mx-auto max-w-3xl px-4 py-10 md:py-14">
+      <h1 class="text-[1.9rem] font-bold leading-tight md:text-[2.6rem]">Contato</h1>
+      <p class="mt-3 text-brand-100">Fale com o time do ListaOferta.</p>
+    </div>
+  </section>
+
+  <article class="post-body mx-auto max-w-3xl px-4 py-10">
+    <h2>E-mail</h2>
+    <p><a href={`mailto:${CONTACT}`}>{CONTACT}</a></p>
+    <p>Escreva para a gente sobre:</p>
+    <ul>
+      <li>preço diferente do que aparece na loja ou produto errado;</li>
+      <li>cupom que não funcionou;</li>
+      <li>sugestão de loja ou marca para comparar;</li>
+      <li>parcerias com lojas e marcas;</li>
+      <li>dúvidas sobre seus dados (LGPD).</li>
+    </ul>
+    <p>Pedidos, entregas, trocas e garantia são com a loja onde você comprou: o ListaOferta não vende produtos. Veja <a href="/sobre">como funciona</a>.</p>
+
+    <h2>Redes sociais</h2>
+    <ul>
+      {SOCIAL.map((s) => <li><a href={s.url} rel="noopener" target="_blank">{s.label}</a>: {s.handle}</li>)}
+    </ul>
+  </article>
+</Base>

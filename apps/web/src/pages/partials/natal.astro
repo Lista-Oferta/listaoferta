@@ -1,0 +1,15 @@
+---
+// Aba da faixa "Presentes de Natal" da home, pedida só quando a pessoa clica (a home leva só a 1ª aba no HTML).
+export const partial = true;
+import XmasPanel from "../../components/XmasPanel.astro";
+import { diversifyStores, getCouponStores, readCache } from "../../lib/home";
+import { XMAS_TABS } from "../../lib/seasonal";
+
+const tab = XMAS_TABS.find((t) => t.key === Astro.url.searchParams.get("aba"));
+if (!tab) return new Response(null, { status: 404 });
+const [m, couponStores] = await Promise.all([readCache([`section:${tab.key}`]), getCouponStores().catch(() => [])]);
+const products = diversifyStores((m.get(`section:${tab.key}`) as never[]) ?? []).slice(0, 10);
+Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=1800, stale-while-revalidate=3600");
+Astro.response.headers.set("X-Robots-Tag", "noindex");
+---
+<XmasPanel products={products} label={tab.label} couponStores={couponStores} />

@@ -41,15 +41,20 @@ const withCoupon = extras.withCoupon.slice(0, 10);
 const sections = curation.sections;
 const selected = Astro.url.searchParams.get("secao");
 // Botões em dois níveis: por marca (vitrines das marcas em destaque com produto) e por categoria (vitrines especiais)
-const BRAND_SECTION_KEYS = new Set([PARTNER.section, "adidas"]);
 const daily = sections.find((x) => x.key === "destaques") ?? sections[0] ?? null;
 type Chip = { key: string; title: string; subtitle: string | null; color?: string };
-const brandChips: Chip[] = FEATURED_BRANDS.filter((b) => (extras.brands.get(b.slug)?.length ?? 0) >= 4).map((b) => ({
+// Poucas opções (pedido do dono, 14/12/2026): 8 marcas (ordem de FEATURED_BRANDS, Samsung 1º) e 6 vitrines de categoria.
+// As outras vitrines continuam existindo (/?secao=x, /loja/x); só saem dos botões.
+const BRAND_CHIPS_MAX = 8;
+const CAT_CHIPS = ["ate-500", "celulares-notebooks", "gamer", "tenis", "perfumes", "eletro"];
+const brandChips: Chip[] = FEATURED_BRANDS.filter((b) => (extras.brands.get(b.slug)?.length ?? 0) >= 4).slice(0, BRAND_CHIPS_MAX).map((b) => ({
   key: brandSectionKey(b.slug), title: b.name, subtitle: b.tagline, color: b.slug === PARTNER.slug ? "#c44400" : b.color,
 }));
-const catChips: Chip[] = sections.filter((x) => x.key !== daily?.key && !BRAND_SECTION_KEYS.has(x.key)).map((x) => ({ key: x.key, title: x.title, subtitle: x.subtitle ?? null }));
+const catChips: Chip[] = CAT_CHIPS.map((k) => sections.find((x) => x.key === k)).filter((x): x is NonNullable<typeof x> => !!x)
+  .map((x) => ({ key: x.key, title: x.title, subtitle: x.subtitle ?? null }));
 const allChips = [...(daily ? [{ key: daily.key, title: daily.title, subtitle: daily.subtitle ?? null }] : []), ...brandChips, ...catChips];
-const current = allChips.find((x) => x.key === selected) ?? allChips[0] ?? null;
+const fromUrl = selected ? sections.find((x) => x.key === selected) : null; // vitrine fora dos botões (links antigos)
+const current = allChips.find((x) => x.key === selected) ?? (fromUrl ? { key: fromUrl.key, title: fromUrl.title, subtitle: fromUrl.subtitle ?? null } : null) ?? allChips[0] ?? null;
 const groups = [
   { id: "marca", label: "Por marca", short: "Marcas", items: brandChips },
   { id: "categoria", label: "Por categoria", short: "Categorias", items: catChips },
@@ -118,7 +123,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
               <li class="w-[78%] shrink-0 snap-start sm:w-[46%]">
                 <a href={`/produto/${p.slug}`} data-ga-item={JSON.stringify(gaItemFromDoc(p))} class="press flex items-center gap-3 rounded-2xl bg-white p-2.5 pr-3 text-brand-900 shadow-lg shadow-black/20">
                   <span class="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-paper">
-                    <ProductImage src={p.imageUrl} alt="" category={p.category} size={64} iconSize={28} eager={i === 0} class="p-1" />
+                    <ProductImage src={p.imageUrl} alt={p.title} category={p.category} size={64} iconSize={28} eager={i === 0} class="p-1" />
                   </span>
                   <span class="min-w-0 flex-1">
                     <span class="line-clamp-2 text-[13px] font-medium leading-snug">{p.title}</span>
@@ -142,7 +147,7 @@ Astro.response.headers.set("Cache-Control", "public, max-age=60, s-maxage=1800, 
               <li style={`margin-left:${i * 28}px`}>
                 <a href={`/produto/${p.slug}`} data-ga-item={JSON.stringify(gaItemFromDoc(p))} class="lift group flex items-center gap-4 rounded-2xl border border-white/10 bg-white/95 p-3 pr-5 text-brand-900 shadow-xl shadow-black/20 backdrop-blur">
                   <span class="zoom-frame flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-paper">
-                    <ProductImage src={p.imageUrl} alt="" category={p.category} size={80} iconSize={32} eager class="zoom-img p-1" />
+                    <ProductImage src={p.imageUrl} alt={p.title} category={p.category} size={80} iconSize={32} eager class="zoom-img p-1" />
                   </span>
                   <span class="min-w-0 flex-1">
                     <span class="line-clamp-2 text-sm font-medium leading-snug">{p.title}</span>

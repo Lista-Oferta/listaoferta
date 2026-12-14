@@ -33,6 +33,8 @@ export const GET: APIRoute = async ({ site }) => {
     at("/cupons"),
     at("/ofertas-com-cupom"),
     at("/marcas"),
+    { loc: new URL("/sobre", site).href, priority: "0.5" },
+    { loc: new URL("/contato", site).href, priority: "0.4" },
     { loc: new URL("/privacidade", site).href, priority: "0.2" },
     { loc: new URL("/exclusao-de-dados", site).href, priority: "0.1" },
   ];

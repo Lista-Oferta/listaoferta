@@ -20,7 +20,8 @@ export const GET: APIRoute = ({ site }) => {
     "User-agent: *",
     ...common,
     "",
-    // IA: lê home, categorias, blog, cupons e lojas; produtos e busca ficam para Google/Bing
+    // IA: lê home, categorias, blog, cupons, lojas e os produtos do sitemap (seleção de SEO); busca fechada.
+    // Produto fora da seleção leva 403 no middleware (robots.txt não tem como listar 10 mil endereços).
     ...AI_CRAWLERS.map((b) => `User-agent: ${b}`),
     ...AI_CRAWLER_BLOCKED.map((p) => `Disallow: ${p}`),
     ...common,

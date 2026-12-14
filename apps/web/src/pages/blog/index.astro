@@ -37,7 +37,10 @@ Astro.response.headers.set("Cache-Control", "public, max-age=300, s-maxage=1800,
     {posts.length === 0 && <p class="text-muted">Em breve, os primeiros posts.</p>}
     {first && <PostCard post={first} big />}
     {rest.length > 0 && (
-      <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <h2 class="mt-10 text-xl font-extrabold text-brand-900 md:text-2xl">Últimos guias e comparativos</h2>
+    )}
+    {rest.length > 0 && (
+      <div class="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {rest.map((p) => <PostCard post={p} />)}
       </div>
     )}

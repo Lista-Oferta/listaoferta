@@ -1,6 +1,7 @@
 import { defineMiddleware } from "astro:middleware";
 import { waitUntil } from "cloudflare:workers";
-import { AI_CRAWLERS, AI_CRAWLER_BLOCKED, HEAVY_BOTS } from "./lib/bots";
+import { AI_CRAWLERS, AI_CRAWLER_BLOCKED, AI_CRAWLER_PRODUCTS, HEAVY_BOTS } from "./lib/bots";
+import { seoSlugs } from "./lib/seo-products";
 
 /** Endereço oficial do site. O domínio sem www redireciona (301) para cá, preservando caminho e query. */
 const CANONICAL_HOST = "www.listaoferta.com.br";
@@ -124,9 +125,16 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (HEAVY_RE.test(context.request.headers.get("user-agent") ?? "") && !url.pathname.startsWith("/robots.txt")) {
     return secure(new Response("Acesso de robôs de SEO não permitido.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex, nofollow" } }));
   }
-  // Robôs de IA que varrem o site: sem produtos e busca (respondido aqui, sem tocar no banco)
-  if (AI_CRAWLER_BLOCKED.some((p) => url.pathname.startsWith(p)) && AI_RE.test(context.request.headers.get("user-agent") ?? "")) {
-    return secure(new Response("Páginas de produto e busca não disponíveis para robôs de IA. Veja as categorias e o blog.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex, nofollow" } }));
+  // Robôs de IA que varrem o site: sem busca e só os produtos da seleção de SEO (lista em memória, sem tocar no banco por visita)
+  if (AI_RE.test(context.request.headers.get("user-agent") ?? "")) {
+    let blocked = AI_CRAWLER_BLOCKED.some((p) => url.pathname.startsWith(p));
+    if (!blocked && url.pathname.startsWith(AI_CRAWLER_PRODUCTS)) {
+      const slugs = await seoSlugs();
+      blocked = !slugs?.has(decodeURIComponent(url.pathname.slice(AI_CRAWLER_PRODUCTS.length)));
+    }
+    if (blocked) {
+      return secure(new Response("Página não disponível para robôs de IA. Veja as categorias, as lojas e o blog.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex, nofollow" } }));
+    }
   }
   if (context.request.method === "GET" && isBotFilterCrawl(context.request, url)) {
     // Em vez de 403 (o Google marca como erro e perde confiança no site), 301 para a mesma página sem os filtros:
