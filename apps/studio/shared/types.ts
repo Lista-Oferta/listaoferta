@@ -213,7 +213,7 @@ export interface AutoSlot {
 export const STORE_CHOICES: { slug: string; name: string }[] = [
   { slug: "samsung", name: "Samsung" },
   { slug: "kabum", name: "KaBuM!" },
-  { slug: "oppo", name: "OPPO" },
+  { slug: "nike", name: "Nike" },
   { slug: "adidas", name: "adidas" },
   { slug: "centauro", name: "Centauro" },
   { slug: "fastshop", name: "Fast Shop" },

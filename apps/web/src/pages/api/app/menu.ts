@@ -18,7 +18,7 @@ export const GET: APIRoute = async ({ request }) => {
     const [tree, storesRes] = await Promise.all([
       getMenuCategories(),
       db
-        ? db.from("stores").select("slug, name, logo_url").in("slug", FEATURED_BRANDS.map((b) => b.slug))
+        ? db.from("stores").select("slug, name, logo_url").eq("is_active", true).eq("has_products", true).in("slug", FEATURED_BRANDS.map((b) => b.slug))
         : Promise.resolve({ data: [], error: null }),
     ]);
     if (!tree.length) return appError(request, "O menu está indisponível agora. Tente de novo.", 503, true);
@@ -37,7 +37,7 @@ export const GET: APIRoute = async ({ request }) => {
     }));
     const brands = FEATURED_BRANDS.flatMap((b) => {
       const s = stores.get(b.slug);
-      if (!s) return [];
+      if (!s) return []; // regra: só marca com produtos (getFeaturedBrands em lib/menu.ts)
       return [{ slug: b.slug, name: b.name, storeName: s.name, tagline: b.tagline, color: b.color, logo: storeLogo(b.slug, s.logo_url) }];
     });
     return publicJson(request, { categories, brands }, 3600);

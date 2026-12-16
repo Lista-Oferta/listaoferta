@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { categoryUrl, getMenuCategories } from "../lib/catalog";
-import { FEATURED_BRANDS, curateMenu } from "../lib/menu";
+import { curateMenu, getFeaturedBrands } from "../lib/menu";
 
 /**
  * /llms.txt: guia do site para IAs (ChatGPT, Claude, Perplexity...). Aponta as páginas que elas podem ler:
@@ -29,7 +29,7 @@ export const GET: APIRoute = async ({ site }) => {
     ...cats.map((c) => `- [${c.name}](${u(categoryUrl(c))})`),
     "",
     "## Lojas em destaque",
-    ...FEATURED_BRANDS.map((b) => `- [${b.name}](${u(`/loja/${b.slug}`)})${b.tagline ? `: ${b.tagline}` : ""}`),
+    ...(await getFeaturedBrands()).map((b) => `- [${b.name}](${u(`/loja/${b.slug}`)})${b.tagline ? `: ${b.tagline}` : ""}`),
     "",
   ];
   return new Response(lines.join("\n"), { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600, s-maxage=86400" } });

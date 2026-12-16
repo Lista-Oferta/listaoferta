@@ -3,7 +3,7 @@
 import Base from "../layouts/Base.astro";
 import SearchBox from "../components/SearchBox";
 import { categoryUrl, getMenuCategories } from "../lib/catalog";
-import { curateMenu, FEATURED_BRANDS } from "../lib/menu";
+import { curateMenu, getFeaturedBrands } from "../lib/menu";
 
 const categories = curateMenu(await getMenuCategories().catch(() => [])).slice(0, 12);
 Astro.response.status = 404;
@@ -25,7 +25,7 @@ Astro.response.status = 404;
     </div>
     <h2 class="mt-10 text-sm font-semibold uppercase tracking-wide text-muted">Marcas em destaque</h2>
     <ul class="mt-3 flex flex-wrap justify-center gap-2 text-sm">
-      {FEATURED_BRANDS.map((b) => <li><a href={`/loja/${b.slug}`} class="rounded-full px-3 py-1.5 font-semibold text-white" style={`background-color:${b.color}`}>{b.name}</a></li>)}
+      {(await getFeaturedBrands()).map((b) => <li><a href={`/loja/${b.slug}`} class="rounded-full px-3 py-1.5 font-semibold text-white" style={`background-color:${b.color}`}>{b.name}</a></li>)}
     </ul>
     <h2 class="mt-8 text-sm font-semibold uppercase tracking-wide text-muted">Categorias</h2>
     <ul class="mt-3 flex flex-wrap justify-center gap-2 text-sm">

@@ -90,7 +90,7 @@ async function verifyAtStore(p: SourceProduct): Promise<{ ok: true; product: Sou
 }
 
 /** Lojas parceiras/grandes marcas que revezam nos posts automáticos depois do da KaBuM (a ordem gira a cada dia). */
-const AUTO_STORES = ["adidas", "oppo", "friopecas", "centauro", "fastshop"];
+const AUTO_STORES = ["adidas", "nike", "friopecas", "centauro", "fastshop"];
 /** Lojas com 1 post garantido por dia, nesta ordem (os primeiros posts do dia). */
 const PRIORITY_STORES = ["samsung", "kabum"];
 

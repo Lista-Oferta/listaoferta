@@ -1,12 +1,12 @@
 ---
-/** Marcas em destaque: lojas oficiais e grandes lojas, cada uma com cor própria → /loja/{slug}. Sem consulta ao banco. */
+/** Marcas em destaque: lojas oficiais e grandes lojas, cada uma com cor própria → /loja/{slug}. Só as que têm produtos (getFeaturedBrands). */
 import Base from "../layouts/Base.astro";
-import { FEATURED_BRANDS } from "../lib/menu";
+import { getFeaturedBrands } from "../lib/menu";
 import { logoCardBg, logoFit } from "../lib/logos";
 import { toJsonLd } from "../lib/jsonld";
 import { collectionLd } from "../lib/schema";
 
-const brands = FEATURED_BRANDS.map((b) => ({ ...b, fit: logoFit(b.slug, "") }));
+const brands = (await getFeaturedBrands()).map((b) => ({ ...b, fit: logoFit(b.slug, "") }));
 const url = "/marcas";
 const title = "Marcas e lojas em destaque: ofertas e cupons | ListaOferta";
 const description = "Samsung, KaBuM!, adidas, Centauro, Motorola, Natura, O Boticário e mais: ofertas com preço comparado e cupons de desconto das melhores marcas.";

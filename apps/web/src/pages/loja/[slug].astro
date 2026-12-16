@@ -12,7 +12,7 @@ import SearchListing from "../../components/SearchListing.astro";
 import { categoryUrl, getCategories, getCoupons } from "../../lib/catalog";
 import { publicDb } from "../../lib/db";
 import { getBrandSections, isLight } from "../../lib/home";
-import { FEATURED_BRANDS, featuredBrand } from "../../lib/menu";
+import { featuredBrand, getFeaturedBrands } from "../../lib/menu";
 import { fitDescription, fitTitle } from "../../lib/seo";
 import { logoCardBg, logoFit } from "../../lib/logos";
 import DealsGrid from "../../components/DealsGrid.astro";
@@ -73,7 +73,7 @@ const faq = [
 const about = brand?.about
   ?? `A ${name} é uma loja parceira do ListaOferta${s.segment ? ` do segmento ${s.segment.toLowerCase()}` : ""}${topCats.length ? `, com ofertas de ${topCats.slice(0, 3).map((c) => c.name.toLowerCase()).join(", ")}` : ""}${coupons.length ? ` e ${coupons.length} ${coupons.length === 1 ? "cupom ativo" : "cupons ativos"}` : ""}.`;
 // outras marcas em destaque (linkagem interna)
-const otherBrands = FEATURED_BRANDS.filter((b) => b.slug !== s.slug).slice(0, 12);
+const otherBrands = (await getFeaturedBrands()).filter((b) => b.slug !== s.slug).slice(0, 12);
 const faqSchema = faq.length
   ? faqLd(faq, url, Astro.site!)
   : null;

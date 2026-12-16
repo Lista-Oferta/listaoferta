@@ -1,18 +1,11 @@
 {
-  "_sobre": "Lojas foco (grandes lojas/marcas) do ListaOferta. Base para blog, vitrines, posts do Studio e destaques. status: produtos = já tem ofertas no site; cupons = só cupons por enquanto; aguardando = cadastrada, feed de produtos ainda não chegou; pausada = afiliação suspensa, sem ofertas nem cupons. Atualizado em 11/12/2026. Samsung tem prioridade total (1ª em tudo: menu, faixa de marcas, destaques; pelo menos 1 produto Samsung nos Destaques do dia). Destaques do dia e topo só com produtos destas lojas. Lenovo só com cupons e fora do menu de marcas: só entra com produto da própria loja (a Rakuten não tem feed da Lenovo). eÓtica saiu em 10/12/2026: as fotos do feed não carregam (noimage da Awin); fica só com cupons.",
+  "_sobre": "Lojas foco (grandes lojas/marcas) do ListaOferta. Base para blog, vitrines, posts do Studio e destaques. status: produtos = já tem ofertas no site; cupons = só cupons por enquanto; aguardando = cadastrada, feed de produtos ainda não chegou; pausada = afiliação suspensa, sem ofertas nem cupons. Atualizado em 16/12/2026. Menu \"Marcas\" e listas do site só mostram as que têm produtos (getFeaturedBrands em apps/web/src/lib/menu.ts). OPPO saiu em 16/12/2026 (a Awin nunca mandou feed de produtos). Samsung tem prioridade total (1ª em tudo: menu, faixa de marcas, destaques; pelo menos 1 produto Samsung nos Destaques do dia). Destaques do dia e topo só com produtos destas lojas. Lenovo só com cupons e fora do menu de marcas: só entra com produto da própria loja (a Rakuten não tem feed da Lenovo). eÓtica saiu em 10/12/2026: as fotos do feed não carregam (noimage da Awin); fica só com cupons.",
   "lojas": [
     {
       "slug": "samsung",
       "nome": "Samsung",
       "rede": "awin",
       "segmento": "Celulares, TVs e eletro",
-      "status": "produtos"
-    },
-    {
-      "slug": "oppo",
-      "nome": "OPPO",
-      "rede": "awin",
-      "segmento": "Celulares",
       "status": "produtos"
     },
     {
@@ -27,6 +20,13 @@
       "nome": "adidas",
       "rede": "awin",
       "segmento": "Esporte, tênis e moda",
+      "status": "produtos"
+    },
+    {
+      "slug": "nike",
+      "nome": "Nike",
+      "rede": "awin",
+      "segmento": "Tênis e esporte",
       "status": "produtos"
     },
     {
@@ -147,7 +147,8 @@
       "nome": "JBL",
       "rede": "awin",
       "segmento": "Fones e caixas de som",
-      "status": "produtos"
+      "status": "aguardando",
+      "obs": "16/12/2026: aprovada na Awin, mas sem produtos no feed."
     },
     {
       "slug": "asics",
@@ -168,7 +169,7 @@
       "nome": "Cobasi",
       "rede": "awin",
       "segmento": "Pet",
-      "status": "cupons"
+      "status": "produtos"
     },
     {
       "slug": "lenovo-rakuten",
@@ -182,7 +183,38 @@
       "nome": "Mobly",
       "rede": "awin",
       "segmento": "Casa e decoração",
-      "status": "aguardando"
+      "status": "produtos"
+    },
+    {
+      "slug": "technos",
+      "nome": "Technos",
+      "rede": "awin",
+      "segmento": "Relógios",
+      "status": "produtos"
+    },
+    {
+      "slug": "puma",
+      "nome": "PUMA",
+      "rede": "awin",
+      "segmento": "Tênis e moda esportiva",
+      "status": "aguardando",
+      "obs": "16/12/2026: aprovada na Awin, feed de produtos ainda não chegou."
+    },
+    {
+      "slug": "riachuelo",
+      "nome": "Riachuelo",
+      "rede": "awin",
+      "segmento": "Moda e casa",
+      "status": "cupons",
+      "obs": "16/12/2026: só cupons; feed de produtos ainda não chegou."
+    },
+    {
+      "slug": "decathlon",
+      "nome": "Decathlon",
+      "rede": "awin",
+      "segmento": "Artigos esportivos",
+      "status": "aguardando",
+      "obs": "16/12/2026: aprovada na Awin, feed de produtos ainda não chegou."
     }
   ]
 }

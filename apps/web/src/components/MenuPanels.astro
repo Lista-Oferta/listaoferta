@@ -6,13 +6,13 @@
  * As categorias principais seguem no HTML (faixa do topo e rodapé), para o Google.
  */
 import { categoryUrl, getMenuCategories } from "../lib/catalog";
-import { FEATURED_BRANDS, curateMenu } from "../lib/menu";
+import { curateMenu, getFeaturedBrands } from "../lib/menu";
 import { logoCardBg, logoFit } from "../lib/logos";
 
 interface Props { part: "marcas" | "categorias" | "mobile" }
 const { part } = Astro.props;
 const categories = part === "marcas" ? [] : curateMenu(await getMenuCategories());
-const brands = FEATURED_BRANDS.map((b) => ({ ...b, fit: logoFit(b.slug, "") })).filter((b) => b.fit.level !== "original");
+const brands = (part === "categorias" ? [] : await getFeaturedBrands()).map((b) => ({ ...b, fit: logoFit(b.slug, "") })).filter((b) => b.fit.level !== "original");
 ---
 {part === "marcas" && (
   <div class="mx-auto max-w-7xl px-4 py-6">

@@ -34,7 +34,7 @@ export function notExcluded(excluir?: string) {
 }
 
 /** Lojas parceiras com prioridade nos blocos do blog (aparecem primeiro). */
-export const BLOG_PRIORITY_STORES = ["Samsung", "adidas", "Centauro", "Kabum", "OPPO"];
+export const BLOG_PRIORITY_STORES = ["Samsung", "adidas", "Centauro", "Kabum", "Nike"];
 
 const BRANDS = /\b(adidas|nike|puma|penalty|umbro|mizuno|joma|topper|olimpica|asics|fila|olympikus|under armour|new balance|kappa|diadora|lotto|jbl|samsung|apple|xiaomi|motorola|lg|philips|mondial|britania|electrolux|logitech|redragon|hyperx|razer|havit|multilaser|philco|arno|oster|walita)\b/;
 const COLORS = /\b(preto|preta|branco|branca|azul|marinho|vermelho|vermelha|verde|amarelo|amarela|rosa|roxo|roxa|cinza|laranja|bege|marrom|dourado|prata|grafite|lilas|limao|off white)\b/g;
