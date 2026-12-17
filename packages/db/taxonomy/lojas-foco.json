@@ -41,8 +41,8 @@
       "nome": "Fast Shop",
       "rede": "awin",
       "segmento": "Eletro e tecnologia",
-      "status": "pausada",
-      "obs": "12/12/2026: Awin desligou a conta PF; PJ em análise. Sem ofertas nem cupons até aprovar (migração 20261212170000_fastshop_pausa.sql)."
+      "status": "produtos",
+      "obs": "17/12/2026: de volta pela conta CNPJ (MEI) da Awin (migração 20261217100000_fastshop_volta.sql). Ficou pausada de 12 a 17/12."
     },
     {
       "slug": "motorola",
