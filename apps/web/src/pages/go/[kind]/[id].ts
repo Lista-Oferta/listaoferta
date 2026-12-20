@@ -39,7 +39,12 @@ export const GET: APIRoute = async ({ params, request }) => {
   // Robôs e prévias de link (WhatsApp, Facebook...) não contam clique: poupa escrita no banco
   // e não distorce o ranking "os que mais saem" do catálogo.
   const isBot = !ua || /bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|telegram|discord|curl|wget|python|headless|lighthouse/i.test(ua);
-  if (!isBot) waitUntil(
+  // Clique real (20/12/2026): veio de uma página do site (referer do próprio domínio) ou do Brasil.
+  // Robôs com user-agent de navegador (milhares por dia, dos EUA e de Singapura, sem referer) não contam.
+  let fromSite = false;
+  try { fromSite = !!referer && new URL(referer).host === new URL(request.url).host; } catch { /* referer inválido */ }
+  const real = fromSite || country === "BR";
+  if (!isBot && real) waitUntil(
     (async () => {
       const svc = serviceDb();
       if (!svc) return;
