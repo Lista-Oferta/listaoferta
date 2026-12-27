@@ -12,3 +12,8 @@ dist/
 supabase/.temp/
 *.log
 .DS_Store
+
+# Documentos internos (estratégia, regras do negócio): só no computador, fora do git enquanto o repositório for público.
+# Quando voltar a ser privado, apague estas linhas e adicione os arquivos de novo.
+/CLAUDE.md
+/docs/
