@@ -17,6 +17,7 @@ import {
   streamAwinFeed,
   VariantCollector,
   ownBrand,
+  MIN_PRICE,
   type AwinFeed,
   type NormalizedOffer,
 } from "@listaoferta/affiliates";
@@ -170,14 +171,19 @@ async function main() {
         const keep = onlyFilter(info);
         const all = collector.offers().filter(keep);
         const storeInfo = info ?? (await importInfo(db, feed.advertiserId));
-        const { storeId, ids: existing } = await existingOffers(db, feed.advertiserId);
+        const { storeId, offers: existing } = await existingOffers(db, feed.advertiserId);
         const live = all.filter((o) => o.inStock);
         // esgotadas: só interessa apagar as que o site tem
         const gone = all.filter((o) => !o.inStock && existing.has(o.externalId));
         for (let i = 0; i < gone.length; i += BATCH) await save(gone.slice(i, i + BATCH));
         // 1º todas as que já estão no site (preço em dia), mesmo que o feed tenha mais que o limite da loja
         const current = live.filter((o) => existing.has(o.externalId));
-        for (let i = 0; i < current.length; i += BATCH) count += await save(current.slice(i, i + BATCH));
+        // igual ao que está no banco: só marca como vista (bem mais leve que regravar e casar o produto)
+        const same = current.filter((o) => unchanged(existing.get(o.externalId)!, o));
+        const changed = current.filter((o) => !unchanged(existing.get(o.externalId)!, o));
+        await touch(db, same.map((o) => existing.get(o.externalId)!.id));
+        count += same.length;
+        for (let i = 0; i < changed.length; i += BATCH) count += await save(changed.slice(i, i + BATCH));
         // 2º tira as que saíram do feed; 3º novidades, pela ordem de prioridade, até o limite da loja
         const expired = await expireUnseen(db, storeId, new Date(started - GRACE_MS), live.length, existing.size, feed.advertiserName);
         const room = Math.max(0, storeInfo.cap - (existing.size - gone.length - expired));
@@ -186,7 +192,7 @@ async function main() {
         total += count;
         console.log(
           `[awin] ${feed.advertiserName} (feed ${feedIds}, conta ${account}): ${read} linhas, ${all.length} modelos, ` +
-            `${count} ofertas gravadas (${current.length} já no site), ${expired} fora do feed apagadas em ${Math.round((Date.now() - started) / 1000)}s`,
+            `${count} ofertas gravadas (${same.length} iguais, ${changed.length} mudaram, ${fresh.length} novas), ${expired} fora do feed apagadas em ${Math.round((Date.now() - started) / 1000)}s`,
         );
         break;
       } catch (e) {
@@ -202,20 +208,41 @@ async function main() {
   console.log(`[awin] concluído: ${total} ofertas`);
 }
 
-/** Ofertas que o site já tem da loja (id externo). */
+type SiteOffer = {
+  id: string; external_id: string; product_id: string | null; title: string; price: number; list_price: number | null;
+  affiliate_url: string; image_url: string | null; in_stock: boolean; variants: Record<string, string[]> | null;
+};
+
+const variantKey = (v: Record<string, string[]> | null | undefined) =>
+  JSON.stringify(Object.entries(v ?? {}).map(([k, list]) => [k, [...list].sort()]).sort((a, b) => (a[0]! < b[0]! ? -1 : 1)));
+
+function unchanged(a: SiteOffer, b: NormalizedOffer) {
+  return !!a.product_id && a.in_stock && b.price >= MIN_PRICE && Number(a.price) === b.price && Number(a.list_price ?? 0) === (b.listPrice ?? 0) &&
+    a.title === b.title && a.affiliate_url === b.affiliateUrl && a.image_url === (b.imageUrl ?? null) && variantKey(a.variants) === variantKey(b.variants);
+}
+
+async function touch(db: ReturnType<typeof createServiceClient>, ids: string[]) {
+  const now = new Date().toISOString();
+  for (let i = 0; i < ids.length; i += 150) {
+    const { error } = await db.from("offers").update({ last_seen_at: now }).in("id", ids.slice(i, i + 150));
+    if (error) throw new Error(`offers (vistas): ${error.message}`);
+  }
+}
+
+/** Ofertas que o site já tem da loja, por id externo. */
 async function existingOffers(db: ReturnType<typeof createServiceClient>, networkStoreId: string) {
   const { data: store, error } = await db.from("stores").select("id").eq("network", "awin").eq("network_store_id", networkStoreId).single();
   if (error) throw new Error(`stores: ${error.message}`);
   const storeId = (store as { id: number }).id;
-  const ids = new Set<string>();
+  const offers = new Map<string, SiteOffer>();
   for (let after: string | null = null; ; ) {
-    let q = db.from("offers").select("external_id").eq("store_id", storeId).order("external_id").limit(1000);
+    let q = db.from("offers").select("id, external_id, product_id, title, price, list_price, affiliate_url, image_url, in_stock, variants").eq("store_id", storeId).order("external_id").limit(1000);
     if (after !== null) q = q.gt("external_id", after);
     const { data, error: e } = await q;
     if (e) throw new Error(`offers: ${e.message}`);
-    const page = (data ?? []) as { external_id: string }[];
-    for (const o of page) ids.add(o.external_id);
-    if (page.length < 1000) return { storeId, ids };
+    const page = (data ?? []) as unknown as SiteOffer[];
+    for (const o of page) offers.set(o.external_id, o);
+    if (page.length < 1000) return { storeId, offers };
     after = page[page.length - 1]!.external_id;
   }
 }
