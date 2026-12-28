@@ -1,0 +1,45 @@
+# Confere na loja as ofertas que o feed da Lomadee parou de mandar. Só manual (gasta minutos do Actions).
+name: Ofertas — conferir fora do feed
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: "true = só mostra, não grava"
+        required: false
+        default: "false"
+      minutes:
+        description: "Tempo máximo, em minutos"
+        required: false
+        default: "60"
+
+concurrency:
+  group: check-unseen
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Conferir nas lojas
+        env:
+          SUPABASE_URL: https://bcavddmyxkodslzhlnzl.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DRY: ${{ github.event.inputs.dry }}
+          MINUTES: ${{ github.event.inputs.minutes }}
+        run: |
+          [[ "$MINUTES" =~ ^[0-9]{1,2}$ ]] || { echo "minutes inválido"; exit 1; }
+          ARGS="--minutes=$MINUTES"
+          if [ "$DRY" = "true" ]; then ARGS="$ARGS --dry-run"; fi
+          pnpm --filter @listaoferta/ingest exec tsx scripts/check-unseen.ts $ARGS

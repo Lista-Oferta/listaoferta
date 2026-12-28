@@ -169,14 +169,24 @@ async function main() {
         }
         const keep = onlyFilter(info);
         const all = collector.offers().filter(keep);
-        const ranked = rank(info ?? (await importInfo(db, feed.advertiserId)), all.filter((o) => o.inStock));
-        const gone = all.filter((o) => !o.inStock);
-        for (let i = 0; i < ranked.length; i += BATCH) count += await save(ranked.slice(i, i + BATCH));
+        const storeInfo = info ?? (await importInfo(db, feed.advertiserId));
+        const { storeId, ids: existing } = await existingOffers(db, feed.advertiserId);
+        const live = all.filter((o) => o.inStock);
+        // esgotadas: só interessa apagar as que o site tem
+        const gone = all.filter((o) => !o.inStock && existing.has(o.externalId));
         for (let i = 0; i < gone.length; i += BATCH) await save(gone.slice(i, i + BATCH));
+        // 1º todas as que já estão no site (preço em dia), mesmo que o feed tenha mais que o limite da loja
+        const current = live.filter((o) => existing.has(o.externalId));
+        for (let i = 0; i < current.length; i += BATCH) count += await save(current.slice(i, i + BATCH));
+        // 2º tira as que saíram do feed; 3º novidades, pela ordem de prioridade, até o limite da loja
+        const expired = await expireUnseen(db, storeId, new Date(started - GRACE_MS), live.length, existing.size, feed.advertiserName);
+        const room = Math.max(0, storeInfo.cap - (existing.size - gone.length - expired));
+        const fresh = rank(storeInfo, live.filter((o) => !existing.has(o.externalId))).slice(0, room);
+        for (let i = 0; i < fresh.length; i += BATCH) count += await save(fresh.slice(i, i + BATCH));
         total += count;
         console.log(
           `[awin] ${feed.advertiserName} (feed ${feedIds}, conta ${account}): ${read} linhas, ${all.length} modelos, ` +
-            `${count} ofertas gravadas em ${Math.round((Date.now() - started) / 1000)}s`,
+            `${count} ofertas gravadas (${current.length} já no site), ${expired} fora do feed apagadas em ${Math.round((Date.now() - started) / 1000)}s`,
         );
         break;
       } catch (e) {
@@ -190,6 +200,53 @@ async function main() {
     }
   }
   console.log(`[awin] concluído: ${total} ofertas`);
+}
+
+/** Ofertas que o site já tem da loja (id externo). */
+async function existingOffers(db: ReturnType<typeof createServiceClient>, networkStoreId: string) {
+  const { data: store, error } = await db.from("stores").select("id").eq("network", "awin").eq("network_store_id", networkStoreId).single();
+  if (error) throw new Error(`stores: ${error.message}`);
+  const storeId = (store as { id: number }).id;
+  const ids = new Set<string>();
+  for (let after: string | null = null; ; ) {
+    let q = db.from("offers").select("external_id").eq("store_id", storeId).order("external_id").limit(1000);
+    if (after !== null) q = q.gt("external_id", after);
+    const { data, error: e } = await q;
+    if (e) throw new Error(`offers: ${e.message}`);
+    const page = (data ?? []) as { external_id: string }[];
+    for (const o of page) ids.add(o.external_id);
+    if (page.length < 1000) return { storeId, ids };
+    after = page[page.length - 1]!.external_id;
+  }
+}
+
+/** Fora do feed há mais que isso sai do site (1 dia de folga para falha pontual da loja). */
+const GRACE_MS = 36 * 3_600_000;
+const MAX_EXPIRE = 2000; // por loja em cada importação
+
+/** Apaga, em lotes, as ofertas que não vieram no feed. Feed pela metade (falha da loja) não apaga nada. */
+async function expireUnseen(db: ReturnType<typeof createServiceClient>, storeId: number, before: Date, inFeed: number, onSite: number, name: string) {
+  if (inFeed < onSite * 0.5) {
+    if (onSite) console.warn(`[awin] ${name}: feed com ${inFeed} modelos para ${onSite} no site; nada foi apagado`);
+    return 0;
+  }
+  let n = 0;
+  for (let size = 200; n < MAX_EXPIRE; ) {
+    const { data, error } = await db.rpc("expire_unseen_offers", { p_store: storeId, p_before: before.toISOString(), p_limit: size });
+    if (error) {
+      if (/timeout/i.test(error.message) && size > 25) {
+        size = size >> 1;
+        continue;
+      }
+      // não derruba a importação: tenta de novo na próxima
+      console.error(`[awin] ${name}: expire_unseen_offers: ${error.message}`);
+      break;
+    }
+    const d = Number(data ?? 0);
+    n += d;
+    if (!d) break;
+  }
+  return n;
 }
 
 /**
