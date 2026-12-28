@@ -1,5 +1,5 @@
 /**
- * Rotina de preços (GitHub Actions a cada 3 h): corrige o atraso dos feeds de afiliados conferindo o preço
+ * Rotina de preços (GitHub Actions a cada 3 h; 2x por dia com o repositório privado): corrige o atraso dos feeds de afiliados conferindo o preço
  * DIRETO NA LOJA, só das ofertas que aparecem (vitrines da home, personas, topo e posts dos últimos 14 dias).
  * Leve para o banco: poucas centenas de ofertas lidas e só grava o que mudou.
  *   - preço/estoque mudou → atualiza a oferta (o gatilho recalcula o produto e o histórico de preço);
@@ -76,8 +76,11 @@ console.log(`[preços] ${slugs.size} produtos em destaque · ${offers.length} of
 
 // 2. Confere na loja (até 6 ao mesmo tempo; até 2 por loja)
 const perHost = new Map<string, number>();
+// loja que não informou nenhum preço nas primeiras tentativas (ex.: bloqueia robô): pula o resto dela nesta rodada
+const GIVE_UP_AFTER = 15;
+const silent = new Map<string, number>(); // falhas seguidas sem nenhum sucesso; -1 = a loja informa
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-let i = 0, unknown = 0;
+let i = 0, unknown = 0, skipped = 0;
 const changes: { o: Offer; price: number; list: number | null; stock: boolean }[] = [];
 await Promise.all(
   Array.from({ length: 6 }, async () => {
@@ -85,13 +88,19 @@ await Promise.all(
       const o = offers[i++]!;
       const host = new URL(o.url!).host;
       while ((perHost.get(host) ?? 0) >= 2) await sleep(100);
+      if ((silent.get(host) ?? 0) >= GIVE_UP_AFTER) {
+        skipped++;
+        continue;
+      }
       perHost.set(host, (perHost.get(host) ?? 0) + 1);
       const live = await livePrice(o.url!).catch(() => null);
       perHost.set(host, (perHost.get(host) ?? 1) - 1);
       if (!live) {
         unknown++;
+        if (silent.get(host) !== -1) silent.set(host, (silent.get(host) ?? 0) + 1);
         continue;
       }
+      silent.set(host, -1);
       const stock = live.inStock && live.price > 0;
       const price = stock ? live.price : Number(o.price);
       const list = live.listPrice && live.listPrice > price ? live.listPrice : null;
@@ -118,4 +127,4 @@ if ((changes.length || badImages) && !DRY) {
     if (error) console.error(`[preços] ${fn}: ${error.message}`);
   }
 }
-console.log(`[preços] fim · fotos ruins ${badImages} · mudaram ${changes.length} · loja não informa ${unknown} · iguais ${offers.length - changes.length - unknown}`);
+console.log(`[preços] fim · fotos ruins ${badImages} · mudaram ${changes.length} · loja não informa ${unknown} · puladas ${skipped} · iguais ${offers.length - changes.length - unknown - skipped}`);
